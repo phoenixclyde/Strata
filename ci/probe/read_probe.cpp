@@ -132,6 +132,9 @@ __global__ void probe(const unsigned char* __restrict__ w, int nblk, int S, int 
     } else if (mode == 3) {
         for (int b = lo + threadIdx.x; b < hi; b += blockDim.x)
             facc += gemv_block(rowp + (size_t)b * 34u, xs + 33 * threadIdx.x);
+    } else if (mode == 4) {
+        for (int b = lo + threadIdx.x; b < hi; b += blockDim.x)
+            facc += gemv_block_dp4a(rowp + (size_t)b * 34u, xi + 8 * threadIdx.x);
     } else {
         const int n16   = (int)(row_bytes / 16u);
         const int lo16  = (int)((long long)n16 * sp / S);
@@ -274,8 +277,10 @@ int main() {
             if (can16) {
                 const double gb1 = by / (ms1 / 1000.0) / 1e9;
                 const double gb3 = by / (ms3 / 1000.0) / 1e9;
-                printf("%-20s %3d %7d %8.2f %8.2f %8.2f %8.2f %8.2f | %5.0f %5.0f %5.0f %5.0f\n",
-                       S == 1 ? sh.name : "", S, blocks, mib, ms0, ms1, ms2, ms3, gb0, gb1, gb2, gb3);
+                const double gb4 = by / (ms4 / 1000.0) / 1e9;
+                printf("%-20s %3d %7d %8.2f %8.2f %8.2f %8.2f %8.2f %8.2f | %5.0f %5.0f %5.0f %5.0f %5.0f\n",
+                       S == 1 ? sh.name : "", S, blocks, mib, ms0, ms1, ms2, ms3, ms4,
+                       gb0, gb1, gb2, gb3, gb4);
             } else {
                 const double gb3 = by / (ms3 / 1000.0) / 1e9;
                 printf("%-20s %3d %7d %8.2f %8.2f %8s %8.2f %8.2f | %5.0f %5s %5.0f %5.0f\n",
