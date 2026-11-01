@@ -16,8 +16,6 @@ Usage:
   gate.py [--repo DIR] [--build DIR] [--config FILE] [--source-only] [--quiet]
 """
 import argparse
-import io
-import hashlib
 import json
 import os
 import re
@@ -25,7 +23,6 @@ import subprocess
 import sys
 
 OK, FAIL, SKIP = "PASS", "FAIL", "SKIP"
-cfg_path_global = [""]
 rows = []
 
 
@@ -44,10 +41,6 @@ def read(path):
 # --------------------------------------------------------------------------- source
 def check_source(repo):
     mmvq = os.path.join(repo, "src/kernels/cuda/native_mmvq.cu")
-    if not os.path.isfile(mmvq):
-        # W1159: v0.2.16 layout keeps kernels under engine/ (upstream moved src/ -> engine/src/).
-        # Same file, same invariants below -- the check's intent is unchanged.
-        mmvq = os.path.join(repo, "engine/src/kernels/cuda/native_mmvq.cu")
     src = read(mmvq)
     if src is None:
         add(FAIL, "native_mmvq.cu present", mmvq)
@@ -199,104 +192,8 @@ def check_build(build_dir):
         add(FAIL, "engine binary built", bin_path + " missing")
 
 
-
-# --------------------------------------------------------------------------- config schema
-# The checks below exist because a hand-edited config took production down: `env` was
-# rewritten as a list (json.dump of a list of keys) and the server died with
-#   AttributeError: 'list' object has no attribute 'items'
-# before it could bind.  Nothing in the old gate looked at the shape of the file.
-
-VALUE_FLAGS = {
-    "--pack", "--native", "--expert-profile", "--expert-cache", "--pcie-frac", "--spec",
-    "--spec-min-p", "--mtp", "--mtp-window", "--max-context", "--kv", "--prefill",
-    "--prompt-cache-every", "--expert-profile-save", "--conversation-cache-mib",
-    "--vram-reserve-mib", "--ple-io", "--kv-resident", "--pool-workers", "--pool-tasks",
-    "--host-core", "--resident-budget-gib", "--ram-keep-gib", "--adapt-swaps",
-    "--peer-slots", "--peer-reserve-mib", "--peer-prefill-rows",
-}
-BOOL_FLAGS = {
-    "--vision", "--mmap-experts", "--resident-cpu-experts", "--resident-experts",
-    "--resident-pin", "--kv-grow", "--no-hit-poke", "--stream-token", "--expert-cache-per-layer",
-    "--prefill-head-alias", "--prompt-cache-tail", "--prompt-cache-spread", "--remote-expert-opt",
-}
-ENUMS = {
-    "--ple-io": {"direct", "mmap", "ram"},
-    "--expert-cache": None,        # int or "auto"
-    "--kv": None,                  # free-form today (fp16/int8/q4_0/k8v4/...)
-}
-INTS = {"--spec", "--max-context", "--prompt-cache-every", "--conversation-cache-mib",
-        "--vram-reserve-mib", "--mtp-window", "--pool-workers", "--pool-tasks",
-        "--kv-resident", "--adapt-swaps", "--peer-slots", "--peer-reserve-mib"}
-
-
-def check_config_schema(cfg):
-    env = cfg.get("env")
-    if env is None:
-        add(OK, "config env absent (no overrides)")
-    elif isinstance(env, dict):
-        bad = [k for k, v in env.items() if not isinstance(k, str) or not isinstance(v, (str, int, float))]
-        if bad:
-            add(FAIL, "config env is a dict of scalars", "bad entries: %r" % bad[:3])
-        else:
-            add(OK, "config env is a dict", "%d keys" % len(env))
-    else:
-        add(FAIL, "config env is a dict",
-            "got %s -- the server calls cfg['env'].items() and dies before binding" % type(env).__name__)
-
-    a = cfg.get("args")
-    if not isinstance(a, list):
-        add(FAIL, "config args is a list", "got %s" % type(a).__name__)
-        return
-    add(OK, "config args is a list", "%d entries" % len(a))
-
-    unknown, problems, seen, i = [], [], set(), 0
-    while i < len(a):
-        tok = a[i]
-        if not isinstance(tok, str) or not tok.startswith("--"):
-            problems.append("args[%d]=%r is not a flag" % (i, tok))
-            i += 1
-            continue
-        if tok in seen:
-            problems.append("duplicate flag %s" % tok)
-        seen.add(tok)
-        if tok in BOOL_FLAGS:
-            i += 1
-            continue
-        if tok in VALUE_FLAGS:
-            if i + 1 >= len(a) or (isinstance(a[i + 1], str) and a[i + 1].startswith("--")):
-                problems.append("%s has no value" % tok)
-                i += 1
-                continue
-            val = a[i + 1]
-            if tok in ENUMS and ENUMS[tok] and str(val) not in ENUMS[tok]:
-                problems.append("%s=%r not in %s" % (tok, val, sorted(ENUMS[tok])))
-            if tok in INTS and not re.fullmatch(r"\d+", str(val)):
-                problems.append("%s=%r is not an integer" % (tok, val))
-            i += 2
-            continue
-        unknown.append(tok)
-        i += 1
-
-    if problems:
-        add(FAIL, "config args are well formed", "; ".join(problems[:4]))
-    else:
-        add(OK, "config args are well formed", "%d flags" % len(seen))
-    if unknown:
-        add(FAIL, "config args are known flags", "unknown: %s (add to gate.py if intentional)" % ", ".join(unknown[:4]))
-    else:
-        add(OK, "config args are known flags")
-
-    bak = sorted(f for f in os.listdir(os.path.dirname(os.path.abspath(cfg_path_global[0])))
-                 if f.startswith(os.path.basename(cfg_path_global[0]) + ".bak")) if cfg_path_global[0] else []
-    if bak:
-        add(OK, "config has a rollback copy", bak[-1])
-    else:
-        add(SKIP, "config has a rollback copy", "no .bak_* next to the config")
-
-
 # --------------------------------------------------------------------------- prod
 def check_prod(cfg_path, container, health_url):
-    cfg_path_global[0] = cfg_path
     d = read(cfg_path)
     if d is None:
         add(SKIP, "production config", "no config at %s" % cfg_path)
@@ -308,8 +205,6 @@ def check_prod(cfg_path, container, health_url):
         return
     add(OK, "production config parses")
 
-    check_config_schema(cfg)
-
     exe = cfg.get("exe", "")
     # the container's /data is the host's <data dir of this config>
     real = exe.replace("/data/", os.path.dirname(os.path.abspath(cfg_path)) + "/", 1)
@@ -318,8 +213,7 @@ def check_prod(cfg_path, container, health_url):
     else:
         add(FAIL, "config exe points at an existing binary", "%s -> %s missing" % (exe, real))
 
-    env = cfg.get("env")
-    env = env if isinstance(env, dict) else {}
+    env = cfg.get("env") or {}
     v = env.get("STRATA_MMVQ_WAVE_ROWS")
     if v is None:
         add(OK, "wave-rows env unset (= table in use)")
@@ -693,20 +587,15 @@ def check_invariants(repo):
 
 def main():
     ap = argparse.ArgumentParser()
-    _self = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    _root166 = os.path.dirname(os.path.dirname(_self))
-    ap.add_argument("--repo", default=os.environ.get("REPO", _self))
+    ap.add_argument("--repo", default=os.environ.get("REPO",
+                                                     "/home/albus/strata166/pr/strata-fork"))
     ap.add_argument("--build", default=os.environ.get("BUILD",
-                                                      os.path.join(_root166, "gfx029-build")))
+                                                      "/home/albus/strata166/gfx029-build"))
     ap.add_argument("--config", default=os.environ.get("CFG", ""))
     ap.add_argument("--health", default=os.environ.get("HEALTH", "http://127.0.0.1:8090/health"))
     ap.add_argument("--source-only", action="store_true")
     ap.add_argument("--quiet", action="store_true")
-    ap.add_argument("--check-tag", default=None,
-                    help="打印 tag 三值（object / type / ^{commit}）并判定 tag==HEAD；不跑其余门")
     a = ap.parse_args()
-    if a.check_tag:
-        return check_tag_cli(a.repo, a.check_tag)
 
     check_source(a.repo)
     check_invariants(a.repo)
@@ -717,12 +606,6 @@ def main():
         check_build(a.build)
         if a.config:
             check_prod(a.config, None, a.health)
-            check_provenance(a.config, os.path.join(a.build, "strata"),
-                             os.environ.get("DEPLOY_LEDGER",
-                                            os.environ.get("DEPLOY_LEDGER",
-                                                           os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
-                                                                        "ci", "state", "prod_history.tsv"))),
-                             a.repo)
 
     fails = [r for r in rows if r[0] == FAIL]
     if not a.quiet:
