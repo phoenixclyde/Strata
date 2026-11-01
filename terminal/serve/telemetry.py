@@ -1494,50 +1494,9 @@ class Telemetry:
     def close(self):
         """Ends the sampler threads (a server that stops, a test's service): they used to run for the life of the process."""
         self._stop.set()
-        with self._wake:
-            self._wake.notify_all()
-
         for t in (getattr(self, "_thread", None), getattr(self, "_bw_thread", None)):
             if t is not None and t is not threading.current_thread():
                 t.join(timeout=5.0)
-    def _wait_next(self) -> None:
-        with self._wake:
-            if self._stop.is_set():
-                return
-            idle = (time.monotonic() - self._last_read) > self.IDLE_AFTER_S
-            self._idle_wait = idle
-            try:
-                self._wake.wait(self.IDLE_INTERVAL_S if idle else self.ACTIVE_INTERVAL_S)
-            finally:
-                self._idle_wait = False
-
-    def _bw_loop(self):
-        """[ours] The AMD cards' PCIe bandwidth, read away from the 1 Hz sampler: `pcie_bw` counts over a
-        one-second window and blocks for that second, so reading it in sample() would halve every series."""
-        while not self._stop.is_set():
-            vals = []
-            for g in self._bw_cards:
-                try:
-                    vals.append(g.bw())
-                except Exception:  # noqa: BLE001 - telemetry must never take the server down
-                    vals.append(None)
-            with self.lock:
-                self._bw = (time.time(), vals)
-            self._stop.wait(BW_REFRESH_S)
-
-    def _bw_loop(self):
-        """[ours] The AMD cards' PCIe bandwidth, read away from the 1 Hz sampler: `pcie_bw` counts over a
-        one-second window and blocks for that second, so reading it in sample() would halve every series."""
-        while not self._stop.is_set():
-            vals = []
-            for g in self._bw_cards:
-                try:
-                    vals.append(g.bw())
-                except Exception:  # noqa: BLE001 - telemetry must never take the server down
-                    vals.append(None)
-            with self.lock:
-                self._bw = (time.time(), vals)
-            self._stop.wait(BW_REFRESH_S)
 
     def _bw_loop(self):
         """[ours] The AMD cards' PCIe bandwidth, read away from the 1 Hz sampler: `pcie_bw` counts over a
