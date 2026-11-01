@@ -1390,7 +1390,8 @@ class Telemetry:
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
         if self._bw_cards and len(self._bw_cards) == len(self.gpus):
-            threading.Thread(target=self._bw_loop, daemon=True).start()
+            self._bw_thread = threading.Thread(target=self._bw_loop, daemon=True)
+            self._bw_thread.start()
 
     def _disk(self):
         if not self.ps:
@@ -1451,11 +1452,14 @@ class Telemetry:
         return s
 
     def close(self):
-        """Ends the sampler thread (a server that stops, a test's service): it used to run for the life of the process."""
+        """Ends the sampler threads (a server that stops, a test's service): they used to run for the life of the process."""
         self._stop.set()
         with self._wake:
             self._wake.notify_all()
 
+        for t in (getattr(self, "_thread", None), getattr(self, "_bw_thread", None)):
+            if t is not None and t is not threading.current_thread():
+                t.join(timeout=5.0)
     def _wait_next(self) -> None:
         with self._wake:
             if self._stop.is_set():
