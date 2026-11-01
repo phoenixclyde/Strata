@@ -136,7 +136,7 @@ git log --numstat --format='' v0.2.9..HEAD | awk '{a+=$1;d+=$2} END{print a, d}'
 保留：`gfx906/mi50`（主线）、`main`（上游镜像 + docs）、`bench-mi50-32gb-262k`（社区数据）、`rc/0.1.30`（上游的 rc）。
 | 发布 tag | `mi50-0.2.9-r1` |
 | 生产引擎 | `strata-0.1.55h`（md5 `9a2ff8742f9918f657a468a7baeb177c`） |
-| 与上游距离 | 落后 **0** / 领先 6（`git rev-list --left-right --count upstream/main...gfx906/mi50`） |
+| 与上游距离 | 落后 **0** / 领先 10（`git rev-list --left-right --count upstream/main...gfx906/mi50`） |
 
 ## 下游提交台账（rebase 时逐条重放；被上游吸收的立刻删）
 
@@ -148,6 +148,8 @@ git log --numstat --format='' v0.2.9..HEAD | awk '{a+=$1;d+=$2} END{print a, d}'
 | 4 | `docs: downstream maintenance note` | 本文件 | 文档 |
 | 5 | `serve/telemetry: keep the sampler thread references` | 我们的 PCIe 带宽补丁把 `self._thread = Thread(...)` 改成了匿名线程；v0.2.9 新增的 `test_responses.NoLeakedSampler` 读这个属性判"停服后采样线程结束"，属性为 `None` ⇒ CI 在每条 `gfx906/*` 上红（`main` 绿）。`close()` 现在 join 两个采样线程 | 容器内两臂：`.w863bak` **FAIL**（报错与 CI 逐字一致）/ 修复版 **OK**；CI 见 run 41288894503 |
 | 6 | `ci: narrow the two push-triggered workflows` | 只在 `main` / `gfx906/mi50` / `ci/**` 上跑 push，加 `concurrency` 取消旧 run；tag push 不再触发（测的还是已测过的代码）。`paths` 未改，rebase 时最多 4 行冲突 | 见 `deploy/CI_CD_POLICY.md`；push 一次即可看到新触发生效 |
+| 7 | `ci: add the downstream gate and the upstream watcher` | 新增 3 个文件（**不改上游任何文件**）：`ci/gate.py`（配置面检查）、`downstream-gate.yml`（每次改 `src/`/`include/`/`CMakeLists.txt` 就跑）、`upstream-watch.yml`（每日查上游差距，开/更新一个 issue） | `strata-ci check` 在 166 上 18 项全过；GitHub run 45cee350 **success** |
+| 8 | `ci(watch): check out gfx906/mi50 explicitly` | `schedule`/`workflow_dispatch` 只跑**默认分支上存在**的 workflow，所以 `main` 上放了一份副本；副本必须显式 checkout 主线，否则它比较的是 `main`（永远 0 落后） | 手动 dispatch run 41291722718 **success**，日志 `BEHIND: 0` |
 
 ### 提交 2 里打包的历史通用修复（**已并入主线，来源分支已归档**）
 
