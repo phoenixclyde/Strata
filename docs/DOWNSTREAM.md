@@ -5,53 +5,7 @@
 我们跟随上游，但**不向上游提交 commit、不提 PR**。上游对本仓是只读的
 （`remote.upstream.pushurl = DISABLED-no-push-to-upstream`）。
 
-## 当前锚点（W1073，2026-11-09 更新；下方旧表为 2026-11-01 v0.2.9 时点快照，数字不再维护）
-
-| 轴 | 锚点 |
-|---|---|
-| Niko 轴（git rebase） | 上游 main = `146df3c46873`（`git rev-list --left-right --count upstream/main...gfx906/mi50` = 0/92）；机制 rebase 禁 merge；remote 单一真值 = `upstream`（`ghup` 为同 URL 重复 remote，W1073 起移除） |
-| llama.cpp 轴（pin + 补丁梯子） | 默认 pin `3cf03257`（b11062）；生产复合 pin **b12180 = bcb01528 + mmq\* @ 4c1004c**；单一来源 `ci/lcpp_picks/PIN.toml`（W1073/A1）；上游最新 tag b12213 只追踪不跟装 |
-
-### 编码契约（W1073/A5；Chromium/Vivaldi 惯例，降 rebase 冲突面）
-
-1. 新 include 放在上游声明之后，不插队；2. 新成员函数 append 到类末尾；3. 本仓补丁的起点/终点用空行标记；4. 保留上游原有缩进与风格；5. 不碰上游的翻译/本地化文件。
-
-### 治理台账（W1073/A2；CAR 纪律：ID / 状态 / 证据，关闭须客观证据）
-
-| ID | 状态 | 证据 |
-|---|---|---|
-| A33-1 / M2 / M10 | DONE | gate.py R80 参数化 + 提交（W1073 commits；exe 映射由 repo 路径派生 + STRATA_DATA_BIN 覆盖；--source-only 显式注记 deploy-time-only） |
-| M3 / M4 | DONE | round_gate worktree-safe hooks + README W1046 节合回（W1073 commit） |
-| P594 账洞 x2（build 路径漂移、末条 tag=-） | OPEN（批 2 补账） | prod_history.tsv retro 行自述 "tag unrecorded, not fabricated" |
-| G12 remote 统一 | DONE | 移除重复 remote ghup（同 URL），留 upstream |
-| A6 / G11 workflow SHA pin（19 uses 全 pin + 0 浮动 ref 核验） | DONE | W1074 commits（5 条映射 SHA 经双接口交叉验证）；sha_pinning_required 开关待 CI 绿后置 |
-| A7 / G3b hooks 入 git + hooksPath | DONE | .githooks/ 入库（W838 护栏原样）、core.hooksPath=.githooks、install-hooks.sh 瘦身引导 |
-| P594-1 build 路径漂移（cf2ba243 != 05330748） | OPEN | hc4b 构建树全盘扫描 0 命中（probe-flow 产物已失），prov/2 fail-closed 生效；解除条件=P604 重建后装机、ledger 新行齐 |
-| P594-2 末条 tag=- | DONE | mi50-0.2.11-r33-15 追溯标注于 03509d1b + retro 行补记（W1074） |
-| G15 EXPECTED_FAIL 机制 | DONE | deploy/EXPECTED_FAIL.tsv + round_close 豁免（登记 EXP-0001 source_provenance:checkD）+ 双负向自测 |
-| G5 备份重建五步 | DONE | 当日 bundle + gate 裸库 fetch + 离机副本（D:/strata-backup）+ cron 23:3 + 首次演练回执 DRILL_RECEIPTS.log |
-| M5 gpu-gate.yml 迁主线（branches 改 mi50、GDN_PP 删步、checkout SHA pin） | DONE(迁移) | W1075 commit；SECURITY BOUNDARY 保留；runner 实测转绿挂运行验证 |
-| GDN_PP 3-case gate 重设计 | OPEN | 原脚本只在冻结件 ci/workbuddy/albus/w1060/，挂载指向待删树（pr/k10）；解除条件=P604 后从冻结件提取+参数化+跑绿再回插 |
-| M9 bench 结果 6 文件回 docs/benchmarks/ | DONE | W1075 commit（BUILD/README/engine-timing/needles/speed.json/speed.py） |
-| ghrunner 镜像同步源改主线（前置③） | DONE | 同步源 pr/k10 → pr/strata-fork（W1075 命令实测）；技能坑 5 同步更新 |
-| M11 / G10 deploy_gate 双实现收敛（D1-D7 单实现，tools/=ci/ 同字节） | DONE | W1075：md5 双边 441e5019…；自测 14/14（含 D7 负向）；负向 REFUSE + 正向 D1/D2/D7 绿实测；166 两数据源 CI_RUNS/REBUILD_RECIPE/SOURCE_PROVENANCE 补齐 |
-| M5 GPU gate runner 实测转绿 | DONE | run #16 success（a43e26b21，自托管 gfx906）；历史 #12/13 绿、#14/15 GDN_PP 红、#16 迁移后绿 |
-| M7 冻结归档（provenance 5 件 + workbuddy 4552 冻结镜像 + 账本快照 + 报告 47 件） | DONE | W1076：`docs/audits/2026-11-10-m7-freeze/` 58 条 manifest sha256 全验 PASS；workbuddy tar 24,079,509B 入制品库 `/home/albus/strata166/archive/m7-20261110/` + 本机 + `D:/strata-backup` 三份 md5 一致 |
-| M11 收尾修正（W1075 追加） | DONE | 合并后补 reg_allowed 缺表守卫（显式覆盖 fail-closed、缺表回空名单）+ `_state()` D7 数据主页 `deploy/` 候选；md5 双边 `8c54a4d3…`、自测 15/15（第 15 用例=D5 缺表守卫）；commit 68cdefbcf |
-| G5 离机腿勘误（W1076） | DONE | 「离机副本（D:/strata-backup）」实测=166 同机 `/home/albus/D:/strata-backup`（shim 路径病形状），**非真离机**；修复=脚本腿改名 nearcopy（同机近拷，诚实命名）+ 本机 `D:/strata-backup` 每日拉取自动化（真离机，两机分离）；M7 制品三份 md5 已验 |
-| M1 引擎批 hunk 复核（4 提交全裁定，零合并窗口） | DONE | W1077：①R90-S3（0307837be/999b91214→**bfaf7aa6d** 直系祖先，patch-id ef259c9d 同对）**COVERED**，J_best/new_pool_for_device/GGML_PREC_Q8 语义主线存活（5+8+1+26 处）；②get_config 8 sites（537200312）**N/A pin 族适配**——主线签名带 `prec_src1`（8a1a9b5.patch 定义面）、生产基 03509d1b 编译运行实证，删参合入必炸；③pin→b12110+mmq@4c1004c（fa8e67618→**82f1e5257** 直系祖先）**COVERED**；④align 生产基（4fc85a534）**ARCHIVE-ONLY**——fused_gr.cu/qsa_decode_attn.cu blob 逐字节=03509d1b（864400ac/738d14fb） |
-| M1 源→新 sha 映射 | DONE | 0307837be→bfaf7aa6d（999b91214 同 patch-id ef259c9d）；fa8e67618→82f1e5257；537200312→无对应（API 代际不同，主线以 1dd96bfd4 unify the API generation 固化其代际）；4fc85a534→无（即生产基 03509d1b，归档）。复写链 patch-id 三型漂移实测（ef259c9d/b0a90081/7a1a0e3c），认件以血缘+符号为准（W1063 A31-26 同则） |
-| M1 交叉对账（m1-hunk-review 子代理报告并入，W1077） | DONE | 判定同向（2 COVERED/2 ARCHIVE-ONLY/0 合并）；语义行 sorted +/- md5 48f94da8 证复写链内容逐字同（patch-id 漂移纯上下文：主线循环 kMmqTileColsMax vs 分支 128/8）；「8 sites」口径更正=5 hunks+3 未动调用点；条目 4 三方 blob 全等=合并空操作（承接件 101ad1494/5c1b3fe6d）；M1 清单外引擎件 5 件登记：30e42ca81（dropped mul_mat_q_case prec，方向与主线相反，建议归档）/af797b900/c39e85ea7/0e7a549d8/d9c305b0e，处置随批 5 |
-| M1 补充核查（m1-hunk-review 第二轮，W1077） | DONE | build 产物双 API 族实锤：build-r28 mmq.cuh:236 get_config 无 prec（537200312 适配件所指族）vs build-r29b mmq.cuh:238 带 const ggml_prec prec_src1（现行 b12180+mmq@4c1004c 族）——条目 2 定案 ARCHIVE-ONLY/NOT-APPLICABLE，合入必炸编译；1dd96bfd4 动作=补齐第 6 处 prec；条目 1/3 补核通过（回退族 689ca0982/c2e0d97a6 均非主线、实验臂；82f1e5257 后像 5/6 文件与主线逐字节同）；W1063 表勘误×2（J_best→44d71a8f5、overlay 0e7a549d8 非主线）已立横幅；新映射 30e42ca81→ec0179e2b、c39e85ea7→44d71a8f5；537200312+689ca0982 结对归档「3cf03257 适配族」带 pin 族适用标注 |
-
-
-
-## 锚点（历史快照：2026-11-01 v0.2.9 时点，逐字保留）
 ## 锚点
-
-
-
-## 锚点（历史快照：2026-11-01 v0.2.9 时点，逐字保留）
 
 | 项 | 值 |
 |---|---|
