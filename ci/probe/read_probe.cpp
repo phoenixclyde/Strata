@@ -193,10 +193,8 @@ int main() {
             const int blocks = sh.n_out * S;
             dim3 grid(blocks, copies);
 
-            const size_t lds = 33 * (size_t)threads * sizeof(float);   // padded: 33 floats per lane
             probe<<<grid, threads>>>(w, nblk, S, sh.n_out, tens, out, 0);
             if (can16) probe<<<grid, threads>>>(w, nblk, S, sh.n_out, tens, out, 1);
-            probe<<<grid, threads, lds>>>(w, nblk, S, sh.n_out, tens, out, 2);
             CHECK(hipDeviceSynchronize());
 
             hipEvent_t a, b;
