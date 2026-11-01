@@ -17075,7 +17075,8 @@ int main(int argc, char** argv) {
             std::error_code ec;
             return std::filesystem::exists("/data/strata-trace", ec) ||
                    std::filesystem::exists(".strata-trace", ec);
-        }();
+        };
+        const bool trace = trace_on();
         auto tr = [&](const char* what, long long a = -1, long long b = -1) {
             if (!trace_on()) return;
             static Clock::time_point t0;   // process-wide: the stages run on different threads
