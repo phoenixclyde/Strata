@@ -120,10 +120,18 @@ __global__ void probe(const unsigned char* __restrict__ w, int nblk, int S, int 
     } else if (mode == 4) {
         for (int b = lo + threadIdx.x; b < hi; b += blockDim.x)
             facc += gemv_block_dp4a(rowp + (size_t)b * 34u, xi + 8 * threadIdx.x);
+
     unsigned int acc = 0u;
+    float facc = 0.f;
     if (mode == 0) {
         for (int b = lo + threadIdx.x; b < hi; b += blockDim.x)
             acc ^= read_block_2b(rowp + (size_t)b * 34u);
+    } else if (mode == 2) {
+        for (int b = lo + threadIdx.x; b < hi; b += blockDim.x)
+            facc += gemv_block(rowp + (size_t)b * 34u, xs + 32 * threadIdx.x);
+    } else if (mode == 3) {
+        for (int b = lo + threadIdx.x; b < hi; b += blockDim.x)
+            facc += gemv_block(rowp + (size_t)b * 34u, xs + 33 * threadIdx.x);
     } else {
         const int n16   = (int)(row_bytes / 16u);
         const int lo16  = (int)((long long)n16 * sp / S);
@@ -177,6 +185,9 @@ int main() {
     printf("%-22s %5s %7s %9s %9s %9s %7s  %s\n",
            "shape", "S", "blocks", "MiB/pass", "mode0 ms", "mode1 ms", "ratio", "mode0/mode1 GB/s");
     printf("%s\n", "---------------------------------------------------------------------------------------");
+    printf("%-20s %3s %7s %8s %8s %8s %8s %8s | %5s %5s %5s %5s\n",
+           "shape", "S", "blocks", "MiB", "read ms", "wide ms", "gemv ms", "pad ms", "rd", "wide", "gemv", "pad");
+    printf("%s\n", "-----------------------------------------------------------------------------------------------");
 
     const double BUDGET = 360.0 * 1048576.0;   // keep the probe under 360 MiB next to production
 
@@ -206,6 +217,7 @@ int main() {
             probe<<<grid, threads, lds>>>(w, nblk, S, sh.n_out, tens, out, 2);
             probe<<<grid, threads>>>(w, nblk, S, sh.n_out, tens, out, 0);
             if (can16) probe<<<grid, threads>>>(w, nblk, S, sh.n_out, tens, out, 1);
+            probe<<<grid, threads, lds>>>(w, nblk, S, sh.n_out, tens, out, 2);
             CHECK(hipDeviceSynchronize());
 
             hipEvent_t a, b;
@@ -256,14 +268,18 @@ int main() {
                        S == 1 ? sh.name : "", S, blocks, mib, ms0, "n/a", ms2, ms3, gb0, "-", gb2, gb3);
             CHECK(hipEventDestroy(a)); CHECK(hipEventDestroy(b));
 
-            const double gb0 = (copies * mib * 1048576.0) / (ms0 / 1000.0) / 1e9;
+            const double by = copies * mib * 1048576.0;
+            const double gb0 = by / (ms0 / 1000.0) / 1e9;
+            const double gb2 = by / (ms2 / 1000.0) / 1e9;
             if (can16) {
-                const double gb1 = (copies * mib * 1048576.0) / (ms1 / 1000.0) / 1e9;
-                printf("%-22s %5d %7d %9.2f %9.2f %9.2f %6.2fx  %.0f / %.0f\n",
-                       S == 1 ? sh.name : "", S, blocks, mib, ms0, ms1, ms0 / ms1, gb0, gb1);
+                const double gb1 = by / (ms1 / 1000.0) / 1e9;
+                const double gb3 = by / (ms3 / 1000.0) / 1e9;
+                printf("%-20s %3d %7d %8.2f %8.2f %8.2f %8.2f %8.2f | %5.0f %5.0f %5.0f %5.0f\n",
+                       S == 1 ? sh.name : "", S, blocks, mib, ms0, ms1, ms2, ms3, gb0, gb1, gb2, gb3);
             } else {
-                printf("%-22s %5d %7d %9.2f %9.2f %9s %7s  %.0f\n",
-                       S == 1 ? sh.name : "", S, blocks, mib, ms0, "n/a", "-", gb0);
+                const double gb3 = by / (ms3 / 1000.0) / 1e9;
+                printf("%-20s %3d %7d %8.2f %8.2f %8s %8.2f %8.2f | %5.0f %5s %5.0f %5.0f\n",
+                       S == 1 ? sh.name : "", S, blocks, mib, ms0, "n/a", ms2, ms3, gb0, "-", gb2, gb3);
             }
         }
         CHECK(hipFree(w));
