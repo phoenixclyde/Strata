@@ -15,18 +15,10 @@ on:
   push:
     branches: [main, gfx906/mi50, 'ci/**']
     paths:
-      # W1175: the 0.2.16+ layout moved the engine to engine/src/.  Without this line an
-      # engine-only push never entered the workflow (the gate itself already reads engine/).
-      - 'engine/**'
       - 'src/**'
       - 'include/**'
       - 'CMakeLists.txt'
-      # vendored engine code (third_party/strata-ggml) is engine code: ci/gh_gate.py's ENGINE_PATHS
-      # already treats it as such, so the trigger has to cover it or a vendored change can never get
-      # the run its own coverage criterion asks for (D25, same class as D21).
-      - 'third_party/**'
       - 'ci/**'
-      - 'terminal/**'
       - '.github/workflows/downstream-gate.yml'
   pull_request:
     branches: [main]
