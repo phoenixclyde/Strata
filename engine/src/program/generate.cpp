@@ -24636,8 +24636,10 @@ int main(int argc, char** argv) {
             if (trace) {   // STRATA_TRACE: the same split the batch admission prints, for a solo request
             // `trace` is resolved once, before the serve loop, so a marker file created on a live
             // service would never be seen: re-check here (one stat per request).
-            const bool trace_now = trace || std::filesystem::exists("/data/strata-trace") ||
-                                   std::filesystem::exists(".strata-trace");
+            std::error_code ec_now;
+            const bool trace_now = std::getenv("STRATA_TRACE") != nullptr ||
+                                   std::filesystem::exists("/data/strata-trace", ec_now) ||
+                                   std::filesystem::exists(".strata-trace", ec_now);
             if (trace_now) {   // STRATA_TRACE: the same split the batch admission prints, for a solo request
                 const double ck = req_times.sync_ms + req_times.save_ms + req_times.evict_ms;
                 std::fprintf(stderr, "strata trace: prompt %lld tokens (%lld reused): read %.1f, windows %.1f, "
