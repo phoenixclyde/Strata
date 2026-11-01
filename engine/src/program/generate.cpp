@@ -25442,6 +25442,13 @@ int main(int argc, char** argv) {
             {   // AMD on Linux: the time the driver kept the GPU paused inside this request, when it is worth a line
                 const std::string pause_line = strata::core::gpu_pause_request_line(g_req_gpu_pause_ms.load(), gpu_pause_now());
                 if (!pause_line.empty()) std::fprintf(stderr, "%s\n", pause_line.c_str());
+            if (trace) {   // STRATA_TRACE: the same split the batch admission prints, for a solo request
+                const double ck = req_times.sync_ms + req_times.save_ms + req_times.evict_ms;
+                std::fprintf(stderr, "strata trace: prompt %lld tokens (%lld reused): read %.1f, windows %.1f, "
+                                     "%zu checkpoint(s) %.1f (sync %.1f + save %.1f + evict %.1f), rest %.1f ms\n",
+                             (long long) n, (long long) resume, req_times.read_ms, req_times.windows_ms,
+                             checks.size(), ck, req_times.sync_ms, req_times.save_ms, req_times.evict_ms,
+                             prompt_ms - req_times.read_ms - req_times.windows_ms - ck);
             }
             // `trace` is resolved once, before the serve loop, so a marker file created on a live
             // service would never be seen: re-check here (one stat per request).
