@@ -160,6 +160,15 @@ def apply_sets(cfg, sets, envs, unsets=(), unset_args=()):
             raise SystemExit("--env wants KEY=VALUE, got %r" % s)
         k, v = s.split("=", 1)
         env[k] = v
+    for k in unsets:
+        env.pop(k, None)
+    for f in unset_args:
+        flag = f if f.startswith("--") else "--" + f
+        while flag in cfg["args"]:
+            i = cfg["args"].index(flag)
+            del cfg["args"][i]
+            if i < len(cfg["args"]) and not str(cfg["args"][i]).startswith("--"):
+                del cfg["args"][i]
     return cfg
 
 
