@@ -137,3 +137,4 @@ ci/state/
 .env
 .env.*
 credentials.json
+ci/state/
