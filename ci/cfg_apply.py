@@ -160,47 +160,7 @@ def apply_sets(cfg, sets, envs, unsets=(), unset_args=()):
             raise SystemExit("--env wants KEY=VALUE, got %r" % s)
         k, v = s.split("=", 1)
         env[k] = v
-    for k in unsets:
-        env.pop(k, None)
-    for f in unset_args:
-        flag = f if f.startswith("--") else "--" + f
-        while flag in cfg["args"]:
-            i = cfg["args"].index(flag)
-            del cfg["args"][i]
-            if i < len(cfg["args"]) and not str(cfg["args"][i]).startswith("--"):
-                del cfg["args"][i]
     return cfg
-
-
-def compare_arms(base, dec, tt, extra):
-    """The verdict arithmetic, pure: (worse, better, lines).
-
-    Extracted because it failed once in production.  `better` used to be bound only inside the
-    per-length loop, so a run where no length moved past its band raised UnboundLocalError
-    *after* the candidate config had been installed and the engine restarted -- leaving an
-    unvetted config live, with no record and no rollback.  Pure and covered by
-    ci/test_cfg_verdict.py instead of retyped in the reporting path.
-    """
-    lines = []
-    band_d = 2 * max(base["decode"]["cv_pct"] or 0, dec["cv_pct"] or 0)
-    band_t = 2 * max(base["ttft"]["cv_pct"] or 0, tt["cv_pct"] or 0)
-    dd = 100.0 * (dec["median"] - base["decode"]["median"]) / base["decode"]["median"]
-    dt = 100.0 * (tt["median"] - base["ttft"]["median"]) / base["ttft"]["median"]
-    lines.append("decode %+.2f%% (band %.2f%%), ttft %+.2f%% (band %.2f%%)" % (dd, band_d, dt, band_t))
-    worse = dd < -band_d or dt > band_t
-    better = dd > band_d or dt < -band_t
-    for L, cur in sorted((extra or {}).items(), key=lambda kv: int(kv[0])):
-        b2 = (base.get("prefill") or {}).get(str(L)) or (base.get("prefill") or {}).get(L)
-        if not (b2 and cur):
-            continue
-        band = 2 * max(b2["cv_pct"] or 0, cur["cv_pct"] or 0)
-        d = 100.0 * (cur["median"] - b2["median"]) / b2["median"]
-        lines.append("prefill@%s %+.2f%% (band %.2f%%)" % (L, d, band))
-        if d < -band:
-            worse = True
-        if d > band:
-            better = True
-    return worse, better, lines
 
 
 def main():
