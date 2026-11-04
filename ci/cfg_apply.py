@@ -254,21 +254,20 @@ def main():
         return 2
     print("   up in %.0fs" % dt)
 
-    try:
-        print("== measure (decode n=%d, ttft n=%d)" % (a.n, a.n))
-        dec = stats(decode(a.n))
-        tt = stats(ttft(a.n))
-        extra = {}
-        for L in [int(x) for x in a.lengths.split(",") if x.strip()]:
-            extra[L] = stats(prefill_at(L, max(3, a.n // 2)))
-            print("   prefill@%d: %s" % (L, extra[L]))
+    print("== measure (decode n=%d, ttft n=%d)" % (a.n, a.n))
+    dec = stats(decode(a.n))
+    tt = stats(ttft(a.n))
+    extra = {}
+    for L in [int(x) for x in a.lengths.split(",") if x.strip()]:
+        extra[L] = stats(prefill_at(L, max(3, a.n // 2)))
+        print("   prefill@%d: %s" % (L, extra[L]))
 
-        rec = {"label": a.label, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-               "args": cand["args"], "env": cand["env"], "deltas_args": changed, "deltas_env": env_changed,
-               "decode": dec, "ttft": tt, "prefill": extra, "gate": "PASS"}
-        json.dump(rec, open(os.path.join(STATE, a.label + ".json"), "w"), indent=1)
-        print("   decode: %s" % dec)
-        print("   ttft  : %s" % tt)
+    rec = {"label": a.label, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+           "args": cand["args"], "env": cand["env"], "deltas_args": changed, "deltas_env": env_changed,
+           "decode": dec, "ttft": tt, "prefill": extra, "gate": "PASS"}
+    json.dump(rec, open(os.path.join(STATE, a.label + ".json"), "w"), indent=1)
+    print("   decode: %s" % dec)
+    print("   ttft  : %s" % tt)
 
         verdict, why = "REVERT", "inconclusive: no change beyond 2x CV, so the live value stays"
         if a.force_keep:
