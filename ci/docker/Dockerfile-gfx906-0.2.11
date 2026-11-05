@@ -41,6 +41,9 @@ ENV LLAMA_CPP_SHA=951d465f5c7c16fb486ff45bb14d99984e68c6db \
 COPY strata-src-0.2.11.tar.gz /tmp/
 COPY llama.cpp-951d465.tar.gz /tmp/
 
+COPY strata-src-0.2.11.tar.gz /tmp/
+COPY llama.cpp-3cf0325.tar.gz /tmp/
+
 RUN set -eux; \
     rm -rf /src/* /src/.[!.]* 2>/dev/null || true; \
     tar xzf /tmp/strata-src-0.2.11.tar.gz -C /src; \
