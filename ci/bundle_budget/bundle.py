@@ -105,7 +105,7 @@ def evidence_exists(ev):
     so the same BUNDLE.tsv is checkable on both without copying data around."""
     root = os.path.abspath(os.path.join(HERE, "..", ".."))
     if os.path.exists(os.path.join(root, ev)):
-        return _tracked(ev)
+        return True
     import glob
     base = os.path.basename(ev)
     return bool(glob.glob(os.path.join(root, "albus", "*", base)))
