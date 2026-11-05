@@ -172,6 +172,37 @@ def apply_sets(cfg, sets, envs, unsets=(), unset_args=()):
     return cfg
 
 
+def compare_arms(base, dec, tt, extra):
+    """The verdict arithmetic, pure: (worse, better, lines).
+
+    Extracted because it failed once in production.  `better` used to be bound only inside the
+    per-length loop, so a run where no length moved past its band raised UnboundLocalError
+    *after* the candidate config had been installed and the engine restarted -- leaving an
+    unvetted config live, with no record and no rollback.  Pure and covered by
+    ci/test_cfg_verdict.py instead of retyped in the reporting path.
+    """
+    lines = []
+    band_d = 2 * max(base["decode"]["cv_pct"] or 0, dec["cv_pct"] or 0)
+    band_t = 2 * max(base["ttft"]["cv_pct"] or 0, tt["cv_pct"] or 0)
+    dd = 100.0 * (dec["median"] - base["decode"]["median"]) / base["decode"]["median"]
+    dt = 100.0 * (tt["median"] - base["ttft"]["median"]) / base["ttft"]["median"]
+    lines.append("decode %+.2f%% (band %.2f%%), ttft %+.2f%% (band %.2f%%)" % (dd, band_d, dt, band_t))
+    worse = dd < -band_d or dt > band_t
+    better = dd > band_d or dt < -band_t
+    for L, cur in sorted((extra or {}).items(), key=lambda kv: int(kv[0])):
+        b2 = (base.get("prefill") or {}).get(str(L)) or (base.get("prefill") or {}).get(L)
+        if not (b2 and cur):
+            continue
+        band = 2 * max(b2["cv_pct"] or 0, cur["cv_pct"] or 0)
+        d = 100.0 * (cur["median"] - b2["median"]) / b2["median"]
+        lines.append("prefill@%s %+.2f%% (band %.2f%%)" % (L, d, band))
+        if d < -band:
+            worse = True
+        if d > band:
+            better = True
+    return worse, better, lines
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--label", required=True)
@@ -254,20 +285,21 @@ def main():
         return 2
     print("   up in %.0fs" % dt)
 
-    print("== measure (decode n=%d, ttft n=%d)" % (a.n, a.n))
-    dec = stats(decode(a.n))
-    tt = stats(ttft(a.n))
-    extra = {}
-    for L in [int(x) for x in a.lengths.split(",") if x.strip()]:
-        extra[L] = stats(prefill_at(L, max(3, a.n // 2)))
-        print("   prefill@%d: %s" % (L, extra[L]))
+    try:
+        print("== measure (decode n=%d, ttft n=%d)" % (a.n, a.n))
+        dec = stats(decode(a.n))
+        tt = stats(ttft(a.n))
+        extra = {}
+        for L in [int(x) for x in a.lengths.split(",") if x.strip()]:
+            extra[L] = stats(prefill_at(L, max(3, a.n // 2)))
+            print("   prefill@%d: %s" % (L, extra[L]))
 
-    rec = {"label": a.label, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-           "args": cand["args"], "env": cand["env"], "deltas_args": changed, "deltas_env": env_changed,
-           "decode": dec, "ttft": tt, "prefill": extra, "gate": "PASS"}
-    json.dump(rec, open(os.path.join(STATE, a.label + ".json"), "w"), indent=1)
-    print("   decode: %s" % dec)
-    print("   ttft  : %s" % tt)
+        rec = {"label": a.label, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+               "args": cand["args"], "env": cand["env"], "deltas_args": changed, "deltas_env": env_changed,
+               "decode": dec, "ttft": tt, "prefill": extra, "gate": "PASS"}
+        json.dump(rec, open(os.path.join(STATE, a.label + ".json"), "w"), indent=1)
+        print("   decode: %s" % dec)
+        print("   ttft  : %s" % tt)
 
         verdict, why = "REVERT", "inconclusive: no change beyond 2x CV, so the live value stays"
         if a.force_keep:
