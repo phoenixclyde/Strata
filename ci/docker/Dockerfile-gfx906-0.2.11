@@ -20,36 +20,21 @@
 
 # Strata on AMD gfx906 (Instinct MI50/MI60, Radeon VII) -- v0.2.11-101, engine 0.1.57
 #
-# 与 0.2.10-101 的差异只有 /src：换成 rebase 到 upstream v0.2.11（9f7d977d）的树（66 条提交 + 1 条 API 移植）。
+# 与 0.2.10-101 的差异只有 /src：换成 rebase 到 upstream v0.2.11（9f7d977d）的树。
 # 底座直接复用 0.2.10-101（同一 ROCm 7.14-gfx906 + 同一套 python 依赖），因此本镜像**不需要网络**。
 #
 # 为什么这样分：引擎二进制不进镜像（/data 是 bind，引擎走 /data/bin + ci 账本）；镜像负责 /src（serve/server.py、
 # data/expert-profile.bin、third_party/llama.cpp）。所以"镜像跟上游"= 换 /src，不需要重编 ROCm。
-#
-# W1022: BUILD-IMAGE.json 里的 llama.cpp 从 7 位前缀升级成「完整 sha + build 号 + 整树 hash」，
-# 并且构建时就按内容校验树 hash —— 一个能换树而不动任何版本字符串的镜像，只有 hash 能发现。
 FROM strata-gfx906:0.2.10-101
 
 ARG COMMITS_ON_TOP=0
 ARG STRATA_TAG=unknown
-# D27: engine version and the source sha of the *engine binary* are build args now.
-# A literal here went stale three times (0.1.57 vs the installed 0.1.59.1); a value
-# nobody re-derives is how this project has lied to itself before.
-ARG ENGINE_VERSION=unknown
-ARG SOURCE_SHA=unknown
-ENV LLAMA_CPP_SHA=951d465f5c7c16fb486ff45bb14d99984e68c6db \
-    LLAMA_CPP_BUILD=b12361 \
-    LLAMA_CPP_TREE=b93f55bce101ea8bfa35f2c347f4722e
-
-COPY strata-src-0.2.11.tar.gz /tmp/
-COPY llama.cpp-951d465.tar.gz /tmp/
-
-COPY strata-src-0.2.11.tar.gz /tmp/
-COPY llama.cpp-3cf0325.tar.gz /tmp/
-
 ENV LLAMA_CPP_SHA=3cf03257f219afbe7334045ff7c6a06ac68c627d \
     LLAMA_CPP_BUILD=b11062 \
     LLAMA_CPP_TREE=6feee58927d5f1efd38e72bbc1db061d
+
+COPY strata-src-0.2.11.tar.gz /tmp/
+COPY llama.cpp-3cf0325.tar.gz /tmp/
 
 RUN set -eux; \
     rm -rf /src/* /src/.[!.]* 2>/dev/null || true; \
@@ -67,8 +52,9 @@ RUN set -eux; \
     if [ "$TH" != "$LLAMA_CPP_TREE" ]; then echo "TREE HASH MISMATCH: $TH != $LLAMA_CPP_TREE" >&2; exit 1; fi; \
     printf '%s\n' \
       '{' \
-      '  "source": "rebase onto upstream v0.2.11 (9f7d977d) from gfx906/mi50 + 1 API port",' \
-      '  "commits_on_top": 66,' \
+      '  "source": "rebase onto upstream v0.2.11 (9f7d977d) from gfx906/mi50",' \
+      '  "commits_on_top": '"$COMMITS_ON_TOP"',' \
+      '  "tag": "'"$STRATA_TAG"'",' \
       '  "engine": "0.1.57",' \
       '  "rebase_date": "2026-11-06",' \
       '  "llama_cpp": "'"$LLAMA_CPP_SHA"'",' \
