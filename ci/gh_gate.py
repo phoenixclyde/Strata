@@ -236,32 +236,7 @@ def main():
                 return 6
         else:
             if time.time() >= deadline:
-                if not a.no_ancestor_chain:
-                    got, why = ancestor_chain(a.repo, a.workflow, sha, tok, head_branch(ROOT), ROOT)
-                    if got is not None:
-                        green, run, changed = got
-                        hits = engine_paths_changed(changed)
-                        if not hits:
-                            print("GH_GATE: PASS %s via-binary-ancestor %s run #%s %s"
-                                  % (sha[:12], green[:12], run.get("run_number"), run.get("html_url")))
-                            print("  no run for %s itself; %d non-engine path(s) changed since %s: %s"
-                                  % (sha[:12], len(changed), green[:12],
-                                     ", ".join(changed[:8]) + (" …" if len(changed) > 8 else "")))
-                            return 0
-                        print("GH_GATE: FAIL %s has no run and %d engine path(s) changed since the green "
-                              "%s -- this commit needs its own run:" % (sha[:12], len(hits), green[:12]))
-                        for h in hits[:12]:
-                            print("    " + h)
-                        return 6
-                    if "UNCONFIRMED" in why:
-                        print("GH_GATE: UNCONFIRMED %s -- %s" % (sha[:12], why))
-                        print("  transport error is not a verdict: retry, or re-run with --wait. "
-                              "No PASS and no FAIL is claimed for this sha.")
-                        return 9
-                    print("GH_GATE: FAIL no `%s` run exists for %s in %s." % (a.workflow, sha[:12], a.repo))
-                    print("  ancestor leg: " + why)
-                else:
-                    print("GH_GATE: FAIL no `%s` run exists for %s in %s." % (a.workflow, sha[:12], a.repo))
+                print("GH_GATE: FAIL no `%s` run exists for %s in %s." % (a.workflow, sha[:12], a.repo))
                 print("  GitHub runs on the pushed commit; check, in this order:")
                 print("   1. is the sha actually on origin?   git ls-remote origin gfx906/mi50")
                 print("   2. does a run appear?               GET /repos/%s/actions/runs?per_page=1" % a.repo)
