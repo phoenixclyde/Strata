@@ -40,6 +40,18 @@ LINE_REQ = [
      [r"b\d{4,5}", r"\b[0-9a-f]{40}\b"]),
 ]
 
+# W1025: two dependency facts that a reader cannot reconstruct from anything else in the
+# report -- which ROCm the container actually runs, and which llama.cpp the engine was built
+# against.  These are checked PER LINE: the point is that the table has a row for them, not
+# that the words appear somewhere in the prose (the older checks are whole-text and that is
+# exactly how a number goes missing while the gate stays green).
+LINE_REQ = [
+    ("F9 ROCm 版本（容器内）", r"ROCm",
+     [r"\b\d+\.\d+\.\d+(?:-\d+)?\b", r"HIP|hipconfig|\.info/version"]),
+    ("F10 llama.cpp 版本（容器内）", r"llama\.cpp",
+     [r"b\d{4,5}", r"\b[0-9a-f]{40}\b"]),
+]
+
 
 def main(path):
     text = open(path, encoding="utf-8").read()
