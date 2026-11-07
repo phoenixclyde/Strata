@@ -256,14 +256,9 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     constexpr int SQ_HEADS = (OPT & 2) ? 1 : G;   // B1/B2 keep the query as int8 below; the fp32 tile is unused
     __shared__ __align__(16) float sq[SQ_HEADS][HD + SQ_PAD];   // 12 KB: this KV head's query heads
     __shared__ float sp[G][CHUNK + SP_PAD];       // scores, then probabilities
-    __shared__ __half sp16[(F16PV ? G : 1)][CHUNK];  // W1186: the probabilities as f16 for the P.V dot2 pair
-    static_assert(!F16PV || KV_MODE == 3, "the f16 P.V pair runs on the q4_0 V of KV_MODE 3 only");
     __shared__ long long srow[CHUNK];             // pool row of each cell (page, kv head, slot)
     __shared__ __align__(16) int8_t sq8[(OPT & 2) ? G : 1][HD];  // B1/B2: the quantized query
     __shared__ float sq8s[(OPT & 2) ? G : 1][NSC];               // one scale per (head, 64-value group)
-    constexpr bool F16D = (OPT & 8) != 0;                        // W1039: fp16 query, v_dot2_f32_f16 scores
-    constexpr bool QH16 = F16D || (OPT & 32) != 0;              // W1039: the fp16 query tile, also feeds the P457 fp32-fma arm
-    __shared__ __align__(16) __half sqh[QH16 ? G : 1][HD];       // 6 KB: the query as fp16 (k stays int8)
     const int n_ids = __ldg(step + kStepWidth);
     const int chunk = blockIdx.x, kvh = blockIdx.y;
     const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
