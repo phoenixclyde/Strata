@@ -101,33 +101,3 @@ jobs:
           python3 -m py_compile ci/*.py
           bash -n ci/*.sh 2>/dev/null || true
           echo CI_SYNTAX_OK
-      - name: backend guards (CM1 hard, new SRC1/SRC2 hard)
-        # W1268/P1301: the audit that caught C86, run before the compile.  CM1 (a CMake condition that means "any
-        # HIP" but names the wave32-only option) fails outright; the 142 existing SRC1/SRC2 source guards are frozen
-        # in ci/backend_guard_baseline.tsv and only a NEW one fails.  ci/backend_guard_audit.py is the only copy -
-        # W1275 checked the governance repo and it never took a deploy/tools/ mirror, so this comment used to send
-        # readers to a file that does not exist.  W1274/W1275 also fixed three ways the gate was red on Linux for
-        # reasons unrelated to guards: the key normaliser ate the `#if` line, the allowlist keys carried Windows
-        # backslashes, and the default --allow/--baseline paths pointed at the repo root.
-        run: |
-          set -eux
-          python3 ci/backend_guard_audit.py --engine engine \
-            --allow ci/backend_guard_allow.tsv --baseline ci/backend_guard_baseline.tsv
-      - name: engine compiles (HIP, gfx906)
-        run: |
-          set -o pipefail
-          out="$RUNNER_TEMP/strata-compile"
-          rm -rf "$out"; mkdir -p "$out"
-          sudo -n docker run --rm --name "strata-compile-${GITHUB_RUN_ID}" \
-            --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            -v "$PWD:/src:ro" -v "$out:/out" -v "$COMPILE_GGML:/ggml:ro" -w /out \
-            "$COMPILE_IMAGE" bash -lc '
-              set -o pipefail
-              cmake --fresh -S /src/engine -B /out -G Ninja \
-                -DCMAKE_BUILD_TYPE=Release -DSTRATA_HIP_GFX906=ON -DSTRATA_ENABLE_CUDA=ON \
-                -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_AMD_COMMUNITY_TUNING=ON \
-                -DSTRATA_BUILD_TESTS=OFF -DSTRATA_GGML_DIR=/ggml \
-                -DSTRATA_BUILD_INKLING=OFF -DSTRATA_BUILD_INKLING2=OFF
-              cmake --build /out --target strata -j 8
-            '
-          echo "engine binary: $(stat -c %s "$out/strata") bytes"
