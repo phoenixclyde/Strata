@@ -37,6 +37,7 @@ on:
 concurrency:
   group: gpu-gate-${{ github.ref }}
   cancel-in-progress: true
+    paths: ["ci/**", ".github/workflows/gpu-gate.yml"]
 
 jobs:
   gpu-smoke:
