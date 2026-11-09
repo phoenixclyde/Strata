@@ -539,6 +539,171 @@ def reg_allowed(ids):
     return flags, envs, hit
 
 
+def latency_target_ok(delta, band):
+    """D3b: for a LATENCY target, only a significant SPEED-UP is a gain.
+    The old `abs(delta) >= band` accepted a significant SLOWDOWN as a win.
+    """
+    return delta <= -band
+
+
+def guard_ok(gd, gb):
+    """D3c: a guard may not get slower beyond its own 2xCV band.
+    The old `abs(gd) <= gb` also rejected a large SPEED-UP: W1043 measured
+    16K at -1.72% with a 0.36% band and the gate returned REFUSE.
+    """
+    return gd <= gb
+
+
+def numeric_verdict(num):
+    """D4 -- return (ok, detail). Three modes, because one absolute KL number
+    cannot survive a change of instrument.
+
+    W1041 measured the SAME pair of arms twice: the retired LOGPOS sampler read
+    ~0.04, the fp32 full-vocabulary logits read 0.00345 at 8K. The 0.0139 gate
+    belongs to the old sampler only. For arithmetic changes we therefore use a
+    SELF-CARRIED ANCHOR (arm D = the KV precision we already run in production)
+    and require the candidate's cost to stay inside that accepted budget at
+    every length, plus a bit-identical build floor.
+    """
+    if num.get("mode") == "bitident":
+        return True, "bit-identical（逐位相同）"
+    if num.get("mode") == "kl":
+        return (num.get("kl", 9) <= KL_MAX and num.get("top1", 0) >= TOP1_MIN,
+                "KL=%.4f (<=%.4f)  top-1=%.1f%% (>=%.1f%%)"
+                % (num.get("kl", -1), KL_MAX, num.get("top1", -1), TOP1_MIN))
+    if num.get("mode") == "anchor":
+        pts = num.get("anchor") or []
+        bad = [p for p in pts
+               if not (isinstance(p.get("kl_cand"), (int, float))
+                       and isinstance(p.get("kl_anchor"), (int, float))
+                       and p["kl_cand"] <= p["kl_anchor"])]
+        ok = len(pts) >= 4 and not bad and bool(num.get("build_floor_bitident"))
+        detail = ("锚门 %d 点：%s；build_floor_bitident=%s；bad=%d；task_gate=%s"
+                  % (len(pts),
+                     " ".join("%s %.5f/%.5f" % (p.get("length"), p.get("kl_cand", -1),
+                                                p.get("kl_anchor", -1)) for p in pts),
+                     num.get("build_floor_bitident"), len(bad), num.get("task_gate")))
+        return ok, detail
+    return False, "没有数值门结论（bitident / kl / anchor）"
+
+
+def ci_run_ok(exe, runs_path=None, recipe_path=None):
+    """D7: is this exe's build sha covered by a Downstream gate run or an exemption?"""
+    import re
+    def _state(fn):
+        for c in (os.path.join(STATE, fn), os.path.join(ROOT, "deploy", fn)):
+            if os.path.isfile(c):
+                return c
+        return os.path.join(STATE, fn)
+    runs_path = runs_path or _state("CI_RUNS.tsv")
+    recipe_path = recipe_path or _state("REBUILD_RECIPE.tsv")
+    if not os.path.isfile(runs_path):
+        return False, "deploy/CI_RUNS.tsv 不存在（无 CI 证据可核）"
+    sha = None
+    if os.path.isfile(recipe_path):
+        for line in io.open(recipe_path, encoding="utf-8-sig", errors="replace"):
+            f = line.rstrip("\n").split("\t")
+            if f and f[0] == exe and len(f) > 3:
+                m = re.search(r"([0-9a-f]{7,40})", f[3])
+                if m:
+                    sha = m.group(1)
+                break
+    for line in io.open(runs_path, encoding="utf-8", errors="replace"):
+        if not line.strip() or line.startswith("#"):
+            continue
+        f = line.rstrip("\n").split("\t")
+        if len(f) < 4:
+            continue
+        key, ref, rid, status = f[0], f[1], f[2], f[3]
+        hit = key == exe or (sha and (key == sha or
+                (len(key) >= 7 and len(sha) >= 7 and (sha.startswith(key) or key.startswith(sha)))))
+        if not hit:
+            continue
+        if status == "success":
+            return True, "%s -> run %s success（%s）" % (key, rid, ref)
+        if status == "exempt":
+            return True, "%s -> 显式豁免（%s）" % (key, f[4][:60] if len(f) > 4 else "")
+        return False, "%s -> status=%s 不是 success/exempt" % (key, status)
+    return False, "CI_RUNS.tsv 没有 %s / sha=%s 的覆盖行" % (exe, sha)
+
+
+def self_test():
+    good = {"mode": "anchor", "build_floor_bitident": True,
+            "anchor": [{"length": n, "kl_cand": 0.1, "kl_anchor": 0.2} for n in
+                       ("1K", "8K", "16K", "20K")], "task_gate": "4/4"}
+    cases = [
+        ("正常锚门", good, True),
+        ("某长度反超锚", dict(good, anchor=[dict(x) for x in good["anchor"]]) , False),
+        ("只有三点", dict(good, anchor=good["anchor"][:3]), False),
+        ("build floor 不逐位", dict(good, build_floor_bitident=False), False),
+        ("缺 mode", {}, False),
+    ]
+    cases[1][1]["anchor"][2]["kl_cand"] = 0.9
+    # D3 direction: W1043 caught both of these by running the real gate.
+    cases += [
+        ("D3b 显著变快", lambda: latency_target_ok(-2.72, 1.34), True),
+        ("D3b 显著变慢", lambda: latency_target_ok(+2.72, 1.34), False),
+        ("D3b 变化不显著", lambda: latency_target_ok(-0.50, 1.34), False),
+        ("D3c 大幅变快", lambda: guard_ok(-1.72, 0.36), True),
+        ("D3c 变慢超带宽", lambda: guard_ok(+1.72, 0.36), False),
+        ("D3c 变慢在带内", lambda: guard_ok(+0.10, 0.36), True),
+    ]
+    # W1048 D7: coverage table lookups, including the fail-closed path.
+    import tempfile
+    tmp = tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False, encoding="utf-8")
+    tmp.write("key\tref\trun\tstatus\tnote\n")
+    tmp.write("strata-x\tci/retro/x\t111\tsuccess\tok\n")
+    tmp.write("deadbeef9999\t(exempt)\t-\texempt\twhy\n")
+    tmp.close()
+    cases += [
+        ("D7 sha 命中 success", lambda: ci_run_ok("strata-x", runs_path=tmp.name,
+          recipe_path=None)[0], True),
+        ("D7 无覆盖行拒绝", lambda: ci_run_ok("strata-nope", runs_path=tmp.name,
+          recipe_path=None)[0], False),
+        ("D7 表缺失拒绝", lambda: ci_run_ok("strata-x", runs_path=tmp.name + ".absent",
+          recipe_path=None)[0], False),
+    ]
+    bad = 0
+    for name, obj, want in cases:
+        got = numeric_verdict(obj)[0] if isinstance(obj, dict) else obj()
+        ok = got == want
+        bad += 0 if ok else 1
+        print("  %-22s %-4s (verdict=%s)" % (name, "PASS" if ok else "FAIL", got))
+    print("DEPLOY_GATE_SELF_TEST: %d/%d" % (len(cases) - bad, len(cases)))
+    return 1 if bad else 0
+
+
+def reg_allowed(ids):
+    """本轮改判/新增的 register 行 -> 允许出现在 config 增量里的 CLI flag 与 ENV 名。"""
+    if not ids:
+        return set(), set(), []
+    want = [x.strip() for x in ids.split(",") if x.strip()]
+    path = None
+    for c in (os.environ.get("STRATA_REGISTER"),
+              os.path.join(ROOT, "deploy", "params", "PARAM_REGISTER.tsv"),
+              "/home/albus/strata166/deploy/params/PARAM_REGISTER.tsv"):
+        if c and os.path.isfile(c):
+            path = c
+            break
+    if path is None:
+        raise FileNotFoundError("PARAM_REGISTER.tsv not found (STRATA_REGISTER overrides)")
+    t = io.open(path, encoding="utf-8-sig").read().splitlines()
+    hdr = t[0].split("\t")
+    flags, envs, hit = set(), set(), []
+    for ln in t[1:]:
+        f = ln.split("\t")
+        if len(f) != len(hdr) or f[0] not in want:
+            continue
+        hit.append(f[0])
+        if f[5] != "ADOPTED":
+            continue
+        if f[1] == "CLI":
+            flags.add(f[2])
+        elif f[1] == "ENV":
+            envs.add(f[2])
+    return flags, envs, hit
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", help="引擎件名（strata-0.1.x）；--only-image 时可省")
@@ -726,6 +891,12 @@ def main():
         check_d8(a.image, add, add_na)
     else:
         add_na("D8 镜像身份", "N/A 非镜像装机（给 --image 才检；引擎件装机不适用）")
+
+    # D7 CI evidence (W1048): the build sha of this exe must be covered by a recorded
+    # Downstream gate run (or an explicit exemption row).  Fail closed: a missing table
+    # or a missing row is a REFUSE, not a SKIP -- "no evidence" is itself the refusal.
+    verdict, detail = ci_run_ok(a.exe)
+    add(verdict, "D7 CI 证据", detail)
 
     print("%-8s %-12s %s" % ("判定", "判据", "证据"))
     for st, tag, d in rows:
