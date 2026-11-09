@@ -16,6 +16,8 @@ Usage:
   gate.py [--repo DIR] [--build DIR] [--config FILE] [--source-only] [--quiet]
 """
 import argparse
+import io
+import hashlib
 import json
 import os
 import re
@@ -687,10 +689,11 @@ def check_invariants(repo):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--repo", default=os.environ.get("REPO",
-                                                     "/home/albus/strata166/pr/strata-fork"))
+    _self = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _root166 = os.path.dirname(os.path.dirname(_self))
+    ap.add_argument("--repo", default=os.environ.get("REPO", _self))
     ap.add_argument("--build", default=os.environ.get("BUILD",
-                                                      "/home/albus/strata166/gfx029-build"))
+                                                      os.path.join(_root166, "gfx029-build")))
     ap.add_argument("--config", default=os.environ.get("CFG", ""))
     ap.add_argument("--health", default=os.environ.get("HEALTH", "http://127.0.0.1:8090/health"))
     ap.add_argument("--source-only", action="store_true")
@@ -706,6 +709,12 @@ def main():
         check_build(a.build)
         if a.config:
             check_prod(a.config, None, a.health)
+            check_provenance(a.config, os.path.join(a.build, "strata"),
+                             os.environ.get("DEPLOY_LEDGER",
+                                            os.environ.get("DEPLOY_LEDGER",
+                                                           os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
+                                                                        "ci", "state", "prod_history.tsv"))),
+                             a.repo)
 
     fails = [r for r in rows if r[0] == FAIL]
     if not a.quiet:
