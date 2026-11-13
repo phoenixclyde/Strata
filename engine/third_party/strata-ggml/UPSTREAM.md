@@ -1,13 +1,5 @@
 # third_party/strata-ggml: the ggml sources Strata's engine builds, frozen
 
-> **W1178 · 这份 pin 不是当前引擎的实建钉。** 本目录冻结在 `b11062` / `3cf03257`（2026-09-20），而引擎的 MMQ 桥
-> （`engine/src/prefill/moe_mmq.cu:401`）用的是 b12361 引入的 `ggml_cuda_mm_id_tile_spec`；生产构建一律传
-> `-DSTRATA_GGML_DIR=<llama.cpp checkout>`（2026-11-22 为 `b12567` / `bed8ec2f`）。不传该变量时
-> `strata_ggml_require_mmq_abi()` 会在配置期直接 FATAL 并给出修法，而不是在模板层炸出上百条错误。
-> **R101/W1182 起这是一条硬约定**：本目录只服务 CPU 构建与测试（CPU 侧不需要 ggml-cuda），CUDA/HIP 构建**必须**传 `-DSTRATA_GGML_DIR`，否则 `strata_ggml_require_mmq_abi()` 在配置期 FATAL。把本目录刷新到 b12361+ 仍未做（R101 的另一半），因为默认路径已不可能静默用错树。
-> 把本目录刷新到 b12361+ 是 R101；在那之前**不要**把这份 pin 当成「引擎编译所用版本」。
-
-
 Strata's engines build **ggml-base** and **ggml-cpu** (CPU expert pool, activation quantizers, start-up checks, the DeepSeek CPU lane) and,
 on CUDA and HIP, **llama.cpp's ggml-cuda MMQ kernels** (the prompt path's expert products: `strata_mmq`, `libstrata_kq`, the split engine's
 dot-product headers). This folder holds exactly those sources, copied from llama.cpp, so an engine build needs no network and no
@@ -172,7 +164,6 @@ patched 7b4c9f77993100968543353b1421d62d2e992cd0789508844075501420725de6 e40c9c5
 patched 6a63ae04f6ca11e81be323ae3e7c94e5cbc84ce4a4cbb1933b1a20af3d279a94 f1adb201fa40087e294c40887e62f583f6a7adf40ddca542a735774742e0ae2c ggml/src/ggml-cuda-tq/mmq-load-tiles.cuh
 copy 58e87f162ec6e4bd5d23e99aeac76f3dd0e13a6cdfe01165cae806b51fe9ae65 58e87f162ec6e4bd5d23e99aeac76f3dd0e13a6cdfe01165cae806b51fe9ae65 ggml/src/ggml-cuda-tq/mmq-vec-dot.cuh
 patched 50e8bb69b1317a5131ae1df3ef22c7ae4587330855e0f09d7194a97913013899 50db23f5055af6e28c142fcb4c7fb16c51f7137184ebf8c0ca113ed88906851b ggml/src/ggml-cuda-tq/mmq.cuh
-edited 19fa79eefa75fe057eba6fae4da2ff616adb880507066ba04fd8368ea916c322 71cd7baab62ee1f457d23ae648c381d18b9b1327ec34832f31463b14b81895b3 ggml/src/ggml-cuda-tq/quantize.cu
 copy 71cd7baab62ee1f457d23ae648c381d18b9b1327ec34832f31463b14b81895b3 71cd7baab62ee1f457d23ae648c381d18b9b1327ec34832f31463b14b81895b3 ggml/src/ggml-cuda-tq/quantize.cu
 copy 112e190a096e1fa68d4c72ca2a450cb202586e3f2919c884f3e3316a8d5c57cd 112e190a096e1fa68d4c72ca2a450cb202586e3f2919c884f3e3316a8d5c57cd ggml/src/ggml-cuda-tq/quantize.cuh
 added 1a851ed61d5e619420666ee5ef5c32e447695dff8b3c30aa05393631680eb61f - ggml/src/ggml-cuda-tq/template-instances/mmq-instance-tq2_t.cu
