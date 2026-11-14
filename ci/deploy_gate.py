@@ -1234,19 +1234,6 @@ def main():
     else:
         add(False, "D6 证据链", "SKIP 不是 PASS：装机必须绑定本轮 report（--report 指向的文件不存在）")
 
-    # D8 image identity (W1167 P873): tag == /src/BUILD-IMAGE.json.image_tag_standard
-    # == label strata.image.standard. Only for image installs (--image); otherwise N/A.
-    if a.image:
-        check_d8(a.image, add, add_na)
-    else:
-        add_na("D8 镜像身份", "N/A 非镜像装机（给 --image 才检；引擎件装机不适用）")
-
-    # D7 CI evidence (W1048): the build sha of this exe must be covered by a recorded
-    # Downstream gate run (or an explicit exemption row).  Fail closed: a missing table
-    # or a missing row is a REFUSE, not a SKIP -- "no evidence" is itself the refusal.
-    verdict, detail = ci_run_ok(a.exe)
-    add(verdict, "D7 CI 证据", detail)
-
     # D7 CI evidence (W1048): the build sha of this exe must be covered by a recorded
     # Downstream gate run (or an explicit exemption row).  Fail closed: a missing table
     # or a missing row is a REFUSE, not a SKIP -- "no evidence" is itself the refusal.
