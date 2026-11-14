@@ -1303,8 +1303,23 @@ def main():
         for g in ab.get("guard", []):
             gd = (g["mean_cand"] / g["mean_base"] - 1) * 100 if g.get("mean_base") else 0
             gb = 2 * g.get("cv_pct", 0)
-            add(guard_ok(gd, gb), "D3c 不劣化",
-                "%s Δ=%+.2f%% vs 带宽 %.2f%%（变快不限，变慢不许超；n=%s）" % (g["name"], gd, gb, g.get("n")))
+            _gok = guard_ok(gd, gb)
+            # r15: a written, one-time, TTL-bounded waiver may release THIS measurement.
+            # It never edits the rule: the row keeps the original percentage and the word
+            # REFUSE, and names the waiver, its basis, its TTL and its removal condition.
+            _w = None if _gok else waiver_for("D3c", g.get("name", ""), gd, gb)
+            if _gok:
+                add(True, "D3c 不劣化",
+                    "%s Δ=%+.2f%% vs 带宽 %.2f%%（变快不限，变慢不许超；n=%s）" % (g["name"], gd, gb, g.get("n")))
+            elif _w:
+                add(True, "D3c 一次性豁免",
+                    "%s 原值 Δ=%+.2f%% vs 带宽 %.2f%% = REFUSE（原判据未改，阈值/方向未动）；"
+                    "经一次性豁免 %s：%s；授予 %s @ %s；TTL %s；回看 %s；解除条件：%s"
+                    % (g["name"], gd, gb, _w["id"], _w["basis"], _w["granted_by"],
+                       _w["granted_at"], _w["ttl_until"], _w["reviewer"], _w["removed_when"]))
+            else:
+                add(False, "D3c 不劣化",
+                    "%s Δ=%+.2f%% vs 带宽 %.2f%%（变快不限，变慢不许超；n=%s）" % (g["name"], gd, gb, g.get("n")))
     else:
         add(False, "D3 性能", "没有 A/B 证据文件（--ab），无从判断" )
 
