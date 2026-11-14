@@ -698,7 +698,11 @@ def main():
     ap.add_argument("--health", default=os.environ.get("HEALTH", "http://127.0.0.1:8090/health"))
     ap.add_argument("--source-only", action="store_true")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--check-tag", default=None,
+                    help="打印 tag 三值（object / type / ^{commit}）并判定 tag==HEAD；不跑其余门")
     a = ap.parse_args()
+    if a.check_tag:
+        return check_tag_cli(a.repo, a.check_tag)
 
     check_source(a.repo)
     check_invariants(a.repo)
