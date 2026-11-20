@@ -64,6 +64,11 @@ folder (a test-oracle option).
    - `copy` (verbatim): `quantize.cu`, `quantize.cuh`, `mmq-vec-dot.cuh` (they include `mmq.cuh` by name) and, in `include/`, `ggml-alloc.h`, `ggml-backend.h`, `ggml-cpp.h`,
      `ggml-cpu.h`, `ggml-cuda.h`, `ggml-opt.h`, `gguf.h` (they include `ggml.h` by name). A quoted include resolves next to the including file first, so each of them
      has to sit beside the patched header it includes, or the pristine one comes in a second time; the overlay copied the whole header set for the same reason.
+   - `edited`: `quantize.cu` -- upstream commit 8fc0376721e9662d498a5706d7ee8e7574ce99f4
+     (`cuda: potential fix for Q8_1 correction sum (#31247)`, 2026-11-03) is ported into this copy: the Q8_1 correction
+     sum becomes `d * sum(q)` with an integer accumulation of the quants, in both `quantize_q8_1` and `quantize_mmq_q8_1`;
+     the block layout, the rounding and every other line are unchanged. The upstream file itself (ggml/src/ggml-cuda/quantize.cu)
+     is NOT edited -- this folder is the copy the trellis build compiles.
    - `added`: `tq.cuh` and `tq-mmq-tiles.cuh` (from the agentionai fork, MIT, as `third_party/ggml-tq/` was; `tq.cuh` includes `third_party/ggml/ggml-common-tq.h` and
      `src/kernels/cuda/tq_lut_i8.cuh` by relative path) and `template-instances/mmq-instance-{tq2_t,tqk6,tqk7,tqp5,tqp6,tqp7}.cu`.
    The scheduler region of the pristine `mmq.cuh` (`mul_mat_q_process_tile` to `DECL_MMQ_CASE`) is what `src/prefill/moe_mmq_tab.cuh` mirrors; it is unedited, so
