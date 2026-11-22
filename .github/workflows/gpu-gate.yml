@@ -101,3 +101,20 @@ jobs:
           python3 -m py_compile ci/*.py
           bash -n ci/*.sh 2>/dev/null || true
           echo CI_SYNTAX_OK
+      - name: engine compiles (HIP, gfx906)
+        run: |
+          set -o pipefail
+          out="$RUNNER_TEMP/strata-compile"
+          rm -rf "$out"; mkdir -p "$out"
+          sudo -n docker run --rm --name "strata-compile-${GITHUB_RUN_ID}" \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/src:ro" -v "$out:/out" -v "$COMPILE_GGML:/ggml:ro" -w /out \
+            "$COMPILE_IMAGE" bash -lc '
+              set -o pipefail
+              cmake --fresh -S /src/engine -B /out -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release -DSTRATA_HIP_GFX906=ON -DSTRATA_ENABLE_CUDA=ON \
+                -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_AMD_COMMUNITY_TUNING=ON \
+                -DSTRATA_BUILD_TESTS=OFF -DSTRATA_GGML_DIR=/ggml
+              cmake --build /out --target strata -j 8
+            '
+          echo "engine binary: $(stat -c %s "$out/strata") bytes"
