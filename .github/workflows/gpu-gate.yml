@@ -38,22 +38,6 @@ concurrency:
   group: gpu-gate-${{ github.ref }}
   cancel-in-progress: true
 
-# W1182: a push supersedes the run before it.  Without this, an older run that is
-# still waiting for the mirror reports failure AFTER a newer commit has already gone
-# green -- which is exactly the mail noise the owner keeps seeing.  A cancelled run is
-# not a failure and sends no mail; the newest commit still gets a full run.
-concurrency:
-  group: gpu-gate-${{ github.ref }}
-  cancel-in-progress: true
-
-# W1182: a push supersedes the run before it.  Without this, an older run that is
-# still waiting for the mirror reports failure AFTER a newer commit has already gone
-# green -- which is exactly the mail noise the owner keeps seeing.  A cancelled run is
-# not a failure and sends no mail; the newest commit still gets a full run.
-concurrency:
-  group: gpu-gate-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   gpu-smoke:
     runs-on: [self-hosted, gfx906]
