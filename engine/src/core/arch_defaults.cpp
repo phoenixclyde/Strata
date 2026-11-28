@@ -251,8 +251,9 @@ std::vector<std::pair<std::string, std::string>> igpu_default_env(const char* gc
 std::vector<std::pair<std::string, std::string>> gfx906_tuned_env(const char* gcn_arch) {
     std::vector<std::pair<std::string, std::string>> t;
     if (!strata::kernels::gfx_arch_is_gfx906(gcn_arch)) return t;
-    const char* off = std::getenv("STRATA_GFX906_DEFAULTS");
-    if (off != nullptr && off[0] == '0') return t;
+    // W1263: an explicit STRATA_GFX906_TUNED=1 is the operator asking for this recipe, and STRATA_GFX906_DEFAULTS=0
+    // only means "no gfx906 defaults".  The old order tested DEFAULTS first, so turning the exact table off also
+    // cancelled a recipe that had just been turned on - and nothing said which layer had done it.
     const char* on = std::getenv("STRATA_GFX906_TUNED");
     if (on == nullptr || on[0] != '1') return t;
     t = {
