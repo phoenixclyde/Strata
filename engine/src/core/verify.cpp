@@ -1772,10 +1772,16 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
     // the shared expert's) into the L2 cache with prefetch hints.  The hints read and write nothing: the window's values
     // are the same bits.  STRATA_L2_PF_MIB=n keeps only the first n MiB of a layer's weights (in the order the layer
     // reads them), STRATA_L2_PF_BLOCKS the grid size.  One-token and all-resident windows are left alone.
+    //
+    // W1273: "CUDA only" is literal, not a measurement gap.  l2_prefetch_kernel's whole body sits under
+    // `#if !defined(__HIPCC__)` and the HIP compile leaves `(void) s; (void) total_chunks;` (verify_kernels.cu:1933).
+    // So on any HIP build - gfx906 included - STRATA_L2_PF=1 would rank every layer's weights, build the range set
+    // and launch an empty kernel: host time and one launch, no cache hint.  The guard asks BUILD_HIP, not wave32,
+    // and the path is compiled out of the MI50 binary instead of sitting there looking available.
     static const int l2pf_env = [] { const char* e = std::getenv("STRATA_L2_PF"); return e != nullptr ? std::atoi(e) : 0; }();
     std::vector<strata::kernels::L2PrefetchSet> l2pf;
-#if defined(STRATA_BUILD_WAVE32)
-    constexpr bool l2pf_cuda = false;   // the prefetch hint kernel is CUDA only
+#if defined(STRATA_BUILD_HIP)
+    constexpr bool l2pf_cuda = false;   // the hint kernel's body is compiled out on HIP (verify_kernels.cu:1933)
 #else
     constexpr bool l2pf_cuda = true;
 #endif
