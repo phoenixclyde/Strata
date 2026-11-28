@@ -1,5 +1,8 @@
 # W1268: SRC1/SRC2 debt frozen at the guard-normalisation round. A new row here is a FAIL
 # (rule<TAB>key), key = <file>::<normalised condition>#<occurrence in that file>
+# W1274: rewritten after the normaliser was fixed. The condition used to normalise to the empty string, so
+# the key was really "the n-th conditional in the file" and inserting one #elif moved every later row. Same
+# 67 guards (11 SRC1 / 56 SRC2), verified one-for-one against the old keys decoded on the r76 tree.
 SRC1	src/core/mtp.cpp::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/core/peer_experts.cpp::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/core/remote_experts.cpp::#if!defined(STRATA_USE_HIP)&&!defined(STRATA_GPU_METAL)#1

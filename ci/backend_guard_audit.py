@@ -24,9 +24,11 @@ Rules
   SRC2N FAIL  normalisation round that still says "AMD" with the wave32-only macro.  The existing debt is frozen in
               the baseline and stays a warning; new debt fails the gate.
 
-The allowlist (deploy/backend_guard_allow.tsv) is keyed by file + the guard text + the command it guards, so a line
+The allowlist (ci/backend_guard_allow.tsv) is keyed by file + the guard text + the command it guards, so a line
 number moving does not invalidate it and two identical guards in one file do not collide.  The baseline
-(deploy/backend_guard_baseline.tsv) is keyed by rule + file + the normalised condition + its occurrence in that file.
+(ci/backend_guard_baseline.tsv) is keyed by rule + file + the normalised condition + its occurrence of that
+condition in the file.  W1274 fixed the condition side: it used to normalise to nothing, so the key was really
+"the n-th conditional in the file" and any inserted #elif moved every later row.
 
 Usage
   backend_guard_audit.py --engine PATH                # check (exit 1 on FAIL)
@@ -39,7 +41,7 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_ALLOW = os.path.join(HERE, "..", "backend_guard_allow.tsv")
+DEFAULT_ALLOW = os.path.join(HERE, "backend_guard_allow.tsv")   # W1275: was HERE/.., i.e. the repo root, where no such file exists
 
 SRC_DIRS = ("src", "include")
 COND = re.compile(r"^\s*(if|elseif|while)\s*\(", re.I)
@@ -201,7 +203,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", default=os.path.join(HERE, "..", "..", "..", "strata_ws", "engine"))
     ap.add_argument("--allow", default=DEFAULT_ALLOW)
-    ap.add_argument("--baseline", default=os.path.join(HERE, "..", "backend_guard_baseline.tsv"))
+    ap.add_argument("--baseline", default=os.path.join(HERE, "backend_guard_baseline.tsv"))   # W1275: same root bug
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--write-allow", action="store_true")
     ap.add_argument("--write-baseline", action="store_true")
