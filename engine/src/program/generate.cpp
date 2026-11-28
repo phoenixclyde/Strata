@@ -3756,7 +3756,7 @@ namespace {
 std::atomic<bool> g_prompt_stop_req{false};
 }
 
-#if defined(STRATA_USE_HIP) && defined(_WIN32)
+#if defined(STRATA_BUILD_HIP) && defined(_WIN32)
 static int engine_main(int argc, char** argv) {   // main() is at the end of this file (#3431)
 #else
 int main(int argc, char** argv) {
