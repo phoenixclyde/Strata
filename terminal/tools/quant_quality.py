@@ -214,7 +214,18 @@ def cmd_prompt(a) -> int:
     env["STRATA_DUMP_FIRST_LOGITS"] = str(out / "first")
     if mem_available_gb() < a.min_free_gb:
         raise SystemExit(f"only {mem_available_gb():.0f} GB available (< {a.min_free_gb}): not starting an engine")
-    args = engine_args(cfg, a.gpu_experts, max(PROMPT_LENS))
+    # --windows K spreads the probes over the whole segment instead of stacking four prefixes of it: the four
+    # default lengths are nested (256/512/768/1000 of the same text), so they cover the segment's head only, and a
+    # rounding change in the prompt GEMMs can hide in the tail.  K non-overlapping windows, one request each.
+    if a.windows:
+        reqs = []
+        for s in st["segments"]:
+            per = len(s["ids"]) // a.windows
+            for k in range(a.windows):
+                reqs.append((s["name"], k, s["ids"][k * per:(k + 1) * per]))
+    else:
+        reqs = [(s["name"], n, s["ids"][:n]) for s in st["segments"] for n in PROMPT_LENS]
+    args = engine_args(cfg, a.gpu_experts, max(len(r[2]) for r in reqs))
     k = args.index("--short-read")
     del args[k:k + 2]                      # the default (64): these prompts take the batched prompt path
     k = args.index("--prefill")
@@ -231,19 +242,18 @@ def cmd_prompt(a) -> int:
     else:
         raise SystemExit(f"the engine ended before READY (exit {p.wait()}); see {out}/stderr.txt")
     index = []
-    for s in st["segments"]:
-        for n in PROMPT_LENS:
-            p.stdin.write("GEN 1 " + ",".join(map(str, s["ids"][:n])) + "\n")
-            p.stdin.flush()
-            done = None
-            for line in p.stdout:
-                if line.startswith(("DONE", "ERR")):
-                    done = line.strip()
-                    break
-            if done is None or not done.startswith("DONE") or "nonfinite" in done:
-                p.kill()
-                raise SystemExit(f"{s['name']} {n}: the engine answered {done!r}")
-            index.append({"segment": s["name"], "tokens": n})
+    for name, slot, ids in reqs:
+        p.stdin.write("GEN 1 " + ",".join(map(str, ids)) + "\n")
+        p.stdin.flush()
+        done = None
+        for line in p.stdout:
+            if line.startswith(("DONE", "ERR")):
+                done = line.strip()
+                break
+        if done is None or not done.startswith("DONE") or "nonfinite" in done:
+            p.kill()
+            raise SystemExit(f"{name} {slot}: the engine answered {done!r}")
+        index.append({"segment": name, "tokens": len(ids), "window": slot})
     p.stdin.write("QUIT\n")
     p.stdin.flush()
     try:
@@ -279,8 +289,9 @@ def cmd_pcompare(a) -> int:
             agree += int(lr.argmax() == la.argmax())
         kls.sort()
         n = len(kls)
+        p90 = kls[min(n - 1, int(0.9 * (n - 1)))] if n else float("nan")
         print(f"{r.name:40s} prompts {n:3d}  top-1 {100 * agree / max(n, 1):6.2f}%  KL mean {sum(kls) / max(n, 1):.5f}  "
-              f"median {kls[n // 2] if n else float('nan'):.5f}  max {kls[-1] if n else float('nan'):.5f}")
+              f"median {kls[n // 2] if n else float('nan'):.5f}  p90 {p90:.5f}  max {kls[-1] if n else float('nan'):.5f}")
     return 0
 
 
@@ -381,6 +392,8 @@ def main() -> int:
     p.add_argument("--ids", default=str(SET_DIR / "set.ids.json"))
     p.add_argument("--env", action="append")
     p.add_argument("--gpu-experts", action="store_true")
+    p.add_argument("--windows", type=int, default=0,
+                   help="K non-overlapping windows per segment instead of the four nested prefix lengths")
     p.add_argument("--min-free-gb", type=float, default=16)
     p.add_argument("--wrap")
     p = sub.add_parser("compare")
