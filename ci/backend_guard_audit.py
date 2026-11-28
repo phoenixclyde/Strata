@@ -48,9 +48,35 @@ CREATES = re.compile(r"\b(target_compile_definitions|target_link_libraries|targe
                      r"target_include_directories|add_custom_target)\s*\(")
 
 
+CPP_DIRECTIVE = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif|define|undef|include|pragma|error|warning)\b")
+
+
 def norm(text):
-    text = re.sub(r"#.*$", "", text)
-    return re.sub(r"\s+", "", text).rstrip("\\")
+    s = text.strip()
+    if CPP_DIRECTIVE.match(text):
+        # W1274: a C/C++ preprocessor line starts with `#`, so the CMake rule "drop from # to end of line"
+        # ate the whole condition.  Every SRC key then degenerated to `<file>::#<n>`, the n-th conditional
+        # in the file, and the W1268 note "a line number would drift on every edit above it" came true for
+        # the occurrence number instead: inserting one #elif at verify.cpp:421 moved the three frozen
+        # hipGraphGetNodes guards from 45/47/53 to 46/48/54 and the gate called them new debt.
+        # The test is the directive keyword, not a leading `#`: a CMake comment also starts with `#` and
+        # must still strip to nothing, or `guarded` picks up the comment above the command it guards.
+        s = re.sub(r"//.*$", "", s)
+    else:
+        s = re.sub(r"#.*$", "", s)      # a CMake line: # starts a comment
+    return re.sub(r"\s+", "", s).rstrip("\\")
+
+
+def key_path(path, root):
+    """Relative path with forward slashes, whichever host ran the audit.
+
+    W1274: the allowlist keys were written on Windows and carry `cmake\\backends\\cpu.cmake`, while the
+    GPU gate runs this script on a Linux runner where os.path.relpath produces `cmake/backends/cpu.cmake`.
+    A separator must not decide whether a guard is exempt: on Linux all thirteen CM1 entries stopped
+    matching and the gate reported 77 FAIL on a tree that had none.  Both sides of the comparison now
+    normalise, so the same file means the same key on either OS.
+    """
+    return os.path.relpath(path, root).replace(os.sep, "/")
 
 
 def walk(root, sub, exts):
@@ -87,7 +113,7 @@ def load_allow(path):
                     continue
                 c = ln.rstrip("\n").split("\t")
                 if len(c) >= 3:
-                    allow[(c[0], c[1])] = c[2]
+                    allow[(c[0], c[1].replace("\\", "/"))] = c[2]
     return allow
 
 
@@ -110,7 +136,7 @@ def scan_cmake(engine):
     """yield (severity, where, text, key) for every STRATA_ENABLE_HIP condition."""
     files = cmake_files(engine)
     for path in files:
-        rel = os.path.relpath(path, engine)
+        rel = key_path(path, engine)
         lines = read_logical(path)
         for idx, (line, text) in enumerate(lines):
             if not COND.match(text) or "STRATA_ENABLE_HIP" not in text or "STRATA_HIP_GFX906" in text:
@@ -134,7 +160,7 @@ HOST_EXT = (".c", ".cc", ".cpp", ".h", ".hpp")
 def scan_src(engine):
     for sub in SRC_DIRS:
         for path in walk(engine, sub, (".c", ".cc", ".cpp", ".cu", ".h", ".hpp", ".cuh", ".hip")):
-            rel = os.path.relpath(path, engine)
+            rel = key_path(path, engine)
             host = os.path.splitext(path)[1].lower() in HOST_EXT
             seen = {}
             for line, text in read_logical(path):
@@ -167,7 +193,7 @@ def load_baseline(path):
                 continue
             c = ln.rstrip("\n").split("\t")
             if len(c) >= 2:
-                out.add((c[0], c[1]))
+                out.add((c[0], c[1].replace("\\", "/")))
     return out
 
 
