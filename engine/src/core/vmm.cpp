@@ -1,6 +1,6 @@
 #include "strata/core/vmm.hpp"
 
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
 #include <cuda.h>
 #include <cuda_runtime.h>
 
@@ -158,7 +158,7 @@ VmmChunk VmmRange::unmap(int64_t i) {
 // gfx906 (STRATA_HIP_GFX906, PR #638) was excluded here as "no virtual memory"; measured on an MI50 with this ROCm it
 // reports hipDeviceAttributeVirtualMemoryManagementSupported = 1 and the whole reserve/create/map/access/give-back cycle
 // works (albus/w1039/t_vmm.cu, W1039), so the exclusion is gone and the runtime attribute decides - which it always did.
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
 #include <hip/hip_runtime.h>
 #include <hip/hip_version.h>
 
@@ -167,7 +167,7 @@ VmmChunk VmmRange::unmap(int64_t i) {
 #include <mutex>
 #endif
 
-#if (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)) && defined(HIP_VERSION_MAJOR) && HIP_VERSION_MAJOR >= 6
+#if (defined(STRATA_BUILD_HIP)) && defined(HIP_VERSION_MAJOR) && HIP_VERSION_MAJOR >= 6
 namespace strata::core {
 namespace {
 struct Api {
