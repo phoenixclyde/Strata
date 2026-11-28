@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
     try {
         const strata::core::DeviceInfo d = strata::core::device_info(0);
         std::printf("device %d: %s\n", d.ordinal, d.name.c_str());
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
         // P1294: the gfx906 build reaches this line too (it used to print a CUDA-flavoured "compute capability 9.0").
         // The wave is not spelled out here: device_info() has already refused a card whose wave is not this build's.
         std::printf("  HIP arch            %s (compiled for %s)\n", d.arch.c_str(),

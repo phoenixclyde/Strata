@@ -22,6 +22,17 @@ macro(strata_hip_gfx906_toolchain)
   # W1264: the family flag next to the backend flag, so a guard that means "some AMD backend" has one name to ask for
   # (include/strata/core/build_arch.hpp derives STRATA_BUILD_HIP from both; this is the raw CMake-side half).
   add_compile_definitions(STRATA_HIP_GFX906=1 STRATA_HIP_BUILD=1)
+  # W1268: every C++/CUDA translation unit of this build sees the three architecture questions without an #include of
+  # its own, so a new guard cannot fall back to the raw macros by omission.  build_arch.hpp derives STRATA_BUILD_HIP /
+  # STRATA_BUILD_GFX906 from the two macros above; the two #error tripwires there still fire on a half-configured
+  # build.  Deliberately not add_compile_options: ggml's C sources share this directory's options and a C compiler
+  # rejects the header's namespace, so the flags go to the C++ and CUDA lines only.
+  if(NOT MSVC)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -include ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp")
+    set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} -include ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp")
+    # this tree compiles its .cu files as HIP language targets (rule HIP_COMPILER__*), not CUDA ones
+    set(CMAKE_HIP_FLAGS "${CMAKE_HIP_FLAGS} -include ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp")
+  endif()
   message(STATUS "Strata: HIP (gfx906 compat) enabled, arch ${CMAKE_HIP_ARCHITECTURES}")
   set(_strata_gpu_runtime_target CUDA::cudart)
   set(_strata_gpu_blas_target CUDA::cublas)

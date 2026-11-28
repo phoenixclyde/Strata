@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""W1263: the gate that keeps "this guard never fires on gfx906" from coming back.
+
+C86 was one line: `strata_gpu_engine.cmake` guarded the rocBLAS compile definition with `STRATA_ENABLE_HIP`, which
+the gfx906 backend leaves OFF (it runs `STRATA_HIP_GFX906=ON` + `STRATA_ENABLE_CUDA=ON` + `STRATA_ENABLE_HIP=OFF`),
+so the table compiled to nothing for five rounds and no gate noticed.  This tool scans every backend guard and fails
+on the shape of that bug.
+
+Rules
+  CM1   FAIL  a CMake condition that names STRATA_ENABLE_HIP, does not name STRATA_HIP_GFX906, and guards something
+              that creates code (target_compile_definitions / target_link_libraries / target_sources / add_executable /
+              add_test / target_include_directories / add_custom_target).  Those are the C86 shape.
+  CM1w  WARN  the same condition guarding only control flow (backend selection, FATAL_ERROR, include)
+  SRC1  WARN  a `#if` that negates STRATA_USE_HIP without STRATA_HIP_GFX906.  gfx906 deliberately takes the tree's
+              CUDA branches (CMakeLists.txt:96), so this is usually intended; the one that was not (generate.cpp's
+              nv_defaults probe) is load-bearing for STRATA_MMQ_KQ and is tracked as P1288, not changed blindly.
+  SRC2  WARN  a `#if` that requires STRATA_USE_HIP without STRATA_HIP_GFX906 - an RDNA-only block.
+  SRC3  WARN  a `__HIPCC__` inside a host translation unit (.c/.cc/.cpp/.h/.hpp).  The ordinary C++ compiler never
+              defines it there, so `#if defined(__HIPCC__)` is dead and `#if !defined(__HIPCC__)` is always taken.
+              One such guard is right (generate.cpp's serve_share_cuda_build wants the CUDA path, and its parameter is
+              only read when a split rig has exactly one later stage), the rest are redundant halves of an `||` chain,
+              but the shape is how the C88 mistake starts.  W1264: 52 hits, reported, not gated.
+  SRC1N FAIL  (W1268) a SRC1/SRC2 hit that is not in backend_guard_baseline.tsv: a guard added after the
+  SRC2N FAIL  normalisation round that still says "AMD" with the wave32-only macro.  The existing debt is frozen in
+              the baseline and stays a warning; new debt fails the gate.
+
+The allowlist (deploy/backend_guard_allow.tsv) is keyed by file + the guard text + the command it guards, so a line
+number moving does not invalidate it and two identical guards in one file do not collide.  The baseline
+(deploy/backend_guard_baseline.tsv) is keyed by rule + file + the normalised condition + its occurrence in that file.
+
+Usage
+  backend_guard_audit.py --engine PATH                # check (exit 1 on FAIL)
+  backend_guard_audit.py --engine PATH --write-allow  # rewrite the allowlist skeleton for the current findings
+  backend_guard_audit.py --engine PATH --write-baseline  # freeze the current SRC1/SRC2 debt (after a cleanup round)
+"""
+import argparse
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_ALLOW = os.path.join(HERE, "..", "backend_guard_allow.tsv")
+
+SRC_DIRS = ("src", "include")
+COND = re.compile(r"^\s*(if|elseif|while)\s*\(", re.I)
+IFLINE = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif)\b")
+CREATES = re.compile(r"\b(target_compile_definitions|target_link_libraries|target_sources|add_executable|add_test|"
+                     r"target_include_directories|add_custom_target)\s*\(")
+
+
+def norm(text):
+    text = re.sub(r"#.*$", "", text)
+    return re.sub(r"\s+", "", text).rstrip("\\")
+
+
+def walk(root, sub, exts):
+    out, base = [], os.path.join(root, sub) if sub else root
+    for dirpath, _d, filenames in os.walk(base):
+        if "albus" in dirpath or os.sep + "build" in dirpath:
+            continue
+        for name in filenames:
+            if name.endswith(exts):
+                out.append(os.path.join(dirpath, name))
+    return sorted(out)
+
+
+def read_logical(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        raw = f.read().split("\n")
+    out, i = [], 0
+    while i < len(raw):
+        start, text = i + 1, raw[i]
+        while text.rstrip().endswith("\\") and i + 1 < len(raw):
+            i += 1
+            text = text.rstrip()[:-1] + " " + raw[i]
+        out.append((start, text))
+        i += 1
+    return out
+
+
+def load_allow(path):
+    allow = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            for ln in f:
+                if ln.startswith("#") or not ln.strip():
+                    continue
+                c = ln.rstrip("\n").split("\t")
+                if len(c) >= 3:
+                    allow[(c[0], c[1])] = c[2]
+    return allow
+
+
+def cmake_files(engine):
+    """Every CMakeLists.txt in the tree plus cmake/*.cmake.
+
+    W1268: the first version scanned only the top-level file and cmake/, so src/split/CMakeLists.txt:21 and
+    src/inkling2/CMakeLists.txt:241 - both real STRATA_ENABLE_HIP conditions - were never judged.  A guard that
+    means "any HIP" can hide in a subdirectory just as well as in the top-level file.
+    """
+    out = [os.path.join(engine, "CMakeLists.txt")] + walk(engine, "cmake", (".cmake",))
+    for dirpath, dirs, files in os.walk(engine):
+        dirs[:] = [d for d in dirs if d not in ("build", "third_party", ".git", "albus", "externals")]
+        if "CMakeLists.txt" in files and os.path.normpath(dirpath) != os.path.normpath(engine):
+            out.append(os.path.join(dirpath, "CMakeLists.txt"))
+    return sorted(set(out))
+
+
+def scan_cmake(engine):
+    """yield (severity, where, text, key) for every STRATA_ENABLE_HIP condition."""
+    files = cmake_files(engine)
+    for path in files:
+        rel = os.path.relpath(path, engine)
+        lines = read_logical(path)
+        for idx, (line, text) in enumerate(lines):
+            if not COND.match(text) or "STRATA_ENABLE_HIP" not in text or "STRATA_HIP_GFX906" in text:
+                continue
+            guarded, creates = "", False
+            for _ln, ahead in lines[idx + 1: idx + 8]:
+                if COND.match(ahead):
+                    break
+                if not guarded and ahead.strip():
+                    guarded = norm(ahead)
+                if CREATES.search(ahead):
+                    creates = True
+                    break
+            key = "%s::%s::%s" % (rel, norm(text), guarded)
+            yield ("CM1" if creates else "CM1w", "%s:%d" % (rel, line), text.strip()[:110], key)
+
+
+HOST_EXT = (".c", ".cc", ".cpp", ".h", ".hpp")
+
+
+def scan_src(engine):
+    for sub in SRC_DIRS:
+        for path in walk(engine, sub, (".c", ".cc", ".cpp", ".cu", ".h", ".hpp", ".cuh", ".hip")):
+            rel = os.path.relpath(path, engine)
+            host = os.path.splitext(path)[1].lower() in HOST_EXT
+            seen = {}
+            for line, text in read_logical(path):
+                if not IFLINE.match(text):
+                    continue
+                # W1268: the key carries the occurrence number, because one file may hold the same condition twice
+                # (verify.cpp has ten) and a line number would drift on every edit above it.
+                base = "%s::%s" % (rel, norm(text))
+                seen[base] = seen.get(base, 0) + 1
+                key = "%s#%d" % (base, seen[base])
+                if host and "__HIPCC__" in text:
+                    # A host translation unit is built by the ordinary C++ compiler: __HIPCC__ is never defined there,
+                    # so `#if defined(__HIPCC__)` is dead and `#if !defined(__HIPCC__)` is always taken.  The one that
+                    # exists is correct (it wants the CUDA branch), but the shape invites the C88 mistake.
+                    yield ("SRC3", "%s:%d" % (rel, line), text.strip()[:110], key)
+                if "STRATA_USE_HIP" not in text or "STRATA_HIP_GFX906" in text:
+                    continue
+                rule = "SRC1" if "!defined(STRATA_USE_HIP)" in text.replace(" ", "") else "SRC2"
+                yield (rule, "%s:%d" % (rel, line), text.strip()[:110], key)
+
+
+def load_baseline(path):
+    """(rule, key) pairs frozen from before W1268: existing SRC1/SRC2 debt, reported but not failed."""
+    out = set()
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as f:
+        for ln in f:
+            if ln.startswith("#") or not ln.strip():
+                continue
+            c = ln.rstrip("\n").split("\t")
+            if len(c) >= 2:
+                out.add((c[0], c[1]))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engine", default=os.path.join(HERE, "..", "..", "..", "strata_ws", "engine"))
+    ap.add_argument("--allow", default=DEFAULT_ALLOW)
+    ap.add_argument("--baseline", default=os.path.join(HERE, "..", "backend_guard_baseline.tsv"))
+    ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--write-allow", action="store_true")
+    ap.add_argument("--write-baseline", action="store_true")
+    a = ap.parse_args()
+    engine = os.path.abspath(a.engine)
+    if not os.path.isdir(engine):
+        print("no engine tree at %s" % engine)
+        return 2
+    allow = load_allow(os.path.abspath(a.allow))
+    baseline = load_baseline(os.path.abspath(a.baseline))
+
+    fails, warns, used, fresh = [], [], set(), []
+    for sev, where, text, key in list(scan_cmake(engine)) + list(scan_src(engine)):
+        if (sev, key) in allow:
+            used.add((sev, key))
+            continue
+        if sev in ("SRC1", "SRC2"):
+            if a.write_baseline:
+                fresh.append((sev, key))
+                continue
+            if (sev, key) in baseline:
+                continue          # known debt; counted in the summary, not printed one by one
+            fails.append((sev + "N", where, text, key))   # a NEW guard that means AMD but names the wave32 macro
+            continue
+        (fails if sev == "CM1" else warns).append((sev, where, text, key))
+
+    if a.write_baseline:
+        with open(os.path.abspath(a.baseline), "w", encoding="utf-8", newline="\n") as f:
+            f.write("# W1268: SRC1/SRC2 debt frozen at the guard-normalisation round. A new row here is a FAIL\n")
+            f.write("# (rule<TAB>key), key = <file>::<normalised condition>#<occurrence in that file>\n")
+            for sev, key in sorted(fresh):
+                f.write("%s\t%s\n" % (sev, key))
+        print("wrote %d SRC1/SRC2 rows to %s" % (len(fresh), a.baseline))
+        return 0
+
+    if a.write_allow:
+        with open(os.path.abspath(a.allow), "w", encoding="utf-8", newline="\n") as f:
+            f.write("# rule\tkey\twhy this guard is right to name only STRATA_ENABLE_HIP\n")
+            f.write("# keys: <file>::<guard text>::<the line it guards>, whitespace removed, so line numbers may move\n")
+            for sev, where, text, key in fails:
+                # only the gated severity: the warnings are reported every run and need no entry
+                f.write("%s\t%s\tTODO %s\n" % (sev, key, where))
+        print("wrote %d rows to %s" % (len(fails) + len(warns), a.allow))
+        return 0
+
+    if not a.quiet:
+        for sev, where, text, _key in fails:
+            print("FAIL %-5s %-44s %s" % (sev, where, text))
+        for sev, where, text, _key in warns:
+            print("WARN %-5s %-44s %s" % (sev, where, text))
+        for rule, key in [k for k in allow if k not in used]:
+            print("STALE %-5s %s" % (rule, key[:130]))
+    stale = len([k for k in allow if k not in used])
+    print("AUDIT: %d FAIL, %d WARN, %d STALE (allowlist %d, baseline %d)" %
+          (len(fails), len(warns), stale, len(allow), len(baseline)))
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
