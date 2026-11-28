@@ -113,7 +113,9 @@ bool device_summary(int ordinal, std::string& name, std::string& detail) {
         return false;
     }
     char buf[160];
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+    // P1294: same predicate as gpu_arch_problem().  The gfx906 build used to fall through to the CUDA wording and
+    // report "compute capability 9.0" for a Radeon - ROCm's stand-in number, not a fact about the card.
     std::snprintf(buf, sizeof(buf), "arch %s, %.1f GiB, wave%d", base_arch(p.gcnArchName).c_str(),
                   (double) p.totalGlobalMem / (1024.0 * 1024 * 1024), p.warpSize);
 #else
@@ -316,6 +318,9 @@ DeviceInfo device_info(int ordinal) {
         if (const size_t colon = arch.find(':'); colon != std::string::npos) arch.resize(colon);
         d.arch = arch;
     }
+    // P1294: the same rule the engine's own startup asks, so `strata-device` refuses a wave32 card instead of
+    // describing it and going on - this was the gap: only generate.cpp's main path checked (print + return 2).
+    if (const std::string why = arch_problem(p, ordinal); !why.empty()) throw CudaError(why, -1);
     if (p.gcnArchName[0] != 0) d.name += std::string(" (") + p.gcnArchName + ")";
 #elif defined(STRATA_USE_HIP)
     d.arch = base_arch(p.gcnArchName);
