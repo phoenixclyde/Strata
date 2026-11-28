@@ -1116,7 +1116,7 @@ void mtp_list_nodes(cudaGraph_t graph, const char* what) {
                 if (fn != nullptr) name = fn;
             }
         }
-#elif defined(STRATA_USE_HIP)
+#elif defined(STRATA_BUILD_WAVE32)
         if (ty == hipGraphNodeTypeKernel) name = "kernel";
 #else
         if (ty == cudaGraphNodeTypeKernel) name = "kernel";
