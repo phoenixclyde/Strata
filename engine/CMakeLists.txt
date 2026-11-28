@@ -575,6 +575,11 @@ if(STRATA_BUILD_TESTS)
   target_include_directories(adapt_coverage_rules_test PRIVATE include)
   add_test(NAME adapt_coverage_rules_test COMMAND adapt_coverage_rules_test)
 
+  # #1728 the gfx906 build's arch-and-wave rule, now behind gpu_arch_problem() so tools refuse too: header-only rule, no GPU
+  add_executable(device_arch_rules_test src/core/device_arch_rules_test.cpp)
+  target_include_directories(device_arch_rules_test PRIVATE include)
+  add_test(NAME device_arch_rules_test COMMAND device_arch_rules_test)
+
   # the chunk a prompt piece below the walk floor lends its buffers for (the staged layout, not the rounded chunk's streamed one): header-only rule, no GPU
   add_executable(loan_rules_test tests/prefill/loan_rules_test.cpp)
   target_include_directories(loan_rules_test PRIVATE include)
