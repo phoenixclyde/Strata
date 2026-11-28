@@ -106,6 +106,15 @@ if(STRATA_HIP_GFX906)
   set(STRATA_ENABLE_CUDA ON CACHE BOOL "" FORCE)
 endif()
 option(STRATA_ENABLE_HIP "Build the HIP targets for wave32 AMD GPUs (gfx1100, gfx1201; gfx1012/gfx1030 unvalidated)" OFF)
+# W1263: the one predicate for "this build is a HIP backend".  STRATA_ENABLE_HIP means the wave32 RDNA backend only: the
+# gfx906 build runs with STRATA_HIP_GFX906 on and STRATA_ENABLE_HIP off, so a guard that means "any HIP" written as
+# STRATA_ENABLE_HIP silently never fires there.  C86 was that shape (the rocBLAS table compiled to nothing for five
+# rounds).  Every new guard that means "a HIP runtime is present" uses STRATA_HIP_FAMILY, never STRATA_ENABLE_HIP;
+# deploy/tools/backend_guard_audit.py fails on a guard that does not.
+set(STRATA_HIP_FAMILY OFF)
+if(STRATA_ENABLE_HIP OR STRATA_HIP_GFX906)
+  set(STRATA_HIP_FAMILY ON)
+endif()
 # llama.cpp's MMQ prompt kernels are no longer in the tree (0.2.16): every CUDA and HIP build compiles Strata's own prompt kernels (strata_pf_own)
 # and the FP16 path.  MMQ comparison builds come from the v0.2.15 tag.
 # The community-made AMD changes (include/strata/core/amd_community.hpp): on by default.  This option is the build half of the one
@@ -129,7 +138,10 @@ if(NOT STRATA_WINDOW_MAX_T STREQUAL "auto" AND NOT STRATA_WINDOW_MAX_T STREQUAL 
 endif()
 if(STRATA_ENABLE_HIP OR STRATA_ENABLE_CUDA)
   if(STRATA_WINDOW_MAX_T STREQUAL "auto")
-    if(STRATA_ENABLE_HIP)
+    if(STRATA_HIP_FAMILY)
+      # W1263: this branch used to read STRATA_ENABLE_HIP, so the gfx906 build took CUDA's 8 although the comment
+      # above says 16 is what a HIP engine wants (a HIP code object loads on first use, so the wide instantiations
+      # cost nothing until a wide window forms).  Same bug shape as C86.
       set(_strata_window_max_t 16)
     else()
       set(_strata_window_max_t 8)

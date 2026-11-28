@@ -197,16 +197,29 @@ def set_switch(env: Mapping[str, Any] | None, switch: Switch | str, on: bool) ->
 #: ships (0.2.17, owner 11-19: the route tail skip is Off by default; engine 0.1.62 has it on by default).  name -> the value an unset setting gets.
 ENGINE_START_DEFAULTS: dict[str, str] = {"STRATA_ROUTE_TAIL_SKIP": "0"}
 
+#: The keys the gfx906 rounding-level recipe also names (engine/src/core/arch_defaults.cpp, gfx906_tuned_env).  Writing one of them here first
+#: makes the engine see "the user already set this" - arch_defaults.cpp:460 skips a key that is present, and set_default() uses setenv(...,0) - so
+#: the recipe's value can never apply.  That is how STRATA_ROUTE_TAIL_SKIP=7 in the recipe stayed dead (C80).  When the operator turns the recipe
+#: on, these keys are left unset so the recipe owns them; an explicit value in the environment still wins, because this only runs when unset.
+_RECIPE_OWNED: frozenset[str] = frozenset({"STRATA_ROUTE_TAIL_SKIP"})
+
 
 def engine_env_defaults(env: dict[str, Any]) -> dict[str, Any]:
     """The environment of an engine start with Strata's defaults for the settings it does not name (in place; returns ``env``).
 
     The order every start follows: the person's own environment, then the run config's "env" over it, then this for whatever is still unset.  A value
     that is there, even an empty one or ``0``, is the person's choice and is never changed.  ``STRATA_ROUTE_TAIL_SKIP=7`` (the switch's On) turns the
-    tail skip on; without it the engine starts with ``STRATA_ROUTE_TAIL_SKIP=0``, so a config made before 0.2.17 that holds no entry starts Off."""
+    tail skip on; without it the engine starts with ``STRATA_ROUTE_TAIL_SKIP=0``, so a config made before 0.2.17 that holds no entry starts Off.
+
+    W1263: with ``STRATA_GFX906_TUNED=1`` the gfx906 recipe is on, and the keys it names are left to it (``_RECIPE_OWNED``) instead of being pinned
+    here first - pinning them is what kept the recipe's route tail skip from ever applying."""
+    tuned = env.get("STRATA_GFX906_TUNED") == "1"
     for name, value in ENGINE_START_DEFAULTS.items():
-        if name not in env:
-            env[name] = value
+        if name in env:
+            continue
+        if tuned and name in _RECIPE_OWNED:
+            continue
+        env[name] = value
     return env
 
 
