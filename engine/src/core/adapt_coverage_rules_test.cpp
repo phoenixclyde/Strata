@@ -1,5 +1,7 @@
-// src/core/adapt_coverage_rules_test.cpp - the mid-coverage adaptive defaults: on for CUDA, off for HIP, STRATA_ADAPT_MID=1/0 forces; no GPU needed.
+// src/core/adapt_coverage_rules_test.cpp - the mid-coverage adaptive defaults: on for CUDA, off for any AMD build,
+// STRATA_ADAPT_MID=1/0 forces; no GPU needed to test.
 #include "strata/core/adapt_coverage_rules.hpp"
+#include "strata/core/build_arch.hpp"
 
 #include <cstdio>
 #include <initializer_list>
@@ -9,7 +11,9 @@ static int fails = 0;
 
 int main() {
     using namespace strata::core;
-#if defined(STRATA_USE_HIP)
+    // W1264: the rule follows STRATA_BUILD_HIP (any AMD build), not STRATA_USE_HIP (wave32 only) - a gfx906 build
+    // took the CUDA "on" and ran the 4 -> 2 / 96 -> 192 / 0.70 -> 0.92 defaults the 7900 XT measurements rejected.
+#if defined(STRATA_BUILD_HIP)
     CHECK(!adapt_mid_default_on());
 #else
     CHECK(adapt_mid_default_on());

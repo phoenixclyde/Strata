@@ -19,7 +19,9 @@ macro(strata_hip_gfx906_toolchain)
   target_link_libraries(CUDA::cublas INTERFACE roc::hipblas CUDA::cudart)
   set(CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/platform/hip_compat)
   include_directories(BEFORE ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/platform/hip_compat)
-  add_compile_definitions(STRATA_HIP_GFX906=1)
+  # W1264: the family flag next to the backend flag, so a guard that means "some AMD backend" has one name to ask for
+  # (include/strata/core/build_arch.hpp derives STRATA_BUILD_HIP from both; this is the raw CMake-side half).
+  add_compile_definitions(STRATA_HIP_GFX906=1 STRATA_HIP_BUILD=1)
   message(STATUS "Strata: HIP (gfx906 compat) enabled, arch ${CMAKE_HIP_ARCHITECTURES}")
   set(_strata_gpu_runtime_target CUDA::cudart)
   set(_strata_gpu_blas_target CUDA::cublas)

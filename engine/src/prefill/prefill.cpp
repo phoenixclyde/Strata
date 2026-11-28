@@ -1975,7 +1975,10 @@ struct MmqPlan {
 // q8_1, so the answers differ from the default).  Only when EVERY visible CUDA card is compute capability 7.0 or
 // newer: the tiles need tensor cores, and a Volta + Pascal rig (one process, one decision) keeps MMQ.
 bool pf_wmma() {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_GPU_METAL)
+    // W1264: this file is host C++, so __HIPCC__ is never defined here and the gfx906 build fell through to the CUDA
+    // branch; ROCm's "compute capability 9.0" then passed the `major < 7` test and STRATA_PF_WMMA=1 would take the
+    // tensor-core path on a card with no tensor cores.  Same early return as moe_fused.cu's dev_info.
+#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL)
     return false;
 #else
     static const bool on = [] {
