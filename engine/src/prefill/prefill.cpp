@@ -413,7 +413,7 @@ inline bool layers_all_fused_only() {
 }
 // The device class the lower floor was measured on: Windows, one visible card, gfx1151 (Strix Halo).  Not cached before a card answers.
 inline bool stream_floor_class_measured() {
-#if defined(STRATA_USE_HIP) && defined(_WIN32)
+#if defined(STRATA_BUILD_HIP) && defined(_WIN32)
     static std::atomic<int> state{-1};
     int s = state.load(std::memory_order_acquire);
     if (s < 0) {
@@ -569,7 +569,7 @@ inline bool trellis_cuda_all_fused() {
 // 1,024 floor the staged fused entry does not take Gyro-S's Hadamard-folded layers and every chunk ran on the FP16 path (256 tokens 1,914 ms against 726 ms in 0.2.13): the floor goes to 64
 // (stream_floor_rule.hpp) and --short-read keeps 64 (staged_fo_rule.hpp).  False in a build with MMQ, on Linux, on every other card, and without a loaded layout.
 inline bool trellis_g1151_all_fused() {
-#if defined(STRATA_PF_OWN_ONLY) && defined(STRATA_USE_HIP) && defined(_WIN32)
+#if defined(STRATA_PF_OWN_ONLY) && defined(STRATA_BUILD_HIP) && defined(_WIN32)
     const auto& lay = strata::kernels::cpu::expert_layout();
     if (!lay.native || lay.fmt.empty()) return false;
     for (const auto& f : lay.fmt)
@@ -849,7 +849,7 @@ inline int ring_budget_slots() {
 }
 inline int ring_slots(size_t T) {
     const char* v = std::getenv("STRATA_PREFILL_RING");
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     // S6: with the matrix-core attention (the gfx12 default since 148-amd; STRATA_HIP_WMMA=1 or auto elsewhere / forced, on a card that
     // has it) a 96-slot ring: measured with it, 9070 XT 4K prompts 718 -> 1,211 tok/s (16K 1,949 -> 2,032), R9700 4K 2,426 -> 2,483 (16K the same)
     static const bool wmma = strata::kernels::qsa_prompt_attn_matrix_cores_requested();
@@ -2391,7 +2391,7 @@ uint64_t moe_set_bytes(size_t T, int64_t n_expert, bool fused, int64_t tail = -1
 void warm_gemm_libraries(int device) {
     static const bool off = [] { const char* e = std::getenv("STRATA_PREFILL_WARM"); return e != nullptr && e[0] == '0'; }();
     if (off) return;
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     // #3204: not when the process sees cards of more than one architecture (gfx1151 + gfx1201: prompts -25%); see
     // warm_policy.hpp.  STRATA_PREFILL_WARM=1 asks for it anyway.
     static const bool arch_ok = [] {
@@ -2640,7 +2640,7 @@ bool Prefill::init(const core::WeightTable& wt, const core::ModelGeometry& g, co
             m.owned.push_back(m.ident_table);
     }
     if (!ok) { err = "prefill: host buffers or events for a chunk of " + std::to_string(chunk) + " tokens"; return false; }
-#if defined(STRATA_USE_HIP) && defined(__linux__)
+#if defined(STRATA_BUILD_WAVE32) && defined(__linux__)
     // integrated gfx11 (kfd_quiet.hpp, LOAD): the device buffers the first prompt made at its first layer (the int8 experts' q8_1
     // activations for a whole chunk, their group record; the K/V copy stream with STRATA_KV_PREFETCH=1) are made here, during
     // the load, so the first request allocates nothing while its kernels run.  The same buffers and sizes the prompt path makes
