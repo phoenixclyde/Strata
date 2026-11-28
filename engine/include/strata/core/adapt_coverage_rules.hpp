@@ -12,14 +12,19 @@
 // STRATA_ADAPT_MID=0 off in either build; --adapt-every / --adapt-swaps / --adapt-decay on the command line always win over all of it.
 #pragma once
 
+#include "strata/core/build_arch.hpp"
+
 namespace strata::core {
 
 constexpr double kAdaptMidCoverageLow = 0.15;    ///< share of the routed experts the VRAM cache holds: lower bound
 constexpr double kAdaptMidCoverageHigh = 0.65;   ///< ...and upper bound of the mid-coverage band
 
-/// The build's default for the mid-coverage curve: on for CUDA, off for HIP (measured, see above).
+/// The build's default for the mid-coverage curve: on for CUDA, off for any AMD build (measured, see above).
+/// W1264: the guard was `STRATA_USE_HIP` (wave32 RDNA only), so gfx906 - an AMD card the same measurements cover -
+/// took the CUDA "on".  The production MI50 logged "every 4 -> 2, swaps 96 -> 192, decay 0.70 -> 0.92" at 34.1% coverage
+/// for that reason.  STRATA_BUILD_HIP is the family answer the comment above always meant.
 constexpr bool adapt_mid_default_on() noexcept {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     return false;
 #else
     return true;
