@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
-#if defined(STRATA_USE_HIP) && defined(_WIN32)
+#if defined(STRATA_BUILD_HIP) && defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
         std::printf("  multiprocessors     %d\n", d.multi_processor_count);
         std::printf("  VRAM total / free   %s / %s\n", human(d.total_bytes).c_str(), human(d.free_bytes).c_str());
         std::printf("  driver / runtime    %d / %d\n", d.driver_version, d.runtime_version);
-#if defined(STRATA_USE_HIP) && defined(_WIN32)
+#if defined(STRATA_BUILD_HIP) && defined(_WIN32)
         // #468 #461: which HIP runtime this process loaded - the one beside the exe, or an AMD driver's System32 copy
         if (HMODULE h = GetModuleHandleA("amdhip64_7.dll")) {
             char path[MAX_PATH] = {};

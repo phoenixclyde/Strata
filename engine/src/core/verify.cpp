@@ -5132,7 +5132,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         uint32_t spins = 0;
         progress_at("verify window: waiting for the GPU to reach layer", l);
         const auto verify_timeout = [] {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
             constexpr int kDefSec = 30;   // #5718: RDNA4/Linux memory-pressure reclaim can delay a layer past 20 s
 #else
             constexpr int kDefSec = 20;
