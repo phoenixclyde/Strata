@@ -104,8 +104,11 @@ jobs:
       - name: backend guards (CM1 hard, new SRC1/SRC2 hard)
         # W1268/P1301: the audit that caught C86, run before the compile.  CM1 (a CMake condition that means "any
         # HIP" but names the wave32-only option) fails outright; the 142 existing SRC1/SRC2 source guards are frozen
-        # in ci/backend_guard_baseline.tsv and only a NEW one fails.  The script is a mirror of
-        # deploy/tools/backend_guard_audit.py (the governance repo is not checked out here); edit both.
+        # in ci/backend_guard_baseline.tsv and only a NEW one fails.  ci/backend_guard_audit.py is the only copy -
+        # W1275 checked the governance repo and it never took a deploy/tools/ mirror, so this comment used to send
+        # readers to a file that does not exist.  W1274/W1275 also fixed three ways the gate was red on Linux for
+        # reasons unrelated to guards: the key normaliser ate the `#if` line, the allowlist keys carried Windows
+        # backslashes, and the default --allow/--baseline paths pointed at the repo root.
         run: |
           set -eux
           python3 ci/backend_guard_audit.py --engine engine \
