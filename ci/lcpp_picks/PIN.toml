@@ -1,5 +1,5 @@
 # ci/lcpp_picks/PIN.toml -- single source of truth for the llama.cpp pins (W1073/A1).
-# The four pins below are read by recipe_k10.sh --verify; update HERE first, then CMake/VERSION.
+# The five pins below are read by recipe_k10.sh --verify; update HERE first, then CMake/VERSION.
 # status: ADOPTED=tree carries it | INERT=perf verdict only (not "unused") | DECLARED=build default
 # k10_production: true = the gfx906 production composite pin (b12180) carries it even if INERT.
 
