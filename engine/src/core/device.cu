@@ -1,5 +1,6 @@
 // src/core/device.cu - P2.S1: the CUDA side of the runtime core.
 #include "strata/core/device.hpp"
+#include "strata/core/device_arch_rules.hpp"
 
 #include <cuda_runtime.h>
 
@@ -26,8 +27,8 @@ __global__ void poison_kernel(float* p, uint64_t n_floats) {
 }
 #endif
 
-#if defined(STRATA_USE_HIP)
-#if !defined(STRATA_HIP_ARCHS)
+#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_ARCHS)
 #error "STRATA_HIP_ARCHS (the compiled HIP architectures) is set by cmake/hip_backend.cmake"
 #endif
 // "gfx1201:sramecc-:xnack-" -> "gfx1201"
@@ -38,6 +39,7 @@ std::string base_arch(const char* gcn_arch_name) {
     return arch;
 }
 
+#if defined(STRATA_USE_HIP)
 bool compiled_for(const std::string& arch) {
     const std::string list = STRATA_HIP_ARCHS;
     size_t a = 0;
@@ -63,6 +65,17 @@ std::string arch_problem(const cudaDeviceProp& p, int ordinal) {
     }
     return "";
 }
+#else
+// The gfx906 build (STRATA_HIP_GFX906, STRATA_ENABLE_HIP=OFF) had no arch_problem at all: gpu_arch_problem() was
+// compiled out, so `strata --device-info`, `strata-device --list-devices` and every tool reached the wave64
+// kernels on a wave32 card without a word.  W1265/P1294: the rule now lives here, in the function every entry
+// point already asks, and the decision itself is the header-only gfx906_arch_problem() (unit-tested without a GPU).
+std::string arch_problem(const cudaDeviceProp& p, int ordinal) {
+    const std::string arch = base_arch(p.gcnArchName);
+    const std::string card = "GPU " + std::to_string(ordinal) + " (" + p.name + ", " + arch + ")";
+    return gfx906_arch_problem(arch, p.warpSize, card);
+}
+#endif
 #endif
 
 }  // namespace
@@ -70,6 +83,8 @@ std::string arch_problem(const cudaDeviceProp& p, int ordinal) {
 const char* compiled_gpu_archs() {
 #if defined(STRATA_USE_HIP)
     return STRATA_HIP_ARCHS;
+#elif defined(STRATA_HIP_GFX906)
+    return "gfx906";
 #else
     return "";
 #endif
@@ -222,7 +237,7 @@ hipError_t mem_get_info(size_t* free_bytes, size_t* total_bytes) {
 namespace strata::core {
 
 std::string gpu_arch_problem(int ordinal) {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
     int count = 0;
     if (cudaGetDeviceCount(&count) != cudaSuccess || ordinal < 0 || ordinal >= count) {
         cudaGetLastError();
