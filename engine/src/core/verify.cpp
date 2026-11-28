@@ -220,7 +220,7 @@ inline int64_t select_long_at() {
 }
 // 143-amdk: STRATA_QFUSE_HC - only the hyper-connection read writes its consumer's q8_1 image (not the GDN recurrence): gfx12 default (=0 / 1 forces off / on)
 inline bool g_qfuse_hc() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     static const int forced = [] {
         const char* v = std::getenv("STRATA_QFUSE_HC");
         return v != nullptr ? (std::atoi(v) != 0 ? 1 : 0) : -1;
@@ -275,7 +275,7 @@ inline cudaError_t prio_node_deps(cudaGraphNode_t node, cudaGraphNode_t* deps, s
 inline int g_side_mixer() {
     static const int env = [] { const char* v = std::getenv("STRATA_SIDE_MIXER"); return v ? std::max(0, std::min(2, std::atoi(v))) : -1; }();
     if (env >= 0) return env;
-#if defined(STRATA_USE_HIP) || defined(STRATA_GPU_METAL)
+#if defined(STRATA_BUILD_WAVE32) || defined(STRATA_GPU_METAL)
     return 0;
 #else
     static int per_dev[64];   // 0 unknown, else mode + 1
@@ -412,10 +412,15 @@ bool batch_self_commits(const int* rows, int S) { return g_batch_self_commit && 
 // at 8K, ids identical), so the gfx1151 arch table sets STRATA_SH_STREAM=1 on Linux.  On Windows gfx1151 the fork is slower (0.2.7,
 // Qwen IQ3_S: decode -6.4% with it, ids identical), so there the table leaves it out and this default (off on HIP) applies.
 // Read on first use, after that table ran.
+//
+// W1273: "off on HIP" is off on *wave32*, not on gfx906.  The 25-31% above does not transfer to a
+// wave64 discrete card: same binary, same prompt, 6 x 512 greedy tokens each way on the MI50,
+// with the fork 53.50 tok/s median (spread 7.5%), without it 53.20 (spread 10.9%) - 0.56% apart,
+// inside the noise.  So the guard asks wave32 and gfx906 keeps the fork, next to CUDA.
 bool sh_stream_on() {
     static const bool on = [] {
         if (const char* v = std::getenv("STRATA_SH_STREAM")) return v[0] != '0';
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
         return false;
 #else
         return true;
@@ -431,11 +436,16 @@ bool sh_stream_on() {
 // would free it sits behind the launch.  So the first launch of each window graph reads the rows and raises the flag BEFORE
 // the launch (the wait then passes at once); later launches keep the order that overlaps the read with layer 0 (reading
 // first costs about 1.4% decode on gfx1151).  Mode 0: never, 1: every launch, 2: the first launch of each graph.  Default:
-// 2 on HIP, 0 elsewhere (the CUDA path is unchanged).  STRATA_VERIFY_EARLY_PLE_FLAG=0 / 1 / 2 forces a mode.
+// 2 on wave32, 0 elsewhere (the CUDA path is unchanged).  STRATA_VERIFY_EARLY_PLE_FLAG=0 / 1 / 2 forces a mode.
+//
+// W1273: gfx906 stays at 0 on purpose.  The deadlock above is a hipGraphLaunch/runtime-lock ordering
+// seen on gfx1151; this card's binary has been restarted many times without one (the serve log has no
+// hung first window), and mode 2 costs ~1.4% decode.  A hang here would reopen this; until then the
+// zero is a decision, not an oversight.
 int early_ple_flag_mode() {
     static const int mode = [] {
         if (const char* v = std::getenv("STRATA_VERIFY_EARLY_PLE_FLAG")) return std::atoi(v) < 0 ? 0 : std::min(2, std::atoi(v));
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
         return 2;
 #else
         return 0;
@@ -450,7 +460,7 @@ int early_ple_flag_mode() {
 // The head's hyper-connection read for the window's tokens in one launch set (CUDA; HIP: opt-in STRATA_HEAD_MIX_MULTI=1, which the
 // gfx12 table sets; =0 keeps gr_read per token): bitwise the same sums.
 bool head_mix_multi_enabled() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     static const bool on = [] {
         const char* v = std::getenv("STRATA_HEAD_MIX_MULTI");
         return v != nullptr && std::atoi(v) != 0;
@@ -471,7 +481,7 @@ bool head_mix_multi_enabled() {
 // off / on (HIP builds; a CUDA build never fuses).
 // the Turing series (STRATA_SM75_PERF=1, sm75_series.hpp) defaults of the CUDA build's switches below, read per device
 bool device_is_sm75() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     return false;
 #else
     static int per_dev[64];   // 0 unknown, 1 no, 2 yes
@@ -489,7 +499,7 @@ bool device_is_sm75() {
 }
 
 bool fuse_wait_on() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     static const int env = [] {
         const char* v = std::getenv("STRATA_FUSE_WAIT");
         return v != nullptr ? (std::atoi(v) != 0 ? 1 : 0) : -1;
@@ -514,7 +524,7 @@ bool fuse_wait_on() {
 }
 // 143-amdk's rows version of the folded wait (copy_rows_from_mapped_after): HIP with fuse_wait_on, CUDA STRATA_FUSE_WAIT=1
 bool fuse_rows_on() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     return fuse_wait_on();
 #else
     static const bool on = [] { const char* v = std::getenv("STRATA_FUSE_WAIT"); return v != nullptr && std::atoi(v) == 1; }();
@@ -524,7 +534,7 @@ bool fuse_rows_on() {
 
 // 143-amdk: STRATA_FUSE_CONVAB=1 - the GDN conv and the a/b projections in one launch.  Opt-in: measured -0.3% on gfx1201 (the a/b dot chain is the longer one).
 bool fuse_convab_on() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     static const bool on = [] { const char* v = std::getenv("STRATA_FUSE_CONVAB"); return v != nullptr && std::atoi(v) != 0; }();
     return on;
 #else
@@ -534,7 +544,7 @@ bool fuse_convab_on() {
 
 // 143-amdk: STRATA_FUSE_HITS - moe_hit_add folded into the combine (gfx12 default; =0 / 1 forces off / on)
 bool fuse_hits_on() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     static const int env = [] { const char* v = std::getenv("STRATA_FUSE_HITS"); return v != nullptr ? (std::atoi(v) != 0 ? 1 : 0) : -1; }();
     if (env >= 0) return env != 0;
     static int per_dev[64];   // 0 unknown, 1 no, 2 yes
@@ -551,7 +561,7 @@ bool fuse_hits_on() {
 }
 
 bool one_token_self_commit() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     static const bool on = [] {
         const char* v = std::getenv("STRATA_ONE_TOKEN_COMMIT");   // HIP: opt-in (=1)
         return v != nullptr && std::atoi(v) != 0;
@@ -1557,7 +1567,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
     // reads them), STRATA_L2_PF_BLOCKS the grid size.  One-token and all-resident windows are left alone.
     static const int l2pf_env = [] { const char* e = std::getenv("STRATA_L2_PF"); return e != nullptr ? std::atoi(e) : 0; }();
     std::vector<strata::kernels::L2PrefetchSet> l2pf;
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     constexpr bool l2pf_cuda = false;   // the prefetch hint kernel is CUDA only
 #else
     constexpr bool l2pf_cuda = true;

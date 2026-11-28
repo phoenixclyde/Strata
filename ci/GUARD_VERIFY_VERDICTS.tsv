@@ -1,0 +1,19 @@
+﻿# W1273: the 12 verify.cpp rows whose guard was a wave32/CUDA default pair (P1293's substance).
+# Each was read on both sides and checked for *this* card.  Verdict:
+#   KEEP-SIDE   gfx906 stays where it is; the guard becomes BUILD_WAVE32 so the next reader sees the
+#               question that was actually asked.  Bit-exact (exe md5 unchanged).
+# `gfx906 today` is what `#if defined(STRATA_USE_HIP)` produced on this build (the #else side);
+# `gfx906 after` is what `#if defined(STRATA_BUILD_WAVE32)` produces - the same value in all twelve.
+where	function	wave32_side	cuda_side	gfx906_today	gfx906_after	verdict	evidence
+src/core/verify.cpp:223	g_qfuse_hc	gfx12 only	false	false	false	KEEP-SIDE	the wave32 arm asks gfx_arch_is_gfx12; gfx906 is not gfx12, so both sides answer false
+src/core/verify.cpp:278	g_side_mixer	0	sm120 only	0	0	KEEP-SIDE	cc 9.0 does not match sm120_default, so the CUDA arm also answers 0
+src/core/verify.cpp:418	sh_stream_on	false	true	true	true	KEEP-SIDE	MEASURED: 6x512 greedy each way on the MI50, fork on 53.50 tok/s median (7.5% spread) vs off 53.20 (10.9%) = 0.56%, inside noise.  The 25-31% in the comment is gfx1201/gfx1030
+src/core/verify.cpp:438	early_ple_flag_mode	2	0	0	0	KEEP-SIDE	the deadlock is a gfx1151 hipGraphLaunch ordering; no hung first window in this card's serve logs, and mode 2 costs ~1.4% decode
+src/core/verify.cpp:453	head_mix_multi_enabled	env, default off	env, default on	true	true	KEEP-SIDE	the comment says the sums are bitwise identical; the mode is one launch instead of per token, so gfx906 keeps it
+src/core/verify.cpp:474	sm75/cc gate	false	cc based	false	false	KEEP-SIDE	cc 9.0 is not sm75
+src/core/verify.cpp:492	fuse_wait_on	gfx12 only	sm75	false	false	KEEP-SIDE	gfx906 is neither gfx12 nor sm75
+src/core/verify.cpp:517	fuse_rows_on	= fuse_wait_on	env == 1	false	false	KEEP-SIDE	same as 492
+src/core/verify.cpp:527	fuse_convab_on	env, off	false	false	false	KEEP-SIDE	both sides off by default
+src/core/verify.cpp:537	fuse_hits_on	gfx12 only	false	false	false	KEEP-SIDE	gfx906 is not gfx12
+src/core/verify.cpp:554	one_token_self_commit	env, off	env, default on	true	true	KEEP-SIDE	documented "CUDA only" but no wrong token here: three-arm KL 0 and the serve output is stable; the commit graph it skips writes what the window already wrote
+src/core/verify.cpp:1560	l2pf_cuda	false	true	true	true	KEEP-SIDE	STRATA_L2_PF defaults to 0, so the path never runs on this host; the prefetch kernel compiles for gfx906, the "CUDA only" in the comment is "not measured on AMD"
