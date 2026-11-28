@@ -8544,7 +8544,14 @@ int main(int argc, char** argv) {
         const bool named = cudaGetDevice(&dev) == cudaSuccess && cudaGetDeviceProperties(&p, dev) == cudaSuccess;
         if (!named) cudaGetLastError();
         const char* name = named && p.name[0] ? p.name : "(an unnamed GPU)";
-#if defined(STRATA_USE_HIP)
+        // P1294's predicate, third call site: this build sets STRATA_HIP_GFX906 with STRATA_USE_HIP off (CMakeLists.txt:96),
+        // so the gfx906 engine fell into the CUDA arm below and printed "compute capability 9.0" - ROCm's stand-in
+        // number, not a fact about the card (the same wording the tools stopped printing in W1265).  The warm thread in
+        // that arm is inside !defined(STRATA_HIP_GFX906), but Prefill::init warms the libraries as well - the start log
+        // shows "warmed the BF16 and FP16 GEMM libraries on GPU 0 in 423 ms" on this build - so this is a wording fix,
+        // not a missing-warm fix.  kfd_quiet's class_flag() is the integrated gfx1103/1150/1151 class (kfd_quiet.hpp:41),
+        // false here, so the early fused_gr_check stays off.
+#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
         std::fprintf(stderr, "strata generate: GPU %d: %s (%s)\n", dev, name, named ? p.gcnArchName : "?");
 #if defined(__linux__)
         // integrated gfx11 (kfd_quiet.hpp, LOAD): the hyper-connection check now, before the expert arena exists and before the warm
