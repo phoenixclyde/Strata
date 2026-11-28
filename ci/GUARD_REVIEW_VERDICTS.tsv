@@ -1,0 +1,26 @@
+﻿# W1272: the 20 REVIEW rows of GUARD_VERDICTS.tsv, read one by one, plus prefill.cpp:5207
+# (the run_impl copy of the same gfx12 mechanism).  `question` is what the guard is really asking;
+# `action` is what happened to it.  RENAMED keeps the truth value (build_arch.hpp:38-40 makes
+# BUILD_WAVE32 iff USE_HIP); FIXED changes gfx906, so each one carries a reason beyond "it flips".
+where	old_guard	question	action	new_guard	evidence
+src/core/device.cu:31	defined(STRATA_USE_HIP) && !defined(STRATA_HIP_ARCHS)	wave32	RENAMED	defined(STRATA_BUILD_WAVE32) && !defined(STRATA_HIP_ARCHS)	the #error is the wave32 backend's own arch requirement; gfx906 passes STRATA_HIP_ARCHS from cmake/backends/hip.cmake
+src/core/mtp.cpp:1119	#elif defined(STRATA_USE_HIP)	wave32	RENAMED	#elif defined(STRATA_BUILD_WAVE32)	the enclosing block is already wave32-only; the hipGraph type names belong to it
+src/core/pinned.cu:8	defined(STRATA_USE_HIP) && defined(__linux__)	wave32	RENAMED	defined(STRATA_BUILD_WAVE32) && defined(__linux__)	its own comment: "kfd_quiet NOREG scope: Linux HIP only"; kfd_quiet.hpp calls it "the Radeon 780M class"
+src/core/pinned.cu:1260	defined(STRATA_USE_HIP) && defined(__linux__)	wave32	RENAMED	defined(STRATA_BUILD_WAVE32) && defined(__linux__)	same scope as the include at :8
+src/core/verify.cpp:340	defined(STRATA_USE_HIP)	wave32	RENAMED (+:570 :1252 :2700)	defined(STRATA_BUILD_WAVE32)	"#649 (HIP, opt-in A/Bs for the gfx1030 verify timeouts; CUDA never reads them)"; the three later uses move with the definition
+src/core/verify.cpp:1836	!defined(STRATA_USE_HIP)	non-wave32	RENAMED	!defined(STRATA_BUILD_WAVE32)	the qil path is the CUDA one and is gated at run time by device_is_sm75()
+src/prefill/prefill.cpp:5207	defined(STRATA_USE_HIP)	wave32 (gfx12)	RENAMED	defined(STRATA_BUILD_WAVE32)	its own comment at :5208: "gfx12, STRATA_GDN_CHUNKED=1"
+src/prefill/prefill.cpp:9345	defined(STRATA_USE_HIP)	wave32 (gfx12)	RENAMED	defined(STRATA_BUILD_WAVE32)	the run_multi copy of the same gfx12 mechanism
+src/program/generate.cpp:2208	!defined(STRATA_USE_HIP)	non-wave32	RENAMED	!defined(STRATA_BUILD_WAVE32)	the launch probe is a Strix Halo mechanism ("observed on the Strix Halo (HIP) only")
+src/program/generate.cpp:5452	!defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL)	non-wave32	RENAMED	!defined(STRATA_BUILD_WAVE32) && !defined(STRATA_GPU_METAL)	nv_kq_default_line is NVIDIA wording; gfx906 asks it today and keeps asking
+src/program/generate.cpp:5602	!defined(STRATA_USE_HIP)	non-wave32	RENAMED	!defined(STRATA_BUILD_WAVE32)	no #else: pcie_frac_auto only ever runs off-wave32; production passes --pcie-frac 0.20 explicitly
+src/program/generate.cpp:7853	!defined(STRATA_USE_HIP)	non-wave32	RENAMED	!defined(STRATA_BUILD_WAVE32)	nv_serial_wanted is NVIDIA two-card ordering
+src/program/generate.cpp:8344	!defined(STRATA_USE_HIP)	non-wave32	RENAMED	!defined(STRATA_BUILD_WAVE32)	dflash2_small_nvidia is a 12 GB NVIDIA warning
+src/program/generate.cpp:9144	!defined(STRATA_USE_HIP)	non-wave32	RENAMED	!defined(STRATA_BUILD_WAVE32)	tccDriver is an NVIDIA display-driver field
+src/program/generate.cpp:9549	!defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL) && !defined(_WIN32)	non-wave32	RENAMED	!defined(STRATA_BUILD_WAVE32) && ...	no #else; the AUTO NO-BORROW block is the NVIDIA single-card case and gfx906 already takes it
+src/program/generate.cpp:9620	!defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL) && !defined(_WIN32)	non-wave32	RENAMED	!defined(STRATA_BUILD_WAVE32) && ...	no #else; w16 cache default, gated by o.batch >= 2 which production does not set
+src/program/generate.cpp:16098	defined(STRATA_USE_HIP) && defined(__linux__)	wave32	RENAMED	defined(STRATA_BUILD_WAVE32) && defined(__linux__)	kfdq_exit is the kfd_quiet exit handler
+src/program/generate.cpp:24080	defined(STRATA_USE_HIP) && defined(__linux__)	wave32	RENAMED	defined(STRATA_BUILD_WAVE32) && defined(__linux__)	teardown of the same handler
+src/program/generate.cpp:2307	#elif defined(STRATA_USE_HIP)	AMD	FIXED	#elif defined(STRATA_BUILD_HIP)	the --draft-costs key said "|cuda" on gfx906; no table is on disk, so only the next name changes
+src/program/generate.cpp:9634	defined(STRATA_USE_HIP)	AMD	FIXED	defined(STRATA_BUILD_HIP)	gfx906 fell through with why == nullptr, i.e. --vram-elastic was accepted on a card the path was not written for; production does not pass the flag
+src/program/generate.cpp:11832	!defined(STRATA_USE_HIP)	AMD	FIXED	!defined(STRATA_BUILD_HIP)	adapt_async_default.hpp:22 documents cuda as "a CUDA build (the HIP builds keep it opt-in)"; production log 29163/29164: the tier was tried, ran 31.07 against 27.08 ms per token, and went back

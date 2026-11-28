@@ -28,7 +28,7 @@ __global__ void poison_kernel(float* p, uint64_t n_floats) {
 #endif
 
 #if defined(STRATA_BUILD_HIP)
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_ARCHS)
+#if defined(STRATA_BUILD_WAVE32) && !defined(STRATA_HIP_ARCHS)
 #error "STRATA_HIP_ARCHS (the compiled HIP architectures) is set by cmake/hip_backend.cmake"
 #endif
 // "gfx1201:sramecc-:xnack-" -> "gfx1201"
