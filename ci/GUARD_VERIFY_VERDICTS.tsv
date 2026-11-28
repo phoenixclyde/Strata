@@ -2,12 +2,15 @@
 # Each was read on both sides and checked for *this* card.  Verdict:
 #   KEEP-SIDE   gfx906 stays where it is; the guard becomes BUILD_WAVE32 so the next reader sees the
 #               question that was actually asked.  Bit-exact (exe md5 unchanged).
+#   LANDED      KEEP-SIDE plus the gfx906 answer written as its own branch (W1274), so it no longer
+#               rides on the #else of a wave32 question.  Still bit-exact: the r77 rebuild of the
+#               tagged tree is 04b341d1848bfe1a5adbecd4493ff962, the r76 binary production runs.
 # `gfx906 today` is what `#if defined(STRATA_USE_HIP)` produced on this build (the #else side);
 # `gfx906 after` is what `#if defined(STRATA_BUILD_WAVE32)` produces - the same value in all twelve.
 where	function	wave32_side	cuda_side	gfx906_today	gfx906_after	verdict	evidence
 src/core/verify.cpp:223	g_qfuse_hc	gfx12 only	false	false	false	KEEP-SIDE	the wave32 arm asks gfx_arch_is_gfx12; gfx906 is not gfx12, so both sides answer false
 src/core/verify.cpp:278	g_side_mixer	0	sm120 only	0	0	KEEP-SIDE	cc 9.0 does not match sm120_default, so the CUDA arm also answers 0
-src/core/verify.cpp:418	sh_stream_on	false	true	true	true	KEEP-SIDE	MEASURED: 6x512 greedy each way on the MI50, fork on 53.50 tok/s median (7.5% spread) vs off 53.20 (10.9%) = 0.56%, inside noise.  The 25-31% in the comment is gfx1201/gfx1030
+src/core/verify.cpp:418	sh_stream_on	false	true	true	true	LANDED	MEASURED twice, and the first judge was wrong: W1273 read decode_tok_s (53.50 vs 53.20 on 6x512, then 53.45 vs 51.95) but tokens/window moves with the drafts the speculator lands, and it moved 2.53 -> 2.61 between arms - that is the whole "2.8% win". W1274 A/B/A on ms/token (ms/window over tokens/window, the judge P189 used): 18.72 / 18.61 / 18.81 = 0.8%, bar 23.9% (2x worst within-arm spread). No measurable effect either way; gfx906 keeps the fork because that is where the build already was and it matches CUDA. Written as an explicit STRATA_BUILD_GFX906 branch in r77; the rebuild is byte-identical
 src/core/verify.cpp:438	early_ple_flag_mode	2	0	0	0	KEEP-SIDE	the deadlock is a gfx1151 hipGraphLaunch ordering; no hung first window in this card's serve logs, and mode 2 costs ~1.4% decode
 src/core/verify.cpp:453	head_mix_multi_enabled	env, default off	env, default on	true	true	KEEP-SIDE	the comment says the sums are bitwise identical; the mode is one launch instead of per token, so gfx906 keeps it
 src/core/verify.cpp:474	sm75/cc gate	false	cc based	false	false	KEEP-SIDE	cc 9.0 is not sm75

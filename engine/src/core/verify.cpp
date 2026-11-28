@@ -417,11 +417,22 @@ bool batch_self_commits(const int* rows, int S) { return g_batch_self_commit && 
 // wave64 discrete card: same binary, same prompt, 6 x 512 greedy tokens each way on the MI50,
 // with the fork 53.50 tok/s median (spread 7.5%), without it 53.20 (spread 10.9%) - 0.56% apart,
 // inside the noise.  So the guard asks wave32 and gfx906 keeps the fork, next to CUDA.
+//
+// W1274: those tok/s numbers were the wrong judge.  tokens/window moves with how many drafts the
+// speculator lands, and it moved 2.53 -> 2.61 between the two arms - that is the whole 2.8% a
+// later reading of the same run quoted as a fork win.  A/B/A on ms/token (ms/window over
+// tokens/window, the judge P189 used) gives 18.77 with the fork against 18.61 without: 0.8%,
+// against a bar of 23.9% (2 x the worst within-arm spread).  No measurable effect either way, so
+// gfx906 keeps the fork because that is where this build already was and it matches CUDA - not
+// because it is faster.  The branch below is spelled out so the answer is a decision, not the
+// leftover of the macro rewrite that turned `USE_HIP` into wave32-only (W1268).
 bool sh_stream_on() {
     static const bool on = [] {
         if (const char* v = std::getenv("STRATA_SH_STREAM")) return v[0] != '0';
 #if defined(STRATA_BUILD_WAVE32)
         return false;
+#elif defined(STRATA_BUILD_GFX906)
+        return true;
 #else
         return true;
 #endif
