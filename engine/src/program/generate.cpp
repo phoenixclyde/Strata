@@ -601,7 +601,7 @@ bool slot_copy_batchsync_env() {
 // Whether pin_blobs locks anything (AMD on Linux with STRATA_ARENA_MMAP=1): the callers only gather the swaps' spans
 // then - `blob()` is not free (it counts reads, and the file tier may assemble the blob), so the default runs skip it.
 bool pin_blobs_on() {
-#if (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)) && !defined(_WIN32)
+#if (defined(STRATA_BUILD_HIP)) && !defined(_WIN32)
     static const bool on = std::getenv("STRATA_ARENA_MMAP") && std::getenv("STRATA_ARENA_MMAP")[0] == '1';
     return on;
 #else
@@ -634,7 +634,7 @@ cudaError_t adapt_copy_h2d(void* dst, const void* src, size_t bytes, cudaStream_
 }
 int pin_blobs(std::vector<std::pair<uintptr_t, uintptr_t>> r, std::vector<void*>& live) {
     int failed = 0;   // ranges left pageable (a copy from them still works, through the driver's staging)
-#if (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)) && !defined(_WIN32)
+#if (defined(STRATA_BUILD_HIP)) && !defined(_WIN32)
     if (!pin_blobs_on() || r.empty()) return 0;
     for (auto& [a, e] : r) { a &= ~(uintptr_t) 4095; e = (e + 4095) & ~(uintptr_t) 4095; }
     std::sort(r.begin(), r.end());
@@ -1941,7 +1941,7 @@ void pl_diag_print(std::FILE* f) {
 // raises once cudaGraphLaunch has returned, and a blocking launch returns only when the graph has finished, so the
 // first window never ends (the batched prompt path has no such wait and runs).  HIP's own switches are not checked.
 bool launch_blocking() {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
     return false;
 #else
     const char* v = std::getenv("CUDA_LAUNCH_BLOCKING");
@@ -2408,7 +2408,7 @@ static void print_startup_gpu_report(const std::vector<int>& devices) {
         cudaDeviceProp prop{};
         if (cudaGetDeviceProperties(&prop, d) == cudaSuccess) c.name = prop.name;
         else (void) cudaGetLastError();
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
         char bus[64] = {};
         if (cudaDeviceGetPCIBusId(bus, (int) sizeof bus, d) == cudaSuccess) c.processes_known = gr::query_other_processes(bus, c.processes);
         else (void) cudaGetLastError();
@@ -3746,7 +3746,7 @@ int main(int argc, char** argv) {
             return ok ? 0 : 3;
         }
     }
-#if (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)) && !defined(_WIN32)
+#if (defined(STRATA_BUILD_HIP)) && !defined(_WIN32)
     // AMD, a file-backed arena (STRATA_ARENA_MMAP): ROCclr copies a pageable source of 1 MiB or more by locking its
     // pages in place (a GPU userptr), and keeps them - so every expert the VRAM fill copied from the mapped
     // experts.bin stayed resident, the release of the VRAM-held ones was undone by the driver at once, and a
@@ -3794,7 +3794,7 @@ int main(int argc, char** argv) {
         // The caller's own environment is overridden, so say so (a stale CUDA_VISIBLE_DEVICES from a launcher
         // would otherwise silently lose to the flag).
         const char* envname = "CUDA_VISIBLE_DEVICES";
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
         envname = "HIP_VISIBLE_DEVICES";   // the AMD runtime ignores CUDA_VISIBLE_DEVICES (serve/server.py sets this one)
 #endif
         const char* prev = std::getenv(envname);
@@ -4415,7 +4415,7 @@ int main(int argc, char** argv) {
         } else (void) cudaGetLastError();
     }
 #endif
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(_WIN32)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(_WIN32)
     // Linux CUDA, 2 or more batch slots: the exact parallel-request stack is the engine's own default (QUAL-PAR bit-exact; it was the launcher's
     // PARALLEL_STACK_ENV).  Each switch keeps =0 as its off switch and a value the user set is kept.  Before any engine code reads them.
     strata::core::apply_parallel_defaults_cuda(true, o.batch);
@@ -4499,7 +4499,7 @@ int main(int argc, char** argv) {
         (void) cudaGetLastError();
     }
 #endif
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
     if (o.prefill_auto_bare && o.prefill_auto_cap == 0) {
         // NVIDIA, compute capability 8.0 and up, and 7.0 (Volta, lane 10, one V100: 20K +134%, 32K +111%, see nv_chunk.hpp); Turing and Pascal keep 8192
         // (round 0212, owner 11-03 "after the full test suite passes on it"): a bare `--prefill auto` may reach
@@ -5229,7 +5229,7 @@ int main(int argc, char** argv) {
             if (!ple_only && !ple_present)
                 o.native_dense_gguf.push_back(o.ple_gguf);
         }
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
         // CUDA, a file that carries the hyper-connection projections as Q8_0 (Unsloth's UD-* files): the Q8_0 read is on by default (owner yes
         // 2026-11-07; was setup's unsloth_default_env, "closer to the file and faster").  The GSQ-RCO packs keep them BF16 and stay as they were.
         // STRATA_HC_Q8=0 turns it off; a value the user set is kept.  Before the first read of the switch (the dense load below).
@@ -5467,7 +5467,7 @@ int main(int argc, char** argv) {
         if (strata::kernels::cpu::hadamard_spec().any()) {
             std::fprintf(stderr, "strata generate: APR pack: Hadamard-folded experts (block %d)\n",
                          strata::kernels::cpu::hadamard_spec().block);
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
             int dev = 0;
             cudaDeviceProp p{};
             if (cudaGetDevice(&dev) == cudaSuccess && cudaGetDeviceProperties(&p, dev) == cudaSuccess) {
@@ -6040,7 +6040,7 @@ int main(int argc, char** argv) {
         // #486: the arena is the first large allocation and its size does not depend on the context, so what is
         // missing is held by something else: say how much was free
         cudaGetLastError();
-#if (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)) && !defined(_WIN32)
+#if (defined(STRATA_BUILD_HIP)) && !defined(_WIN32)
         // HIP sees no device at all and /dev/kfd exists but this user cannot open it: the missing render / video group,
         // not another program holding the memory (0 MiB of 0 MiB would blame the wrong thing)
         {
@@ -8551,12 +8551,16 @@ int main(int argc, char** argv) {
         // shows "warmed the BF16 and FP16 GEMM libraries on GPU 0 in 423 ms" on this build - so this is a wording fix,
         // not a missing-warm fix.  kfd_quiet's class_flag() is the integrated gfx1103/1150/1151 class (kfd_quiet.hpp:41),
         // false here, so the early fused_gr_check stays off.
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
         std::fprintf(stderr, "strata generate: GPU %d: %s (%s)\n", dev, name, named ? p.gcnArchName : "?");
-#if defined(__linux__)
+#if defined(__linux__) && defined(STRATA_BUILD_WAVE32)
         // integrated gfx11 (kfd_quiet.hpp, LOAD): the hyper-connection check now, before the expert arena exists and before the warm
         // thread starts, instead of in Verifier::init after the 7.7 GiB expert cache was allocated (it then finds it done).  Its
         // result depends on the card and STRATA_HC_SPLIT only (random weights, compared bit for bit), so it is the same here.
+        // W1268: wave32 only, and not because gfx906 would skip it at runtime - fused_gr.hpp is included under
+        // STRATA_USE_HIP (line 32), so on gfx906 this call had no declaration and the file did not compile.  W1266
+        // widened the outer #if for the arch line and brought this line along; kfd_quiet's class_flag() is false on
+        // this build anyway, so the check never ran there.
         if (named && strata::core::kfd_quiet::load_moves().hc_check_early) strata::kernels::fused_gr_check();
 #endif
         // the first prompt's one-time hipBLAS library loads (about 2.5 s).
@@ -13008,7 +13012,7 @@ int main(int argc, char** argv) {
         // Linux CUDA builds only: an AMD APU (HIP maps the attribute to hipDeviceAttributeIntegrated) is not measured with it, the
         // gfx906 layer has no such attribute, Metal reports every Mac as integrated, and Windows has no page drop
         // (tools/test_uma_drop_guard.py checks this guard).
-#if defined(__linux__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)   // SPARK-UMA-DROP
+#if defined(__linux__) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)   // SPARK-UMA-DROP
         if (srcp == &src && gpu_holds_all && !multi_gpu && stages.empty() && [] {
                 const char* v = std::getenv("STRATA_UMA_DROP_PAGES");
                 return v == nullptr || v[0] != '0';

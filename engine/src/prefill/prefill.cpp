@@ -1978,7 +1978,7 @@ bool pf_wmma() {
     // W1264: this file is host C++, so __HIPCC__ is never defined here and the gfx906 build fell through to the CUDA
     // branch; ROCm's "compute capability 9.0" then passed the `major < 7` test and STRATA_PF_WMMA=1 would take the
     // tensor-core path on a card with no tensor cores.  Same early return as moe_fused.cu's dev_info.
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL)
+#if defined(__HIPCC__) || defined(STRATA_BUILD_HIP) || defined(STRATA_GPU_METAL)
     return false;
 #else
     static const bool on = [] {
@@ -3589,7 +3589,7 @@ int64_t Prefill::short_read_default(int64_t base) {
                                                sm120 && layers_all_fused_only());
 }
 void Prefill::set_card_expert_share(int64_t resident_slots, int64_t total_pairs, double blob_mb, double link_gbps, int pool_workers) {
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_BUILD_HIP)
     int dev = 0;
     cudaDeviceProp prop;
     const bool got = cudaGetDevice(&dev) == cudaSuccess && cudaGetDeviceProperties(&prop, dev) == cudaSuccess;
@@ -3820,7 +3820,7 @@ int64_t Prefill::ring_max_slots() {
 int64_t Prefill::ring_slots_for(int64_t chunk) { return ring_slots((size_t) chunk); }
 void Prefill::set_cpu_pool(kernels::cpu::ExpertPool* pool) { cpu_pool_ = pool; }
 void Prefill::arm_cpu_share(bool applies, bool by_default) {
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_BUILD_HIP)
     if (applies && by_default && cpu_share_explicit() == -2.0 && !g_share_default) {
         g_share_default = true;
         if (switch_point_on() && g_sp_resident.load(std::memory_order_acquire) >= 0 && strata::prefill::switch_point::card_known(sp_card())) {
@@ -3888,7 +3888,7 @@ void Prefill::arm_cpu_share(bool applies, bool by_default) {
 // BW-H: a layer split arms the default share only where the link rule raises the limit above 3,072 (the stream floor summed over the stages is large: a slow link in the chain); a split of fast links keeps the
 // share off, as before.  Call before arm_cpu_share (whose tail takes the limit as the stream floor).  Returns whether it armed.
 bool Prefill::arm_cpu_share_split(bool applies, double floor_ms, int pool_workers, bool all_cc120) {
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_BUILD_HIP)
     if (!applies || cpu_share_explicit() != -2.0 || g_share_default) return false;
     if (!strata::prefill::share_rules::link_rule_enabled(true, true, true, all_cc120 ? 12 : 0, 0, link_rule_env())) return false;
     const auto r = strata::prefill::share_rules::link_rule_floor(floor_ms, pool_workers);
@@ -8141,7 +8141,7 @@ int64_t lm_table_ints(int64_t rows, int64_t G) { return 5 * rows + 3 * lm_entrie
 // needs: the tables in GU, the int8 H in H, the down rows in Dm; the per-token int8 rows are the super-chunk's own (LmBufs::xa).  CUDA
 // (the HIP walk is opt-in and not measured with it); not with STRATA_PF_GROUP_SCRATCH's one-group GU / H.
 bool lm_fused_layer(int64_t l, bool group_scratch) {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
     (void) l; (void) group_scratch;
     return false;
 #else
@@ -8176,7 +8176,7 @@ void Prefill::lm_release() {
 int64_t Prefill::lm_prepare(int64_t n, std::string& why, int64_t cap) {
     Impl& m = *impl_;
     if (m.g == nullptr) { why = "not initialized"; return 0; }
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
     // only NVIDIA CUDA has run this path by default; on an AMD build the prompt stays on the chunk-major path unless
     // STRATA_LM_HIP=1 (opt-in, PAR-A 2026-10-30: gfx1201 is being qualified)
     {
@@ -9637,7 +9637,7 @@ bool Prefill::reserve_uploads(int64_t T) {
 }
 
 bool Prefill::run(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err) {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
     (void) strata::kernels::qsa_two_pass_on();   // HIP: a set STRATA_SELECT_TWO_PASS says once it is not used
 #endif
 #if defined(STRATA_GPU_METAL)
@@ -9659,7 +9659,7 @@ bool Prefill::run(const int64_t* tokens, int64_t n, int64_t pos0, std::string& e
         return ok;
     }
 #endif
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
     constexpr bool lm_hip = true;
 #else
     constexpr bool lm_hip = false;
@@ -9686,7 +9686,7 @@ bool Prefill::run(const int64_t* tokens, int64_t n, int64_t pos0, std::string& e
         static int64_t off_in_row = 0;
         if (lm_prepare_chain(n, why) > 0) {
             off_in_row = 0;
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_BUILD_HIP)
             // STRATA_SELECT_TWO_PASS is in run_impl's selection only, not in this walk: say so once
             static strata::kernels::two_pass::RequestStatus tp_status(std::getenv("STRATA_SELECT_TWO_PASS"));
             (void) tp_status.on("the layer-major prompt path");

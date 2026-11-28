@@ -25,6 +25,10 @@
 // A CUDA build defines none of them, which is exactly what `#if !defined(STRATA_BUILD_HIP)` means.  The runtime half of
 // the same question is strata::kernels::gfx_arch_is_gfx906(gcnArchName) in kernels/gfx_arch.hpp - a gcn string, not a
 // build macro, for code that has to ask about the card in front of it rather than the build it was compiled into.
+//
+// W1268: both HIP backends put this header on every compile command (`-include`, cmake/backends/hip.cmake and
+// cmake/hip_backend.cmake), so a translation unit does not need an #include of its own to ask the three questions.
+// An explicit #include is still correct and is what a build outside CMake should do.
 #pragma once
 
 #if defined(STRATA_HIP_GFX906)

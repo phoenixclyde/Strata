@@ -248,7 +248,7 @@ bool park_async_on() {
 #endif
 }
 bool on_device(const void* p) {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_GPU_METAL)
     (void) p;   // (no pointer-attribute query in the shims: the slot takes no part, as when the query fails)
     return false;
 #else
@@ -838,7 +838,7 @@ bool swap_ranges_valid(const ConversationSwapPlan& plan, const uint8_t* scratch,
 bool conversation_kv_swap_prepare(ConversationSwapPlan& plan, SavedConversation& incoming,
                                   const SessionState& ss, const ModelGeometry& g,
                                   const QsaState* draft, int64_t active_tokens, std::string& error) {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_GPU_METAL)
     (void) plan; (void) incoming; (void) ss; (void) g; (void) draft; (void) active_tokens;
     error = "conversation swap: host mapping is not verified on this backend";
     return false;
