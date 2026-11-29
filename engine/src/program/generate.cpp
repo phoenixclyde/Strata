@@ -22524,7 +22524,7 @@ int main(int argc, char** argv) {
             strata::core::MtpDrafter::DraftResult generation;
             strata::core::gated::Packet proposal; // immutable through the synchronous verifier call
             bool first_window = true;
-            int64_t produced_n = 0, sfx_windows = 0, sfx_drafts = 0, sfx_ok = 0;
+            int64_t produced_n = 0, sfx_windows = 0, sfx_drafts = 0, sfx_ok = 0, sfx_veto = 0;
             // STRATA_FOLLOW=<file> (token forcing, measurement only, off by default; tools/force_check.py): one line per request in the order the
             // engine decodes them, comma-separated token ids (an empty line: that request is not forced).  The serial decode windows below
             // take the line's tokens in place of the head's argmax, so drafts are accepted exactly when they equal the forced continuation, and
@@ -23563,8 +23563,8 @@ int main(int argc, char** argv) {
                         T = strata::spec::choose_window(wr);
                     }
                     if (first_window) T = merge_T > 0 ? merge_T : 1;
-                    // a repeat of earlier context (prompt lookup) where the MTP's own first guess agrees: the policy takes it
-                    // when its expected tokens per ms, from the measured acceptance and window costs, beat the MTP window's
+                    // a repeat of earlier context (prompt lookup): the policy takes it when its expected tokens per ms, from
+                    // the measured acceptance and window costs, beat the active drafter's window
                     if (o.suffix_draft > 0 && !first_window) {
                         const int k = sfx.propose(S_look - 1, sbuf.data());
                         sfx_match = sfx.last_match();
@@ -23576,7 +23576,19 @@ int main(int argc, char** argv) {
                         // a probabilistic window must not condition the source on the draw: the policy copy fixed at the request's start
                         // chooses, and the lookup is taken without asking whether the MTP's first guess agrees
                         const bool probabilistic = use_mtp && !req_df2 && mtp.prob();   // DFlash2's candidates are not draws from the MTP's q
-                        if (k > 0 && (probabilistic || !draft_on || sbuf[0] == drafts[0])) {
+                        // P1314: no "the drafter's first guess must agree" gate.  `sbuf[0] != drafts[0]` used to veto the lookup
+                        // outright, so the drafter that proposes whole windows decided whether the other drafter could compete - and
+                        // on a copied stretch, where the lookup is strongest, the two disagree exactly when the window drafter is
+                        // about to be wrong.  The policy's E(k) = 1 + q + q^2 + ... already prices a first draft that misses (one
+                        // token committed, the rest of the window rejected), so the comparison needs no agreement test.  The counter
+                        // keeps the old rule's firing rate visible; STRATA_LOOKUP_VETO=1 (bench switch, off by default) restores it,
+                        // so one binary can measure both arms and a reversion needs no rebuild.
+                        static const bool lookup_veto = [] {
+                            const char* v = std::getenv("STRATA_LOOKUP_VETO");
+                            return v != nullptr && std::atoi(v) != 0;
+                        }();
+                        if (k > 0 && !probabilistic && draft_on && sbuf[0] != drafts[0]) ++sfx_veto;
+                        if (k > 0 && (!lookup_veto || probabilistic || !draft_on || sbuf[0] == drafts[0])) {
                             // a learning stretch may run a longer window than the proposal to time that size: the extra rows repeat the proposal's last
                             // token, which the verifier rejects (a deterministic proposal only: a probabilistic window keeps its own draws)
                             const strata::spec::DraftPolicy::Pick pk = probabilistic
@@ -24802,9 +24814,9 @@ int main(int argc, char** argv) {
                              (unsigned long long) look, (double) miss * 4224.0 / 1048576.0,
                              over ? " - OVERFLOW (too few resident cells)" : "");
             }
-            if (sfx_windows > 0)
-                std::fprintf(stderr, "strata serve: suffix drafts: %lld windows, %lld of %lld drafts accepted\n",
-                             (long long) sfx_windows, (long long) sfx_ok, (long long) sfx_drafts);
+            if (sfx_windows > 0 || sfx_veto > 0)
+                std::fprintf(stderr, "strata serve: suffix drafts: %lld windows, %lld of %lld drafts accepted, %lld first-token disagreements\n",
+                             (long long) sfx_windows, (long long) sfx_ok, (long long) sfx_drafts, (long long) sfx_veto);
             if (o.lookup_chain > 0)
                 std::fprintf(stderr, "strata serve: lookup chain: %lld of %lld windows, %lld of %lld chained drafts accepted\n",
                              (long long) chain_windows, (long long) dec_windows, (long long) chain_ok, (long long) chain_drafts);
@@ -25809,7 +25821,7 @@ int main(int argc, char** argv) {
             });
         policy.set_sizes(lookup_size_mask(o));
         std::vector<int32_t> sbuf((size_t) o.spec, 0);
-        int64_t sfx_windows = 0, sfx_drafts = 0, sfx_ok = 0;
+        int64_t sfx_windows = 0, sfx_drafts = 0, sfx_ok = 0, sfx_veto = 0;
         int64_t chain_windows = 0, chain_drafts = 0, chain_ok = 0;   // --lookup-chain's own counts
         std::vector<int32_t> cbuf((size_t) o.spec, 0), ctail;
         strata::spec::PromptLookupSource lookup_src(sfx);
@@ -25963,7 +25975,14 @@ int main(int argc, char** argv) {
                 // a probabilistic window must not condition the source on the draw: the policy copy fixed at the start chooses, and the
                 // lookup is taken without asking whether the MTP's first guess agrees
                 const bool probabilistic = use_mtp && !spec_uses_df2 && mtp.prob();   // DFlash2's candidates are not draws from the MTP's q
-                if (k > 0 && (probabilistic || !draft_on || sbuf[0] == drafts[0])) {
+                // P1314: the agreement gate is gone here too (see the serve loop): the policy's expected tokens per ms decides, and
+                // STRATA_LOOKUP_VETO=1 restores the old rule for an A/B on this binary
+                static const bool lookup_veto = [] {
+                    const char* v = std::getenv("STRATA_LOOKUP_VETO");
+                    return v != nullptr && std::atoi(v) != 0;
+                }();
+                if (k > 0 && !probabilistic && draft_on && sbuf[0] != drafts[0]) ++sfx_veto;
+                if (k > 0 && (!lookup_veto || probabilistic || !draft_on || sbuf[0] == drafts[0])) {
                     const strata::spec::DraftPolicy::Pick pk = probabilistic
                         ? source_policy.choose(S_mtp, k, sfx_match) : policy.choose(T, k, sfx_match);
                     if (pk.lookup) { T = pk.t; from_sfx = true; }
@@ -26187,8 +26206,8 @@ int main(int argc, char** argv) {
             std::printf("%-24s %lld windows judged against q lists (source: %s)\n", "probabilistic accept", (long long) ver.spec_windows,
                         spec_uses_df2 ? "DFlash2" : "MTP");
         if (o.suffix_draft > 0)
-            std::printf("%-24s %lld windows, drafts accepted %lld of %lld\n", "suffix drafts", (long long) sfx_windows,
-                        (long long) sfx_ok, (long long) sfx_drafts);
+            std::printf("%-24s %lld windows, drafts accepted %lld of %lld, %lld first-token disagreements\n", "suffix drafts",
+                        (long long) sfx_windows, (long long) sfx_ok, (long long) sfx_drafts, (long long) sfx_veto);
         if (o.lookup_chain > 0)
             std::printf("%-24s %lld windows, chained drafts accepted %lld of %lld\n", "lookup chain",
                         (long long) chain_windows, (long long) chain_ok, (long long) chain_drafts);
