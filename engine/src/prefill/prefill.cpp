@@ -4374,7 +4374,13 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
         return false;
     }
     const int64_t planned_C = forced > 0 ? 0 : plan_chunk(n);
-    const int64_t C = forced > 0 ? forced : planned_C > 0 ? planned_C : m.T;
+    // W1282/P1318: m.T is the buffers' ceiling, a VRAM/ring budget, not a measured optimum.  The same binary
+    // read with --prefill auto:8192 against auto:16384: 16K 766.0 -> 806.8 tok/s (+5.3%), 32K 845.4 -> 855.7
+    // (+1.2%), 8K 715.2 -> 716.7 (+0.2%), 128K 912.8 -> 869.3 (-4.8%: 16 chunks against 8, each passing the
+    // experts again).  So a prompt that fits in two chunks is read in halves and a longer one keeps the full
+    // ceiling; the floor keeps a halved ceiling above the stream floor on a small --prefill value.
+    const int64_t half_chunk = std::max<int64_t>(m.T / 2, std::max<int64_t>((int64_t) 8192, stream_all_min()));
+    const int64_t C = forced > 0 ? forced : planned_C > 0 ? planned_C : (n <= 2 * m.T ? half_chunk : m.T);
     if (planned_C > 0 && C < std::min(n, m.T)) log_plan(n, C, stage_count());
     const bool single_chunk = hand_in_ == nullptr ? (forced > 0 ? forced_single : n <= C) : single_chunk_;
     // a read the pipe chunked takes no CPU share: its chunks overlap on the stages by design, and which stage won the
