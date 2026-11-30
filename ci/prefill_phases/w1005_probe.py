@@ -25,7 +25,8 @@ URL = "http://127.0.0.1:8090"
 LOG = "/home/albus/strata166/data/strata-huihui-ud-iq4_xs.log"
 LENGTHS = [2048, 8192, 16384]
 
-HEAD = re.compile(r"strata prefill timing: (\d+) tokens, GPU timeline (\d+) ms, wall (\d+) ms, host staging (\d+) ms:")
+HEAD = re.compile(r"strata prefill timing: (\d+) tokens, GPU timeline (\d+) ms, wall (\d+) ms, "
+                   r"host staging (\d+) ms(?: \(this prompt; \d+ since reset\))?:")   # r79 added the parenthetical
 PH = re.compile(r"([a-z][a-z0-9+: /]*?) (\d+) \((\d+\.\d)%\)")
 
 VOCAB = ("alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike "
