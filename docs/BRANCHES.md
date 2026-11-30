@@ -44,9 +44,10 @@ A 类占绝大多数（41/47 条被删 ref）。它们看着"有 47–1302 个�
 W1286（`afd5834b5`）把它并入主线，自测 38/38，孤本消失，分支随即删除。
 它的判据是**四方一致**：`tag == /src/BUILD-IMAGE.json.image_tag_standard == label strata.image.standard == ROCm 去点码`（10.1.0 → `101`，是版本码不是构建序号）。
 只在 `--image` 装机时生效；引擎件装机记 `N/A`，不拦。
-**接线现状（读调用点核实）**：`ci/deploy.sh:187` 调 gate 时不传 `--image`，所以 D8 在当前部署流程里一律记 `N/A`，
-对装机零影响。要真正启用，需在镜像装机分支加 `--image "$IMAGE"`；前置是镜像先带 `BUILD-IMAGE.json`（P1322）。
-换句话说：门已入库、判据可测，但**尚未接线**，这是一件待办而不是一个已生效的拦截。
+**接线现状（读调用点核实）**：构建侧已接 —— `ci/build_image.sh` 写完 `BUILD-IMAGE.json` 后，把 tag / label / json / ROCm 四项从**新镜像里读回来**自检，不一致就失败；
+装机侧仍是规程 —— `ci/deploy.sh` 只装引擎件（`cp exe → config → restart`），镜像装机是 `recreate.sh` 手写 `docker run`，
+须人工先跑 `ci/deploy_gate.py --image <tag>` 并要求 PASS（P1323）。
+换句话说：门已入库、判据可测、构建侧闭环；**装机侧尚未强制**，这是待办而不是已生效的拦截。
 
 `attic/negative-results` 的设计意图：**以后所有"判否但有代码"的实验都往这里合**，一个分支装下全部负结果，而不是每条实验留一条分支。
 它的净改动应当永远等于"所有已归档实验的并集"，可随时用 `git diff gfx906/mi50 attic/negative-results --stat` 复核。
@@ -127,7 +128,8 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 项 | 状态 | 说明 |
 |---|---|---|
 | P1321 D8 镜像身份门进主线 | **DONE（W1286）** | `afd5834b5`，自测 38/38；判据四方一致，只在 `--image` 时生效 |
-| P1322 镜像构建脚本入版本控制并写 `/src/BUILD-IMAGE.json` | OPEN | 生产镜像 `mi50-u0.2.23-1854a8ca-b12830-101` 有 label 与 ROCm `10.1.0`，但**没有** `BUILD-IMAGE.json` ⇒ 下一次镜像装机会被 D8 按预期 REFUSE。写这个文件的构建脚本目前只在 `albus/w12xx/` 工作目录里（`mk_img_r69.sh`、`build_103.sh` 等），未入 `ci/` |
+| P1322 唯一镜像构建入口 + `/src/BUILD-IMAGE.json` | **DONE（W1287）** | `ci/build_image.sh`：`--base/--head/--pin/--rocm-code/--tag`，默认 dry-run；尾段与 base 的 ROCm 码不符即拒；构建后把 tag/label/json/ROCm 四项从新镜像读回自检。实证 `mi50-u0.2.23-2e90eeb3-b12830-101`，18 s，四方一致；门 D8 对该镜像 PASS，对无 JSON 的生产镜像 REFUSE |
+| P1323 镜像装机脚本入 `ci/` 并强制先跑 D8 | OPEN | 装机仍是 `albus/w12xx/recreate.sh` 手写 `docker run`；门目前是规程不是强制，装镜像前须人工跑 `ci/deploy_gate.py --image <tag>` 并要求 PASS |
 | 宿主工作树 150 MB | 保留 | 路径不在项目内，清理由机主决定 |
 | 5 个 workflow 监听 `main`，远端无 `main` | 记录 | 删除前后都如此，属既有状态；这些 workflow 在下游永不触发，要么补 `main` 指针要么改 `branches:` |
 | `gfx906/mi50-v0.2.18` | 已删 | 名字像发布线，实为 2026-11-22 的一个历史点（A 类），发布由 `mi50-*` tag 承载 |
