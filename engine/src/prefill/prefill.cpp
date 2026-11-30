@@ -1861,6 +1861,8 @@ void Prefill::reset() {
     release();
     impl_.reset(new Impl);
     stats_ = PrefillStats{};
+    printed_ms_ple_ = 0;          // the next timing line prints this prompt's share from a zero total
+    printed_ms_experts_host_ = 0;
 }
 
 void Prefill::release() {
@@ -8382,11 +8384,20 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
             std::snprintf(b, sizeof b, " %s %.0f (%.1f%%)", kPfNames[i], pt.ms[i], total > 0 ? 100.0 * pt.ms[i] / total : 0.0);
             line += b;
         }
-        std::fprintf(stderr, "strata prefill timing: %lld tokens, GPU timeline %.0f ms, wall %.0f ms, host staging %.0f ms:%s\n",
-                     (long long) n, total, ms_since(t_start), stats_.ms_experts_host, line.c_str());
+        // W1283/P1319: `ms_experts_host` and `ms_ple` are cumulative over the process - `stats_` is zeroed only by
+        // Prefill::reset() - but this line printed them beside a per-prompt `wall`, so a reader (and P1317) took
+        // them for this prompt's cost.  Print this prompt's share and the total, and say which is which.
+        const double d_ple = stats_.ms_ple - printed_ms_ple_;
+        const double d_host = stats_.ms_experts_host - printed_ms_experts_host_;
+        printed_ms_ple_ = stats_.ms_ple;
+        printed_ms_experts_host_ = stats_.ms_experts_host;
+        std::fprintf(stderr, "strata prefill timing: %lld tokens, GPU timeline %.0f ms, wall %.0f ms, host staging %.0f ms "
+                             "(this prompt; %.0f since reset):%s\n",
+                     (long long) n, total, ms_since(t_start), d_host, stats_.ms_experts_host, line.c_str());
         std::fprintf(stderr, "strata prefill timing: host: chunk setup (PLE rows, the expert stream plan) %.0f ms, "
                              "waiting for each chunk %.0f ms, after each chunk (the draft layer, progress) %.0f ms, "
-                             "PLE %.0f ms\n", host_setup_ms, host_sync_ms, host_chunk_ms, stats_.ms_ple);
+                             "PLE %.0f ms (this prompt; %.0f since reset)\n",
+                     host_setup_ms, host_sync_ms, host_chunk_ms, d_ple, stats_.ms_ple);
         if (pe.on) {
             int pd = 0; cudaGetDevice(&pd); cudaSetDevice(pe.dev); cudaStreamSynchronize(m.pp->s); pe.fold(); cudaSetDevice(pd);
             std::string pl;
