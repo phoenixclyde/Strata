@@ -21,7 +21,8 @@ import re
 import statistics
 import sys
 
-HEAD = re.compile(r"strata prefill timing: (\d+) tokens, GPU timeline (\d+) ms, wall (\d+) ms, host staging (\d+) ms:")
+HEAD = re.compile(r"strata prefill timing: (\d+) tokens, GPU timeline (\d+) ms, wall (\d+) ms, "
+                   r"host staging (\d+) ms(?: \(this prompt; \d+ since reset\))?:")   # r79 added the parenthetical
 # name, integer ms, percentage -- the log prints them space separated
 PH = re.compile(r"([A-Za-z][A-Za-z0-9+: /]*?) (\d+) \((\d+\.\d)%\)")
 
