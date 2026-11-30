@@ -9,7 +9,8 @@
 | 时点 | 远端 head | 本地分支 | worktree |
 |---|---|---|---|
 | 治理前 2026-11-30 20:40 | 28 | 25 | 7 |
-| 治理后 | 3 | 3（+1 宿主） | 1 |
+| 治理后 2026-11-30 21:20 | 3 | 3（+1 宿主） | 1 |
+| W1286 之后 | 2 | 2（+1 宿主） | 1 |
 
 分支暴涨的机制很简单：**每个工作项开一条 `w<编号>/mainline`，做完后快进合回主线，却不删源分支**。
 于是每条分支都成了主线历史上的一个点，永久留在分支列表里。它们不是"未完成的工作"，是"已完成工作的书签"。
@@ -32,20 +33,24 @@
 A 类占绝大多数（41/47 条被删 ref）。它们看着"有 47–1302 个文件差异"，那是**主线领先它们的量**，不是它们独有的内容。
 判 A 类只需要一条：tip 是主线祖先。祖先提交永远随主线可达，删分支不会让任何对象变成孤本。
 
-## 3 保留的三条（以及为什么）
+## 3 保留的两条（以及为什么）
 
 | 分支 | 理由 |
 |---|---|
 | `gfx906/mi50` | 唯一源码/发布主线；GitHub 默认分支；CI 与 `ci/build.sh` 的分支断言都指向它 |
 | `attic/negative-results` | **新建**。判否实验 P1314（lookup 一票否决）与 P1318（chunk 折半）的代码存档。两条实验各有 1 个独有提交，按 D 类规则不能直接删，先把它们 `merge --no-ff` 进来，原提交成为本分支祖先 ⇒ 再删原分支 |
-| `w1176/d8-identity` | **真孤本**：`ci/deploy_gate.py` +113/−4 行的 D8 镜像身份门，从未进主线。它不是"实验结论"，是未评审的部署安全能力，保留分支待评审（P1321） |
+
+第三条 `w1176/d8-identity` 曾以"真孤本"身份保留了一天：`ci/deploy_gate.py` +113/−4 的 D8 镜像身份门从未进主线。
+W1286（`afd5834b5`）把它并入主线，自测 38/38，孤本消失，分支随即删除。
+它的判据是**四方一致**：`tag == /src/BUILD-IMAGE.json.image_tag_standard == label strata.image.standard == ROCm 去点码`（10.1.0 → `101`，是版本码不是构建序号）。
+只在 `--image` 装机时生效；引擎件装机记 `N/A`，不拦。
 
 `attic/negative-results` 的设计意图：**以后所有"判否但有代码"的实验都往这里合**，一个分支装下全部负结果，而不是每条实验留一条分支。
 它的净改动应当永远等于"所有已归档实验的并集"，可随时用 `git diff gfx906/mi50 attic/negative-results --stat` 复核。
 
 ## 4 删除清单
 
-远端 26 条、本地 21 条，逐条判定与 sha 见 `albus/w1284_branch/audit.json` 与 `apply_log.txt`。
+远端 27 条、本地 22 条（含 W1286 之后才删的 `w1176/d8-identity`），逐条判定与 sha 见 `albus/w1284_branch/audit.json` 与 `apply_log.txt`。
 
 - **A 类 41 条**（远端 23 + 本地 18）：`gfx906/mi50-v0.2.18`、`r63/a1-hyb`、`r65/integ`、`r67/kva-taps`、`r67/rebuild`、
   `rebase-candidate-20261112`、`rebase-gfx906-r51`、`w1254/rebase`、`w1255..w1275/mainline`（含 `w1273b`）、`w1283/p1319`。
@@ -57,6 +62,9 @@ A 类占绝大多数（41/47 条被删 ref）。它们看着"有 47–1302 个�
 - **stale tracking ref 2 条**：`refs/remotes/from166/mi50`、`refs/remotes/gate/gfx906/mi50`。
   这两个 remote 早已从配置里移除，ref 是残留；tip `3bba5ba42` / `5579addaa` 由已推送的
   `pre-w1176/local-3bba5ba42` 覆盖。
+- **D 类 1 条（W1286 后）**：`w1176/d8-identity`。不是删除，是**孤本被消灭**：代码先进主线
+  （`afd5834b5`，自测 38/38），主线成为它的新持有者，分支才删。这条是"D 类不能删"规则的正确出口 ——
+  先让内容在别处可达，再删。
 
 ## 5 孤本保护：先 tag 后删
 
@@ -88,7 +96,8 @@ git branch -d <name>                                       # 本地只用 -d，�
 git for-each-ref --contains <sha> --count=1 --format='%(refname:short)'
 ```
 
-`apply.py` 对 47 条被删 tip 逐条跑这条命令，结果写在 `apply_log.txt` 的 `deleted tips still reachable` 一行。
+`apply.py` 对 49 条被删 tip 逐条跑这条命令（W1284 的 47 条 + W1286 的 2 条 `w1176/d8-identity`），
+结果写在 `apply_log.txt` 的 `deleted tips still reachable` 一行。
 若出现 `ORPHAN!!`，说明产生了孤本，必须立刻用归档 tag 恢复。
 
 ## 7 恢复一条被删分支
@@ -114,6 +123,8 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| P1321 D8 镜像身份门进主线 | OPEN | `w1176/d8-identity` 的 113 行改的是 `ci/deploy_gate.py`，不参与引擎编译；需先审代码再决定合并或丢弃 |
+| P1321 D8 镜像身份门进主线 | **DONE（W1286）** | `afd5834b5`，自测 38/38；判据四方一致，只在 `--image` 时生效 |
+| P1322 镜像构建脚本入版本控制并写 `/src/BUILD-IMAGE.json` | OPEN | 生产镜像 `mi50-u0.2.23-1854a8ca-b12830-101` 有 label 与 ROCm `10.1.0`，但**没有** `BUILD-IMAGE.json` ⇒ 下一次镜像装机会被 D8 按预期 REFUSE。写这个文件的构建脚本目前只在 `albus/w12xx/` 工作目录里（`mk_img_r69.sh`、`build_103.sh` 等），未入 `ci/` |
 | 宿主工作树 150 MB | 保留 | 路径不在项目内，清理由机主决定 |
+| 5 个 workflow 监听 `main`，远端无 `main` | 记录 | 删除前后都如此，属既有状态；这些 workflow 在下游永不触发，要么补 `main` 指针要么改 `branches:` |
 | `gfx906/mi50-v0.2.18` | 已删 | 名字像发布线，实为 2026-11-22 的一个历史点（A 类），发布由 `mi50-*` tag 承载 |
