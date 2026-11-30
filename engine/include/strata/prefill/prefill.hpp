@@ -444,6 +444,11 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
     PrefillStats stats_;
+    // W1283/P1319: `stats_` is cumulative over the process (Prefill::reset() is the only place that zeroes it),
+    // and the timing line printed two of its fields as if they were this prompt's.  These remember what the last
+    // printed line said, so the next one can print both: this prompt's share and the cumulative total.
+    double printed_ms_ple_ = 0;
+    double printed_ms_experts_host_ = 0;
 };
 
 }  // namespace strata::prefill
