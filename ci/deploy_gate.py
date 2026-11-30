@@ -66,7 +66,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # W1075/M11 (G10): single implementation for both hosts, byte-identical in
 # tools/ and ci/. On 166 the production bin and state live under
 # /home/albus/strata166; on the laptop they are workspace-relative.
-ON166 = os.path.isdir("/home/albus/strata166")
+ON166 = sys.platform.startswith("linux") and os.path.isdir("/home/albus/strata166")
+# W1287: the platform half is not decoration.  On Windows, os.path.isdir() turns
+# "/home/albus/strata166" into "<current drive>:\\home\\albus\\strata166"; a stray
+# directory there made every live check run `docker` locally instead of over ssh,
+# so D1/D2/D8 all refused for a reason that had nothing to do with the image.
 BIN = os.environ.get("STRATA_DATA_BIN") or (
     "/home/albus/strata166/data/bin" if ON166 else os.path.join(ROOT, "deploy", "tmp"))
 STATE = os.environ.get("STRATA_STATE") or (
