@@ -44,6 +44,9 @@ A 类占绝大多数（41/47 条被删 ref）。它们看着"有 47–1302 个�
 W1286（`afd5834b5`）把它并入主线，自测 38/38，孤本消失，分支随即删除。
 它的判据是**四方一致**：`tag == /src/BUILD-IMAGE.json.image_tag_standard == label strata.image.standard == ROCm 去点码`（10.1.0 → `101`，是版本码不是构建序号）。
 只在 `--image` 装机时生效；引擎件装机记 `N/A`，不拦。
+**接线现状（读调用点核实）**：`ci/deploy.sh:187` 调 gate 时不传 `--image`，所以 D8 在当前部署流程里一律记 `N/A`，
+对装机零影响。要真正启用，需在镜像装机分支加 `--image "$IMAGE"`；前置是镜像先带 `BUILD-IMAGE.json`（P1322）。
+换句话说：门已入库、判据可测，但**尚未接线**，这是一件待办而不是一个已生效的拦截。
 
 `attic/negative-results` 的设计意图：**以后所有"判否但有代码"的实验都往这里合**，一个分支装下全部负结果，而不是每条实验留一条分支。
 它的净改动应当永远等于"所有已归档实验的并集"，可随时用 `git diff gfx906/mi50 attic/negative-results --stat` 复核。
