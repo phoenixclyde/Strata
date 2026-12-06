@@ -12,6 +12,16 @@
 // are separate, measured changes.
 #pragma once
 
+// W1302: the two things every CUDA-flavoured header expects the platform layer to provide.
+// clang's HIP defines neither __forceinline__ nor, in a bare .hpp that never included a C
+// header, uint8_t.  Upstream 0.1.75 added kv_fp8.hpp, which uses both spellings from a macro
+// that expands on this lane (it is reached from qsa_decode_attn.hpp, i.e. every attention TU),
+// so without these two lines the whole gfx906 kernel tree stops at the first include.
+#include <cstdint>
+#ifndef __forceinline__
+#define __forceinline__ inline __attribute__((always_inline))
+#endif
+
 #ifndef HIP_DISABLE_WARP_SYNC_BUILTINS
 #define HIP_DISABLE_WARP_SYNC_BUILTINS 1
 #endif
