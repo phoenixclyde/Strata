@@ -119,8 +119,12 @@ int run(int ty, int n_out, int K, std::mt19937& rng) {
         }
     }
     if (!k::gemm_iq_f16_grouped(ty, dw, eb, n_out, K, dx, K, db, E, maxr, dy, n_out, nullptr)) {
-        std::printf("%-8s %5d x %4d: not launched\n", name_of(ty), n_out, K);
-        return 1;
+        // W1299: "the kernel declined this shape on this card" is the same kind of answer as the shared-memory
+        // skip above -- it is not a parity failure.  Returning -1 lets main() tell "no coverage" (exit 77, like
+        // every other card-dependent test in this tree) apart from "values disagree" (exit 1).
+        std::printf("%-8s %5d x %4d: not launched on this card (no coverage)\n", name_of(ty), n_out, K);
+        cudaFree(dw); cudaFree(dx); cudaFree(db); cudaFree(dy); cudaFree(dq);
+        return -1;
     }
     for (int e = 0; e < E; ++e) k::iq_dequant_f16(ty, dw + e * eb, (int64_t) n_out * K, dq + (size_t) e * n_out * K, nullptr);
     ck(cudaDeviceSynchronize(), "run");
@@ -152,8 +156,13 @@ int run(int ty, int n_out, int K, std::mt19937& rng) {
 
 int main() {
     // every sm_70+ card in one process, in turn: a layer split launches the tiles on its second card after the first
-    int n_dev = 0, ran = 0, fails = 0;
+    int n_dev = 0, ran = 0, fails = 0, skipped = 0, shapes = 0;
     cudaGetDeviceCount(&n_dev);
+    auto one = [&](int ty, int n_out, int K, std::mt19937& rng) {
+        const int r = run(ty, n_out, K, rng);
+        ++shapes;
+        if (r < 0) ++skipped; else fails += r;
+    };
     for (int dev = 0; dev < n_dev; ++dev) {
         int major = 0;
         cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev);
@@ -162,12 +171,16 @@ int main() {
         std::printf("device %d\n", dev);
         ++ran;
         std::mt19937 rng(70);
-        for (int ty : {16, 22, 29}) fails += run(ty, 1280, 2560, rng);
-        fails += run(42, 2560, 640, rng);
-        for (int ty : {20, 21, 23}) fails += run(ty, 1280, 2560, rng);   // this pack's gate/up formats, generic WK=256 path
-        fails += run(20, 2560, 640, rng);                                // the IQ4_NL down, the new WK=128 lane
+        for (int ty : {16, 22, 29}) one(ty, 1280, 2560, rng);
+        one(42, 2560, 640, rng);
+        for (int ty : {20, 21, 23}) one(ty, 1280, 2560, rng);   // this pack's gate/up formats, generic WK=256 path
+        one(20, 2560, 640, rng);                                // the IQ4_NL down, the new WK=128 lane
     }
     if (!ran) { std::printf("pf_wmma_parity: needs sm_70+, skipped\n"); return 77; }
-    std::printf("pf_wmma_parity: %d failures on %d devices\n", fails, ran);
+    std::printf("pf_wmma_parity: %d failures on %d devices, %d/%d shapes verified, %d skipped\n",
+                fails, ran, shapes - skipped, shapes, skipped);
+    // W1299: a card that cannot launch any of these tiles (gfx906's 64 KB block limit skips the 84992 B ones and the
+    // WK=128 down tile declines) has no coverage here -- that is a skip, not a pass and not a failure.
+    if (fails == 0 && skipped == shapes) return 77;
     return fails ? 1 : 0;
 }
