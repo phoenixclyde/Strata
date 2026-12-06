@@ -18,7 +18,13 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   # The selected runtime is PUBLIC because graph.cpp is a HOST translation unit that calls cudaGraphLaunch and
   # cudaEventQuery: the .cu sources get cudart through the CUDA language rules, a .cpp does not, and the
   # linker error ("unresolved external symbol cudaGraphInstantiate") names the function rather than the cause.
-  target_link_libraries(strata_core PUBLIC strata_plan strata_warnings ${_strata_gpu_runtime_target} ${CMAKE_DL_LIBS})
+  # W1298/P1338: strata_kernels_cpu is PUBLIC for the same class of reason -- src/core/expert_source.cpp is a
+  # HOST TU that calls strata::kernels::cpu::expert_layout() (expert_layout.cpp lives in that library).  Every
+  # target that linked strata_core alone was therefore unlinkable: strata-load, strata-concurrent,
+  # strata-overlap and the pinned_shared_test binary all failed with "undefined symbol expert_layout()" as soon
+  # as they were actually built.  Fixing it here rather than per target: the dependency is a property of
+  # strata_core, not of its consumers.
+  target_link_libraries(strata_core PUBLIC strata_plan strata_warnings strata_kernels_cpu ${_strata_gpu_runtime_target} ${CMAKE_DL_LIBS})
 
   add_executable(strata-device src/core/device_main.cpp)
   target_link_libraries(strata-device PRIVATE strata_core)
@@ -819,13 +825,19 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       set_tests_properties(mmvq_multi_parity_cuda_layout PROPERTIES ENVIRONMENT "STRATA_MMVQ_WAVE=0")
     endif()
   endif()
-  if(STRATA_ENABLE_CUDA)
+  if(STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906)
     # fork F4: the 2-4 column dense projections from the interleaved q8_1 copy, bitwise vs native_mmvq (GPU, synthetic)
+    # W1299: the whole family needs native_q8_1_interleave, which is CUDA-only -- on gfx906 it throws
+    # std::invalid_argument("native_q8_1_interleave is CUDA only") and ctest records an abort, not a failure
+    # with a reason.  That is a backend capability gap, so the case belongs to the CUDA lane; keeping it
+    # registered here only produced a red suite with no signal.  (The gap itself is tracked, not hidden.)
     add_executable(mmvq_il_parity src/kernels/mmvq_il_parity.cpp)
     target_include_directories(mmvq_il_parity PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(mmvq_il_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
     add_test(NAME mmvq_il_parity COMMAND mmvq_il_parity)
     # sm_89's opt-in tables (#3453, STRATA_MMVQ_IL_89=1): the table check only (no case matches MMVQ_IL_ONLY)
+    # W1299: this asserts the ENGINE'S table equals the Ada 4070/4080 agreement table (kAda4070/kAda4080 in
+    # src/kernels/mmvq_il_parity.cpp:394-398) -- an NVIDIA-card expectation, hence CUDA lane only.
     add_test(NAME mmvq_il_parity_89table COMMAND mmvq_il_parity)
     set_tests_properties(mmvq_il_parity_89table PROPERTIES ENVIRONMENT "STRATA_MMVQ_IL_89=1;MMVQ_IL_ONLY=no-such-case")
     # the opt-in STRATA_MMVQ_IL_PF kernels (hoisted group loads, exact integer forms): every variant bit-checked against
@@ -953,10 +965,14 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(lm_kernels_parity PROPERTIES SKIP_RETURN_CODE 77)
     # hc_q8_to_bf16 on the stream it is given: the layer-major prompt walk expanded a STRATA_HC_REQ8
     # hyper-connection projection on the default stream while its GEMMs read another.  Synthetic, no model.
+    # W1298/P1341: a tests/cuda/*.cu source is CUDA-owned by extension; the gfx906 lane's glob only
+    # claims src/*.cu, so the object comes out empty and the link dies with "undefined symbol: main".
+    if(NOT STRATA_HIP_GFX906)
     add_executable(hc_q8_stream_test tests/cuda/hc_q8_stream_test.cu)
     target_link_libraries(hc_q8_stream_test PRIVATE strata_prefill )
     add_test(NAME hc_q8_stream COMMAND hc_q8_stream_test)
     set_tests_properties(hc_q8_stream PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+    endif()
   endif()
   # native_expert_grouped's group stride and fused SwiGLU + q8_1, bitwise vs the launches before them (GPU, synthetic,
   # no model; --bench adds v1/new timings of a window's 48 calls in a graph)
@@ -1131,11 +1147,14 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   add_test(NAME route_prior_parity COMMAND route_prior_parity)
   set_tests_properties(route_prior_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   # the gated combine (STRATA_LFUSE) rounds the shared expert row's product on its own, bitwise the scale-rows-then-add path (#5100; GPU, synthetic, no model)
+  # W1298/P1341: same .cu-not-claimed-by-HIP hole as hc_q8_stream_test above.
+  if(NOT STRATA_HIP_GFX906)
   add_executable(native_moe_gated_test tests/cuda/native_moe_gated_test.cu)
   target_include_directories(native_moe_gated_test PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(native_moe_gated_test PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME native_moe_gated_test COMMAND native_moe_gated_test)
   set_tests_properties(native_moe_gated_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+  endif()
 
   add_executable(router_top10_parity src/kernels/router_top10_parity.cpp)
   target_include_directories(router_top10_parity PRIVATE ${_strata_gpu_include_directories})

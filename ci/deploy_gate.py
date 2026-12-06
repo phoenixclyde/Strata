@@ -342,6 +342,52 @@ def image_verdict(repo_tags, passed_image, label_std, bi_std):
     return True, "tag == image_tag_standard == label = %s" % tag
 
 
+def check_d8(image, add, add_na):
+    """D8 镜像身份（W1167 P873 / P1323）：tag == /src/BUILD-IMAGE.json.image_tag_standard
+    == label strata.image.standard，且 tag 尾段 == 镜像内 /opt/rocm/.info/version 的版本码。
+
+    P1323：这段逻辑从 main() 里抽出来，是为了让装机脚本能在**动容器之前**单独跑一遍
+    （`--only-image`），而不是只在引擎件装机时顺带检——那个路径永远不带 --image，
+    于是 D8 恒 N/A，等于门画着但没接线。
+    """
+    q = shlex.quote(image)
+    rc1, labs = live("docker inspect %s --format '{{json .Config.Labels}}'" % q)
+    rc2, tags = live("docker inspect %s --format '{{json .RepoTags}}'" % q)
+    rc3, bi = live("docker run --rm --entrypoint cat %s /src/BUILD-IMAGE.json" % q)
+    rc4, rocmv = live("docker run --rm --entrypoint cat %s /opt/rocm/.info/version" % q)
+
+    def _json(s):
+        s = (s or "").strip()
+        try:
+            return json.loads(s)
+        except ValueError:
+            return None
+
+    labels = _json(labs) or {}
+    repo_tags = _json(tags) or []
+    bi_obj = _json(bi) or {}
+    if rc1 or rc2 or rc3:
+        add(False, "D8 镜像身份", "docker inspect/run 失败 rc=%s/%s/%s（%s）" %
+            (rc1, rc2, rc3, (labs + tags + bi)[:70]))
+        return
+    vok, vdet = image_verdict(repo_tags, image,
+                              labels.get("strata.image.standard"),
+                              bi_obj.get("image_tag_standard"))
+    # W1168（机主钉死 2026-11-22）：tag 尾段 = ROCm 版本码（10.1 -> 101）。
+    # 这是把「-102/-103 当构建序号」那类命名违规变成机器可拦的判据。
+    code = rocm_code(rocmv) if rc4 == 0 else None
+    mtail = re.search(r"-(\d+)$", image.rsplit(":", 1)[-1] if image else "")
+    if rc4 != 0 or code is None:
+        add(False, "D8 镜像身份", vdet + "；ROCm 码无法判：镜像 /opt/rocm/.info/version 读不到（rc=%s）" % rc4)
+    elif mtail is None:
+        add(False, "D8 镜像身份", vdet + "；tag 无数字尾段，ROCm 码无从表达（%s）" % image)
+    elif mtail.group(1) != code:
+        add(False, "D8 镜像身份", vdet + "；ROCm 码不符：tag 尾段 %s ≠ 镜像 ROCm %s（应写 %s）" %
+            (mtail.group(1), rocmv.strip(), code))
+    else:
+        add(vok, "D8 镜像身份", vdet + "；ROCm 码 %s == 镜像 %s" % (mtail.group(1), rocmv.strip()))
+
+
 def self_test():
     good = {"mode": "anchor", "build_floor_bitident": True,
             "anchor": [{"length": n, "kl_cand": 0.1, "kl_anchor": 0.2} for n in
@@ -495,7 +541,7 @@ def reg_allowed(ids):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--exe", required=True)
+    ap.add_argument("--exe", help="引擎件名（strata-0.1.x）；--only-image 时可省")
     ap.add_argument("--ab")
     ap.add_argument("--report")
     ap.add_argument("--live", action="store_true")
@@ -504,6 +550,11 @@ def main():
     ap.add_argument("--cfg-new", help="要推上去的 config")
     ap.add_argument("--reg-ids", help="本轮改判/新增的 register 行 ID，逗号分隔（D5 的增量账）")
     ap.add_argument("--image", help="要装的镜像 ref（含 tag，如 strata-gfx906:mi50-u0.2.17-…-101，尾段 101=ROCm 10.1）；给它就检 D8 镜像身份")
+    # P1323: 镜像装机（换 container，不动 /data/bin）走单独一条入口，只判 D8。
+    # 以前唯一带 --image 的调用点在 deploy.sh 里，而 deploy.sh 装的是引擎件、
+    # 从不带 --image ⇒ D8 在生产路径上恒 N/A，门等于没接。
+    ap.add_argument("--only-image", action="store_true",
+                    help="只检 D8 镜像身份（镜像装机前的硬门）；D1–D7 不计算，--exe 可省")
     a = ap.parse_args()
     ok, rows = True, []
 
@@ -514,6 +565,20 @@ def main():
 
     def add_na(tag, detail):
         rows.append(("N/A", tag, detail))
+
+    if a.only_image:
+        if not a.image:
+            ap.error("--only-image 需要 --image <ref>（要判的就是这个镜像）")
+        check_d8(a.image, add, add_na)
+        print("%-8s %-12s %s" % ("判定", "判据", "证据"))
+        for st, tag, d in rows:
+            print("%-8s %-12s %s" % (st, tag, d))
+        print("\nDEPLOY_GATE: %s" % ("PASS — D8 镜像身份有证据，可以换容器" if ok
+                                    else "REFUSE — 镜像身份不合格，不许换容器"))
+        return 0 if ok else 1
+
+    if not a.exe:
+        ap.error("--exe 是必填（只有 --only-image 时才可以省）")
 
     # D1 identity
     ex = a.path if (a.path and os.path.isfile(a.path)) else local_bin(a.exe)
@@ -658,42 +723,7 @@ def main():
     # D8 image identity (W1167 P873): tag == /src/BUILD-IMAGE.json.image_tag_standard
     # == label strata.image.standard. Only for image installs (--image); otherwise N/A.
     if a.image:
-        q = shlex.quote(a.image)
-        rc1, labs = live("docker inspect %s --format '{{json .Config.Labels}}'" % q)
-        rc2, tags = live("docker inspect %s --format '{{json .RepoTags}}'" % q)
-        rc3, bi = live("docker run --rm --entrypoint cat %s /src/BUILD-IMAGE.json" % q)
-        rc4, rocmv = live("docker run --rm --entrypoint cat %s /opt/rocm/.info/version" % q)
-
-        def _json(s):
-            s = (s or "").strip()
-            try:
-                return json.loads(s)
-            except ValueError:
-                return None
-
-        labels = _json(labs) or {}
-        repo_tags = _json(tags) or []
-        bi_obj = _json(bi) or {}
-        if rc1 or rc2 or rc3:
-            add(False, "D8 镜像身份", "docker inspect/run 失败 rc=%s/%s/%s（%s）" %
-                (rc1, rc2, rc3, (labs + tags + bi)[:70]))
-        else:
-            vok, vdet = image_verdict(repo_tags, a.image,
-                                      labels.get("strata.image.standard"),
-                                      bi_obj.get("image_tag_standard"))
-            # W1168（机主钉死 2026-11-22）：tag 尾段 = ROCm 版本码（10.1 -> 101）。
-            # 这是把「-102/-103 当构建序号」那类命名违规变成机器可拦的判据。
-            code = rocm_code(rocmv) if rc4 == 0 else None
-            mtail = re.search(r"-(\d+)$", a.image.rsplit(":", 1)[-1] if a.image else "")
-            if rc4 != 0 or code is None:
-                add(False, "D8 镜像身份", vdet + "；ROCm 码无法判：镜像 /opt/rocm/.info/version 读不到（rc=%s）" % rc4)
-            elif mtail is None:
-                add(False, "D8 镜像身份", vdet + "；tag 无数字尾段，ROCm 码无从表达（%s）" % a.image)
-            elif mtail.group(1) != code:
-                add(False, "D8 镜像身份", vdet + "；ROCm 码不符：tag 尾段 %s ≠ 镜像 ROCm %s（应写 %s）" %
-                    (mtail.group(1), rocmv.strip(), code))
-            else:
-                add(vok, "D8 镜像身份", vdet + "；ROCm 码 %s == 镜像 %s" % (mtail.group(1), rocmv.strip()))
+        check_d8(a.image, add, add_na)
     else:
         add_na("D8 镜像身份", "N/A 非镜像装机（给 --image 才检；引擎件装机不适用）")
 

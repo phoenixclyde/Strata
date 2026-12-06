@@ -6,6 +6,13 @@ sources, copied unchanged from llama.cpp, so a release build, a Docker build, CI
 
 pin: 3cf03257f219afbe7334045ff7c6a06ac68c627d
 
+> **W1296：说清这个 sha 到底是谁。** `3cf03257` 是 llama.cpp 的 tag **b11062**（2026-09-20），
+> **不是** b12830。b12830 = `f16e79da8921a6ad8e6499a68b27d109c5716a0a`（2026-11-28），两者相差
+> **1768 个 commit**（GitHub compare `ahead_by=1768`）。伞下三份文档曾把它写成「= b12830」，
+> 结果是拿错基做升级 diff。机械判据：本目录 `ggml/include/ggml.h` 的 git blob sha =
+> `224bdef927ac90bfa07ee39db3247b7bac4f14ec`（116,144 B），与 GitHub 在 `3cf03257` 下同一文件逐字相同；
+> 在 `f16e79da` 下则是 `4666b82d…`（112,781 B）。**要判断"这棵树跟到哪了"，读 blob sha，不要读版本印象。**
+
 Upstream: https://github.com/ggml-org/llama.cpp at that commit (the same pin as `third_party/strata-ggml`, `third_party/strata-gguf-py` and
 `third_party/ggml/VERSION.txt`). Licence: MIT, Copyright (c) 2023-2026 The ggml authors, in `LICENSE` beside this file; the third-party licences llama.cpp
 lists are in `licenses/` and in the headers of `vendor/` (miniaudio: MIT-0 / public domain, stb: MIT / public domain, nlohmann json: MIT, sheredom

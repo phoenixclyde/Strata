@@ -14,6 +14,11 @@ llama.cpp download.
 
 pin: 3cf03257f219afbe7334045ff7c6a06ac68c627d
 
+> **W1296：pin 的读法（纠正一条长期误记）。** `3cf03257` = llama.cpp tag **b11062**（2026-09-20）；
+> b12830 = `f16e79da…`（2026-11-28）。两者相差 1768 个 commit。上面 W1178 写的「2026-11-22 为 b12567 /
+> bed8ec2f」是当时的实建钉，之后构建又推进了：**现役镜像的 env 写的是 `LLAMA_CPP_SHA=f16e79da` /
+> `LLAMA_CPP_BUILD=b12830`**，读镜像 env 为准，不要读本文的历史快照。
+
 Upstream: https://github.com/ggml-org/llama.cpp (the `ggml/` folder at that commit; Sun Sep 20 2026). Licence: MIT, Copyright (c) 2023-2026
 The ggml authors, in `LICENSE` beside this file (a copy of llama.cpp's `LICENSE`). The same pin is in `third_party/ggml/VERSION.txt`, which
 `tools/check_vendored.py` compares with this file.
@@ -183,7 +188,7 @@ upstream e40c9c5fe85607db07ae351dd6ca13c92caaa238e2a62d5134877d9fbcb5c645 e40c9c
 upstream f1adb201fa40087e294c40887e62f583f6a7adf40ddca542a735774742e0ae2c f1adb201fa40087e294c40887e62f583f6a7adf40ddca542a735774742e0ae2c ggml/src/ggml-cuda/mmq-load-tiles.cuh
 upstream 58e87f162ec6e4bd5d23e99aeac76f3dd0e13a6cdfe01165cae806b51fe9ae65 58e87f162ec6e4bd5d23e99aeac76f3dd0e13a6cdfe01165cae806b51fe9ae65 ggml/src/ggml-cuda/mmq-vec-dot.cuh
 upstream 50db23f5055af6e28c142fcb4c7fb16c51f7137184ebf8c0ca113ed88906851b 50db23f5055af6e28c142fcb4c7fb16c51f7137184ebf8c0ca113ed88906851b ggml/src/ggml-cuda/mmq.cuh
-upstream 71cd7baab62ee1f457d23ae648c381d18b9b1327ec34832f31463b14b81895b3 71cd7baab62ee1f457d23ae648c381d18b9b1327ec34832f31463b14b81895b3 ggml/src/ggml-cuda/quantize.cu
+edited 19fa79eefa75fe057eba6fae4da2ff616adb880507066ba04fd8368ea916c322 71cd7baab62ee1f457d23ae648c381d18b9b1327ec34832f31463b14b81895b3 ggml/src/ggml-cuda/quantize.cu
 upstream 112e190a096e1fa68d4c72ca2a450cb202586e3f2919c884f3e3316a8d5c57cd 112e190a096e1fa68d4c72ca2a450cb202586e3f2919c884f3e3316a8d5c57cd ggml/src/ggml-cuda/quantize.cuh
 upstream 8a841418b1b818a13f739759ea0d36ed778e1b6343aee85fdc58d341b169bd55 8a841418b1b818a13f739759ea0d36ed778e1b6343aee85fdc58d341b169bd55 ggml/src/ggml-cuda/template-instances/mmq-instance-iq2_s.cu
 upstream 549d0c56b4b7ffccf262a611e28d257ce8e7ee94ce7ac814259c427eaeb10fe8 549d0c56b4b7ffccf262a611e28d257ce8e7ee94ce7ac814259c427eaeb10fe8 ggml/src/ggml-cuda/template-instances/mmq-instance-iq2_xs.cu
@@ -214,7 +219,7 @@ upstream 64e6b5c8d716ae8697e45481a7153540be01f721be2dc7e753aa47b36a69c753 64e6b5
 upstream 2293c7bd9009154da9de075c8ea49be291a9086a5d1a06984b80b80bf7a9cea9 2293c7bd9009154da9de075c8ea49be291a9086a5d1a06984b80b80bf7a9cea9 ggml/src/gguf.cpp
 added 21bc7c287609cdccc3912a8b192b2b4a632e3678128f0d1050cb78f8a5f90580 - ggml/src/ggml-cuda-tq/LICENSE
 added fd25540d3f889d3de1a604c9dd230147eb441bd89aca7d838fe14bde91ce3422 - ggml/src/ggml-cuda-tq/NOTICE.md
-added 2ff9918120a6e5a349e3737157fdde46e97b482e05010911dbfd597ce69fdaca - strata-quant-common.h
+added 924e99cccd09e7ba249c96d7bc2db5e05c19cefa82742bb242da658941ce97a9 - strata-quant-common.h
 ```
 <!-- vendored-files:end -->
 

@@ -23,7 +23,11 @@ import subprocess
 import time
 import urllib.request
 
-CFG = "/home/albus/strata166/data/strata-huihui-ud-iq4_xs.json"
+# W1300: this used to be one frozen path (strata-huihui-ud-iq4_xs.json), which stopped existing when
+# the model changed -- so the decode bench died on a metadata read before it ever sent a request, and
+# the failure looked like "the bench is broken" rather than "the path is stale".  Take it from the
+# environment, default to whatever the production config currently is.
+CFG = os.environ.get("STRATA_CFG") or "/home/albus/strata166/data/strata-qwen38flash-udq4kxl-v2.json"
 RUNS = "/home/albus/strata166/ci/state/runs"
 PROMPT = "Count from 1 to 40, one number per line."
 
