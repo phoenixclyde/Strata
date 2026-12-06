@@ -415,3 +415,47 @@ git push origin gfx906/mi50 --force-with-lease && git push origin --tags
 
 > 修复前的教训：浅克隆上 `rev-list --count` 把「落后 3528 个提交」算成「落后 1 个」，
 > `merge-base` 直接报错，在 main 上 rebase 会把老提交当根整树重放。历史不全时一律用 GitHub API 交叉验证。
+
+## 2026-12-06 W1303：跟到 upstream 0.1.75.2，并把 b 号推到 b13032
+
+**上游落点。** `upstream/main` = `209be8e61`（`Merge Control 0.1.75.2 and the 0.1.75.1 engine update`）。
+相对上一颗落点 `8db8753d5`（0.1.71 release prep）是 **1775 个提交 / 2846 个文件**。
+
+**重放账。** 本线在 0.1.71 上是 514 个提交，重放到 0.1.75.2 上活下来 472 个：51 条按 subject
+计与上游重合（那次 `comm -23`），其中 `3a5739012`（合并节点）与 `bdf0f004c`（零内容历史接合点）
+反查是空补丁，属正常消失。
+
+**两处静默丢失（本轮修）。**
+1. `engine/src/prefill/a1b_quantize.cu` 的 `quantize_mmq_q8_1_cuda` / `quantize_scatter_mmq_q8_1_cuda`
+   掉了 W1257 的 `const void * x_any, ggml_type type_src1` 前两个形参，而 `moe_mmq.cu` 的调用点是
+   b12830 之后的形状 ⇒ 链接期 `undefined symbol ... ihipStream_t*`。整份文件按主线恢复。
+2. `ci/lcpp_picks/PIN.toml` 整块 `build_pin` 消失（W1257 那条提交没活下来），本轮按 b13032 重建。
+
+审计三法（都要跑）：① subject 集合差；② 对每个消失提交 `git apply --check -R` 在主干树上反打；
+③ `git diff <主线> <主干>` 里删掉且带 `W1xxx` 的行逐条看。
+
+**构建面新增三处修补。**
+- `gdn_chunk.cu` 的 `#else`（HIP）分支写 `cudaErrorInvalidValue`，兼容层没映它 ⇒ `strata_hip.h` 补
+  `#define cudaErrorInvalidValue hipErrorInvalidValue`，源文件保持上游原文。
+- `generate.cpp` 的「每请求重查 trace 标记」块被重放成两份 ⇒ 删第二份。
+- `qsa_decode_attn.cu` 的 F16PV 双分支被拼坏（丢 `if constexpr` 开头、`else` 悬空、配对循环多嵌一层）
+  ⇒ 按主线形状恢复；串行路也改走 `v_at()`，把 `--kv fp8` 下 KV_MODE 1 丢掉的 `Q8_CODE` 补回来。
+
+**构建实测（同一配方、两个独立 build 目录）。**
+
+| ggml 树 | 结果 | 产物 |
+|---|---|---|
+| b12977（=v1.1.1，`1579b025`） | `NINJA_RC=0 errors=0` | md5 `c4dfbecd410962306c19d31d90ab13a8`，51,173,000 B |
+| b13032（`845648f8`） | `NINJA_RC=0 errors=0` | **同一 md5**；`libggml-base.a` 也同（`647aa093`） |
+
+两次产物逐位相同，说明「两独立 build 目录产同一 md5」的确定性成立，同时说明 **b12977 → b13032 对引擎
+二进制是中性的**：引擎实吃的 `ggml-cuda` 头只有 `mmq.cuh` / `common.cuh` / `mmid.cuh`（三者在这两个 b 号上
+逐字节同，`mmq.cuh` = `4bdec7e7`）与 `quantize.cuh`（差一个 hunk，只新增 `quantize_mmq_few_f16_cuda`
+的声明与 `MMQ_FEW_F16_INT4`，`a1b_quantize.cu` 不调用它）。
+
+**引脚。** `PIN.toml` 现在写 `build_pin = b13032` / `upstream_latest_tag = b13032`。
+顺手纠正一条长期误记：**镜像里没有 `/src/third_party/llama.cpp`**（本轮在产镜像内实测不存在），
+b 号是**构建期入参**（宿主 checkout 经 `-DSTRATA_GGML_DIR` 挂进去），镜像 tag 尾段是它唯一的落款。
+
+**没做。** 生产容器换引擎。D3/D4 要独占 GPU，得停 `strata166-407` 10–14 min，本轮未动生产
+（容器 `0525369a0dc1`、引擎 `186730fb6b18320937c0a6a5ee33363e`、config `6407f1133d68400f6b49aa20945f045e`，restarts=0）。

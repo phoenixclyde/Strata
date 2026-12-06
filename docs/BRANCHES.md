@@ -133,3 +133,16 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 宿主工作树 150 MB | 保留 | 路径不在项目内，清理由机主决定 |
 | 5 个 workflow 监听 `main`，远端无 `main` | 记录 | 删除前后都如此，属既有状态；这些 workflow 在下游永不触发，要么补 `main` 指针要么改 `branches:` |
 | `gfx906/mi50-v0.2.18` | 已删 | 名字像发布线，实为 2026-11-22 的一个历史点（A 类），发布由 `mi50-*` tag 承载 |
+
+## W1303：0.1.75.2 重放收口（一轮）
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 主干重放到 upstream 0.1.75.2 | **DONE（W1303）** | upstream `main` = `209be8e61`（1775 个提交，2846 文件，0.1.71 → 0.1.75.2）。本线 514 个提交重放成 472 个，51 条按 subject 计被上游同化（多为同名文档/CI 行），51 条里 2 条核对为空补丁（`3a5739012` 合并节点、`bdf0f004c` 历史接合点，都是零内容）。 |
+| 重放静默丢失 ×2 | **DONE（W1303）** | ① `a1b_quantize.cu` 两个导出丢了 W1257 的 `type_src1` 形参 ⇒ `ld.lld: undefined symbol quantize_mmq_q8_1_cuda(..., ihipStream_t*)`；文件按主线整份恢复。② `ci/lcpp_picks/PIN.toml` 丢了整块 `build_pin`；重建并按 b13032 写。审计法：subject 集合 + `git apply --check -R` + 删行扫 W 编号，三种都跑过。 |
+| 0.1.75.2 带来的编译面 | **DONE（W1303）** | ① `gdn_chunk.cu` 的 HIP 分支写 `cudaErrorInvalidValue`，兼容层只映到 `cudaError_t`/`cudaSuccess` ⇒ 补 `#define cudaErrorInvalidValue hipErrorInvalidValue`（`strata_hip.h`），文件保持上游原文。② `generate.cpp` 的请求 trace 块被重放成两份（24628 / 24642）⇒ 删第二份。③ `qsa_decode_attn.cu` 的 F16PV 双分支：重放把 `if constexpr (F16PV)` 开头丢了、`else` 悬空、配对循环多嵌一层、串行阶梯被复制 ⇒ 按主线形状恢复，串行路一并走 `v_at()`（顺带把 `--kv fp8` 下 KV_MODE 1 丢掉的 `Q8_CODE` 补回来）。 |
+| 主干全量构建（b12977） | **DONE（W1303）** | 镜像 `strata-gfx906:mi50-u0.2.23-1854a8ca-b12830-101`，clang + `STRATA_HIP_GFX906=ON` + `STRATA_GGML_DIR`，`NINJA_RC=0 errors=0`，产物 md5 `c4dfbecd410962306c19d31d90ab13a8`，51,173,000 B。 |
+| 主干全量构建（b13032） | **DONE（W1303）** | 同一配方换 ggml 树到 b13032（`845648f8`），**产物 md5 与 b12977 那次逐位相同**，`libggml-base.a` 也同（`647aa093`）。⇒ b12977→b13032 对引擎二进制是中性的，不需要为它付数值门。 |
+| 分支收口 | **DONE（W1303）** | `attic/negative-results` 重放成 2 个提交（8 个「follow the trunk」同步提交变空），实验 diff 与归档**逐字相同**（去掉 index/@@ 行后 `diff` 为空）；`workbuddy/gfx906-mi50-f971e2f2` 的 278 个提交全被主线包含（0 个独有）⇒ 直接对齐新主干。 |
+| llama.cpp 引脚 b12830 → b13032 | **DONE（W1303）** | 202 个提交 / 36 个 `ggml-cuda` 文件；引擎实吃面只有 `mmq.cuh`、`common.cuh`、`mmid.cuh`（b12977↔b13032 逐字节同）与 `quantize.cuh`（多一条未被调用的 `quantize_mmq_few_f16_cuda` 声明）。`PIN.toml` 的 `build_pin` 与 `upstream_latest_tag` 都写 b13032。 |
+| 生产容器换引擎 | **OPEN（等停机窗口）** | 需 D3（n≥3 的同形状 A/B，判据取当次 run 的 2×CV）与 D4（KL ≤ 0.0139 且 top-1 ≥ 99%，或 bit-identical），两者都要独占 GPU ⇒ 需停 `strata166-407` 10–14 min。本轮**没有动生产**。 |
