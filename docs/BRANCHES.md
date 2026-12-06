@@ -146,3 +146,13 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 分支收口 | **DONE（W1303）** | `attic/negative-results` 重放成 2 个提交（8 个「follow the trunk」同步提交变空），实验 diff 与归档**逐字相同**（去掉 index/@@ 行后 `diff` 为空）；`workbuddy/gfx906-mi50-f971e2f2` 的 278 个提交全被主线包含（0 个独有）⇒ 直接对齐新主干。 |
 | llama.cpp 引脚 b12830 → b13032 | **DONE（W1303）** | 202 个提交 / 36 个 `ggml-cuda` 文件；引擎实吃面只有 `mmq.cuh`、`common.cuh`、`mmid.cuh`（b12977↔b13032 逐字节同）与 `quantize.cuh`（多一条未被调用的 `quantize_mmq_few_f16_cuda` 声明）。`PIN.toml` 的 `build_pin` 与 `upstream_latest_tag` 都写 b13032。 |
 | 生产容器换引擎 | **OPEN（等停机窗口）** | 需 D3（n≥3 的同形状 A/B，判据取当次 run 的 2×CV）与 D4（KL ≤ 0.0139 且 top-1 ≥ 99%，或 bit-identical），两者都要独占 GPU ⇒ 需停 `strata166-407` 10–14 min。本轮**没有动生产**。 |
+
+## W1303 续：测试目标第一次在新主干上建成 + 数值窗口备好
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 测试目标不可构建 ×2 | **DONE（W1303）** | ① `engine/src/mgpu/json_lite.hpp` 在 `Value` 里声明 `std::vector<std::pair<std::string, Value>>`（pair 要 Value 完整，而此处 Value 还没定义完），libstdc++ 13 直接拒 ⇒ 对象改成 keys/values 两个平行 `std::vector`，语义不变。② `mgpu/probe.cpp` 用 `cudaDevAttrIntegrated` / `cudaDevAttrKernelExecTimeout`，兼容层只映了 getter 没映枚举 ⇒ `strata_hip.h` 补两行。修完 `NINJA_RC=0 errors=0`（419 个测试目标全部建成）。 |
+| ctest 419 例分类 | **DONE（W1303）** | 291 过 / 128 失败。128 里 **119 例整块都写着 `no ROCm-capable device`**——测试容器没挂 `/dev/kfd`，不是数值问题。剩下 9 例：4 例 `fused_gr_*`（`fused_gr_read_multi: invalid arguments`，无卡时的 HIP 报错）、1 例 `cvec_parity`（device allocation failed）、1 例 `ple_parity`（缺 `../../Q2_0/…gguf` 夹具）、2 例符号卫生、1 例 `quant_parity`（q2_0 与 golden 差 1 ULP：ggml −1.61720335 / ours −1.61720324）。 |
+| 符号卫生两例 = 既有状态，不是回归 | **DONE（W1303）** | 用主干里的 `tools/check_no_mmq.py` / `check_no_ggml.py` 直接扫**在产**引擎 `strata-0.1.70-p1319-g1`：`bytes 7 HITS / nm 2742 HITS`，与候选件**同数**（ggml 那份 5089 vs 5029）。⇒ 这两个测试在这套配方里本来就红，候选件与在产件同一卫生画像，不是重放带来的。 |
+| 数值门（D4）窗口脚本 | **DONE（W1303，未执行）** | `albus/w1303/window_d4.sh`（166 上 `~/w1303/window_d4.sh`）：三臂 A / Ab / B，argv 由镜像内 `quant_quality.engine_args()` 算出并**逐槽比对（只允许第 0 槽 = exe 不同）**，`trap ... EXIT` 自动恢复生产并等 `/health`，每臂 300 s、整窗 1800 s 硬顶，profile 走只读、不写生产 profile。配置生成与 argv 已**干跑验证**（34 槽只差 exe）。 |
+| 生产换引擎 | **OPEN（等停机窗口）** | 候选件已就位：`/data/bin/strata-0.1.75.2-w1303-c4dfbecd`（md5 `c4dfbecd…`，51,173,000 B）。差的就是停 `strata166-407` 的那 10–14 min。 |

@@ -453,3 +453,29 @@ b 号是**构建期入参**（宿主 checkout 经 `-DSTRATA_GGML_DIR` 挂进去�
 
 **没做。** 生产容器换引擎。D3/D4 要独占 GPU，得停 `strata166-407` 10–14 min，本轮未动生产
 （容器 `0525369a0dc1`、引擎 `186730fb6b18320937c0a6a5ee33363e`、config `6407f1133d68400f6b49aa20945f045e`，restarts=0）。
+
+### W1303 续：测试面的第一次全绿与它照出来的东西
+
+`STRATA_BUILD_TESTS=ON` 在新主干上原来是**编不过**的，而发布目标一直是绿的——两者编译的 TU 不同，这类缺陷只在
+测试目标里现形。两处：
+
+1. `engine/src/mgpu/json_lite.hpp` 在 `Value` 内部声明 `std::vector<std::pair<std::string, Value>>`。
+   `std::pair` 要元素完整，此处 `Value` 正定义到一半，libstdc++ 13 报
+   `template argument must be a complete class`，`device_set.cpp` 与全部 mgpu 测试随之挂掉。
+   改成 keys / values 两个平行 `std::vector`（`vector<Value>` 在自身内部是 C++17 明确允许的不完整类型支持），
+   `get()` 按下标成对读。上游原文只改了形状。
+2. `engine/src/mgpu/probe.cpp` 读 `cudaDevAttrIntegrated`、`cudaDevAttrKernelExecTimeout`；
+   兼容层把 `cudaDeviceGetAttribute` 映成了 `strata_device_get_attribute`，却没映这两个枚举。补两行。
+
+修完 419 个测试目标全建成（`NINJA_RC=0 errors=0`）。ctest：**291 过 / 128 失败**，其中 **119 例是
+`no ROCm-capable device`**（测试容器没挂 `/dev/kfd`，判据不成立而非数值不成立）。余下 9 例逐条归因：
+4 例 `fused_gr_*`（无卡时 `fused_gr_read_multi: invalid arguments`）、1 例 `cvec_parity`（device allocation failed）、
+1 例 `ple_parity`（缺 `../../Q2_0/…gguf` 夹具）、2 例符号卫生、1 例 `quant_parity`（q2_0 与 golden 差 1 ULP）。
+
+**符号卫生两例用同一判据扫在产件即可定性**：`tools/check_no_mmq.py` 对 `strata-0.1.70-p1319-g1` 得
+`bytes 7 HITS / nm 2742 HITS`，与候选件**同数**；`check_no_ggml.py` 5089 vs 5029。⇒ 这两条在本配方下本来就红，
+候选与在产同一画像，**不是重放回归**。这条方法（拿同一判据去扫在产件）值得固定下来：任何"测试红了"的先问
+"在产件在这条判据下是不是也红"。
+
+**发布件不变**：上面两处只动测试目标与 mgpu，重编发布目标后 md5 仍是 `c4dfbecd410962306c19d31d90ab13a8`
+（51,173,000 B）——顺带把"改头文件不改代码"的中性也证了一遍。候选件已放进 `/data/bin/strata-0.1.75.2-w1303-c4dfbecd`。
