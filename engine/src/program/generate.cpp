@@ -25448,20 +25448,6 @@ int main(int argc, char** argv) {
                              checks.size(), ck, req_times.sync_ms, req_times.save_ms, req_times.evict_ms,
                              prompt_ms - req_times.read_ms - req_times.windows_ms - ck);
             }
-            // `trace` is resolved once, before the serve loop, so a marker file created on a live
-            // service would never be seen: re-check here (one stat per request).
-            std::error_code ec_now;
-            const bool trace_now = std::getenv("STRATA_TRACE") != nullptr ||
-                                   std::filesystem::exists("/data/strata-trace", ec_now) ||
-                                   std::filesystem::exists(".strata-trace", ec_now);
-            if (trace_now) {   // STRATA_TRACE: the same split the batch admission prints, for a solo request
-                const double ck = req_times.sync_ms + req_times.save_ms + req_times.evict_ms;
-                std::fprintf(stderr, "strata trace: prompt %lld tokens (%lld reused): read %.1f, windows %.1f, "
-                                     "%zu checkpoint(s) %.1f (sync %.1f + save %.1f + evict %.1f), rest %.1f ms\n",
-                             (long long) n, (long long) resume, req_times.read_ms, req_times.windows_ms,
-                             checks.size(), ck, req_times.sync_ms, req_times.save_ms, req_times.evict_ms,
-                             prompt_ms - req_times.read_ms - req_times.windows_ms - ck);
-            }
             if (serve_adapt_drain_ms >= 1.0)
                 std::fprintf(stderr, "strata serve: the request first waited %.0f ms for the adaptive tier's round in flight\n",
                              serve_adapt_drain_ms);
