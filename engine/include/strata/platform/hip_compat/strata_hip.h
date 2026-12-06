@@ -42,6 +42,11 @@
 // W1303: gdn_chunk.cu's HIP branch records "no wmma variant on HIP" as cudaErrorInvalidValue so that the
 // attribute check below it reads as a refusal without a second error path.  0.1.75's text uses the name.
 #define cudaErrorInvalidValue hipErrorInvalidValue
+// W1303: mgpu/probe.cpp reads two more device attributes by CUDA's names (the integrated flag and the
+// display-watchdog timeout).  The mapper below already routes cudaDeviceGetAttribute to
+// strata_device_get_attribute, so only the enumerators were missing.
+#define cudaDevAttrIntegrated hipDeviceAttributeIntegrated
+#define cudaDevAttrKernelExecTimeout hipDeviceAttributeKernelExecTimeout
 #define cudaErrorPeerAccessAlreadyEnabled hipErrorPeerAccessAlreadyEnabled
 #define cudaStream_t hipStream_t
 #define cudaEvent_t hipEvent_t
