@@ -31,9 +31,20 @@ k10_production = true
 note = "INERT is a performance verdict, not \"unused\": K10 carries it (J_best / out-of-bounds read refactor). apply.sh skips INERT; recipe_k10.sh applies it. blob-verified: mmq.cuh e008a34c / mmq-load-tiles.cuh b37d88c1 / mmq.cu 46efdfe0"
 
 [[pin]]
+role = "build_pin"
+sha = "845648f8a0a74c018feeb2209df046b16cb7522a"
+alias = "b13032"
+where = "host ggml checkout passed as -DSTRATA_GGML_DIR (b12830 -> b12977 -> b13032); the image does not carry it (W1303: /src/third_party does not exist in the in-production image), the image tag tail -b13032-101 is the only place it is recorded"
+status = "ADOPTED"
+k10_production = true
+tree = "7ad522c760fc4ab9c6d2e98902d54f1ecf166bbe"
+note = "W1303: b12830 -> b13032 is 202 upstream commits and 36 changed files under ggml/src/ggml-cuda, but the engine's compile surface did not move: full release builds against b12977 (v1.1.1, 1579b025) and against b13032 produced the SAME binary, md5 c4dfbecd410962306c19d31d90ab13a8, 51173000 bytes, and libggml-base.a was identical (647aa093) in both. mmq.cuh / common.cuh / mmid.cuh are byte-identical between b12977 and b13032 (mmq.cuh 4bdec7e7); quantize.cuh differs by one hunk that only ADDS the declaration of quantize_mmq_few_f16_cuda (F8_E4M3 few-row MMA) plus MMQ_FEW_F16_INT4, which a1b_quantize.cu never calls, so the TU that includes it generates the same code. So the move b12977 -> b13032 is binary-neutral for the engine and needs no numeric gate; b12830 -> b13032 is NOT neutral (mmq.cuh aeb8b026 -> 4bdec7e7) and rides on the trunk swap's own D3/D4."
+
+[[pin]]
 role = "upstream_latest_tag"
-sha = "53eb66943217eb32fb2b3b6240d0320d320c1768"
-alias = "b12213"
-where = "tracking only (as of 2026-11-09)"
+sha = "845648f8a0a74c018feeb2209df046b16cb7522a"
+alias = "b13032"
+where = "tracking (as of 2026-12-06; the newest vX.Y.Z release is v1.1.1 = b12977 = 1579b025, 2026-12-04, so the b-tags still order ahead of the milestones)"
 status = "TRACKED"
 k10_production = false
+note = "W1303: b12830 -> b13032 is 202 commits. b12977/b13032 is the pair that was measured binary-identical; keeping both numbers here so a later move starts from the right one."
