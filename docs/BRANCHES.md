@@ -166,3 +166,11 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 生产换件 | **DONE（W1303）** | 候选件 `/data/bin/strata-0.1.75.2-w1303-c4dfbecd`（md5 `c4dfbecd`）入产，配置只改 `exe` 一键（`6407f113` → `4c687616`），容器 `0525369a0dc1` 未重建。健康门 ok，真实 `/v1/chat/completions` 成功。换后稳态 `--n 8`：86.06 tok/s（CV 3.50%，2×CV=7.0%）。 |
 | D7 CI 证据 | **REFUSE（真缺口）** | 门在 166 上跑：D1/D2/D3a/D3b/D4/D5/D6 全 PASS，**D7 REFUSE**——`deploy/CI_RUNS.tsv` 没有本件行。原因：gpu-gate 的 runner 需要人工刷新本地 mirror（166 无 GitHub egress），本轮 push 之后没刷，所以没有 run。**没有自写豁免**（那正是把 SKIP 伪装成 PASS）。 |
 | 窗口脚本踩坑 ×4 | 记录 | ① argv 生成器踩了"命令行里的 `\n` 被 shim 转成 `/n`"；② `$DATA$PROD_EXE` 拼出 `/data/data/...`；③ rocm-smi 的 used 是**字节**，被当成 MiB 误判"卡未释放"；④ bench 臂把**二进制路径**当配置传给 `STRATA_CFG`。四个都在真窗口前用 `DRY=1` 与干跑脚本打掉了三个，第④个是真窗口里才暴露。 |
+
+## W1303 续 3：`--help` 的 SIGSEGV（上游原文）+ D7 取证 + 选项面
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| `--help` 段错误 | **DONE（W1303）** | 新件 `--help` 写出 18,176 / 27,782 字节后 `rc=139`。根因：`usage()` 里那句 `Decode about 3% slower` 的 `%` 没转义，在唯一一个 `fprintf` 里被当成 `% s`（空格旗标 + 无实参的 `%s`）→ 走野指针。`usage()` 与上游 `209be8e61` **逐字相同**（35,592 字节，`diff` 为空）⇒ 是上游 0.1.75.2 原文，不是重放。改 `3%%`（同文件 3969 行上游自己就写成 `3%%`，说明这是笔误），新产物 md5 `833c2ae441cdbac6b6e3ab085917c91b`，`--help` = `rc 0` / 27,734 字节 / 302 行。候选件已放 `/data/bin/strata-0.1.75.2-w1303-833c2ae4`。 |
+| 选项面（169 → 172） | **DONE（W1303）** | 用完整 help 重算（上一版对比被崩溃截断，作废）：只在旧件有 **0** 项，只在新件有 `--deterministic` 与 `--draft-tap`。⇒ 0.1.70 → 0.1.75.2 的 CLI 是**纯超集**，生产用的 `--expert-cache auto` / `--expert-profile` / `--layer-split` 全都还在（启动日志实测 `filling the GPU's expert cache (8387 experts, 24.48 GiB)`、命中 92–95%）。 |
+| D7 取证（为什么没有 run） | **OPEN → 需机主** | ① `deploy/CI_RUNS.tsv` 最后一条 run 是 `2026-12-01 12:33:54Z`（`3a5739012`），本轮所有 push（`145adf0bb` / `793ee3344` / `9b3bb6286`）**一条 run 都没建**。② 探针：推一个 `ci/w1303-probe` 分支（trigger 列表里明文含 `ci/**`，diff 含 `engine/**`），**同样没建 run**（已删）。③ `Upstream watch` 的 **schedule** 触发仍正常（12-01/02/04 三连 success）⇒ 不是 Actions 全瘫。④ 19 个 workflow 全 `active`、YAML 全部 `safe_load` 通过、GitHub status 页 `All Systems Operational`（2026-12-06 抓）。⑤ runner 服务 11:13 起 `Listening for Jobs` 且至今空闲。⑥ `~ghrunner/mirror` 是 `drwxr-x--- ghrunner:ghrunner`，albus 既不可读也不可写，且无无密码 sudo。⇒ push 触发器在 repo 层面失效 + mirror 需人刷，两件都只能在机主/root 侧做。 |
