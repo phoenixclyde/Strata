@@ -511,24 +511,28 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     float acc[G];
 #pragma unroll
     for (int h = 0; h < G; ++h) acc[h] = 0.0f;
-    for (int c = 0; c < n_here; ++c) {
-        if (srow[c] < 0) continue;   // masked above, weight 0
-        float v;
+    // W1302: v_at() is the value fetch; KV_MODE 2/3 read the rotated Q4_0 pool.  The rebase had let the
+    // body of v_at() be spliced straight into this accumulation loop, which left a `return` inside a
+    // void function, and `dim` / `cell` / `p.v_q4` undefined, and shadowed the loop variable.
+    auto v_at = [&](int cell, int d) -> float {
         if constexpr (KV_MODE == 0) {
-            v = __half2float(__ushort_as_half(p.v_pool[srow[c] * HD + t]));
+            return __half2float(__ushort_as_half(p.v_pool[srow[cell] * HD + d]));
         } else if constexpr (KV_MODE == 1) {
-            const float sc = __half2float(__ushort_as_half(p.v_scale[srow[c] * (HD / KV_Q8_GROUP) + t / KV_Q8_GROUP]));
-            v = Q8_CODE(p, p.v_q[srow[c] * HD + t]) * sc;
+            const float sc = __half2float(__ushort_as_half(p.v_scale[srow[cell] * (HD / KV_Q8_GROUP) + d / KV_Q8_GROUP]));
+            return Q8_CODE(p, p.v_q[srow[cell] * HD + d]) * sc;
         } else {   // modes 2 and 3: V is rotated Q4_0 (kv_q4.hpp); the caller rotates the output back
             constexpr int bytes_per_head = (HD / QK4_0) * sizeof(block_q4_0);
             const block_q4_0* blk =
-                reinterpret_cast<const block_q4_0*>(p.v_q4 + srow[cell] * bytes_per_head) + (dim / QK4_0);
-            const int rem = dim % QK4_0;
+                reinterpret_cast<const block_q4_0*>(p.v_q4 + srow[cell] * bytes_per_head) + (d / QK4_0);
+            const int rem = d % QK4_0;
             const uint8_t byte = blk->qs[rem < 16 ? rem : (rem - 16)];
             const int nibble = (rem < 16) ? ((byte & 0x0F) - 8) : ((byte >> 4) - 8);
             return (float) nibble * __half2float(__ushort_as_half(blk->d));
-        };
-        int c = 0;
+        }
+    };
+    for (int c = 0; c < n_here; ++c) {
+        if (srow[c] < 0) continue;   // masked above, weight 0
+        const float v = v_at(c, t);
         for (; c + 1 < n_here; c += 2) {
             if (srow[c] < 0 || srow[c + 1] < 0) {
                 for (int k = 0; k < 2; ++k) {
