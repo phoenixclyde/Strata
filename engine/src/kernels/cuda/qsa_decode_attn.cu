@@ -530,9 +530,13 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
             return (float) nibble * __half2float(__ushort_as_half(blk->d));
         }
     };
-    for (int c = 0; c < n_here; ++c) {
-        if (srow[c] < 0) continue;   // masked above, weight 0
-        const float v = v_at(c, t);
+    if constexpr (F16PV) {
+        // W1186 prototype: two cells at a time.  V is still dequantized per element (v_at above reads the q4_0 block
+        // the same way); the saving is the twelve scalar FMAs and the twelve f32 LDS reads per cell, replaced by
+        // twelve f16 LDS reads of a half2 pair and twelve v_dot2_f32_f16 into the same f32 accumulators.
+        // A masked cell carries weight 0, so a pair that straddles one is done scalarly instead of reading a
+        // pool row the KV streaming never made resident.
+        int c = 0;
         for (; c + 1 < n_here; c += 2) {
             if (srow[c] < 0 || srow[c + 1] < 0) {
                 for (int k = 0; k < 2; ++k) {
@@ -559,23 +563,8 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     } else {
         for (int c = 0; c < n_here; ++c) {
             if (srow[c] < 0) continue;   // masked above, weight 0
-            float v;
-            if constexpr (KV_MODE == 0) {
-                v = __half2float(__ushort_as_half(p.v_pool[srow[c] * HD + t]));
-            } else if constexpr (KV_MODE == 1) {
-                const float sc = __half2float(__ushort_as_half(p.v_scale[srow[c] * (HD / KV_Q8_GROUP) + t / KV_Q8_GROUP]));
-                v = (float) p.v_q[srow[c] * HD + t] * sc;
-            } else {   // modes 2 and 3: V is rotated Q4_0 (kv_q4.hpp); the caller rotates the output back
-                constexpr int bytes_per_head = (HD / QK4_0) * sizeof(block_q4_0);
-                const int b = t / QK4_0;
-                const int rem = t % QK4_0;
-                const block_q4_0* blk = reinterpret_cast<const block_q4_0*>(p.v_q4 + srow[c] * bytes_per_head) + b;
-                const float d = __half2float(__ushort_as_half(blk->d));
-                const int j = rem < 16 ? rem : (rem - 16);
-                const uint8_t byte = blk->qs[j];
-                const int nibble = (rem < 16) ? ((byte & 0x0F) - 8) : ((byte >> 4) - 8);
-                v = (float) nibble * d;
-            }
+            const float v = v_at(c, t);  // W1303: one fetch for every KV_MODE (the inline ladder the rebase left here
+                                         // had lost Q8_CODE on the KV_MODE 1 path, i.e. the E4M3 codes under --kv fp8)
 #pragma unroll
             for (int h = 0; h < G; ++h) acc[h] = fmaf(sp[h][c], v, acc[h]);
         }
