@@ -39,6 +39,9 @@
 #define cudaErrorNotReady hipErrorNotReady
 #define cudaErrorMemoryAllocation hipErrorOutOfMemory
 #define cudaErrorStreamCaptureUnsupported hipErrorStreamCaptureUnsupported
+// W1303: gdn_chunk.cu's HIP branch records "no wmma variant on HIP" as cudaErrorInvalidValue so that the
+// attribute check below it reads as a refusal without a second error path.  0.1.75's text uses the name.
+#define cudaErrorInvalidValue hipErrorInvalidValue
 #define cudaErrorPeerAccessAlreadyEnabled hipErrorPeerAccessAlreadyEnabled
 #define cudaStream_t hipStream_t
 #define cudaEvent_t hipEvent_t
