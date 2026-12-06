@@ -507,6 +507,9 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
             sp16[i / CHUNK][i % CHUNK] = __float2half(sp[i / CHUNK][i % CHUNK]);
         __syncthreads();
     }
+    // W1302: the f16 fast path and the scalar path share the loops below.  The rebase lost this
+    // `if constexpr` opening brace, which left the `} else {` at the end of the fast path orphaned.
+    if constexpr (F16PV) {
     // values: thread t owns dimension t for all 12 heads.
     float acc[G];
 #pragma unroll
