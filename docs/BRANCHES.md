@@ -156,3 +156,13 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 符号卫生两例 = 既有状态，不是回归 | **DONE（W1303）** | 用主干里的 `tools/check_no_mmq.py` / `check_no_ggml.py` 直接扫**在产**引擎 `strata-0.1.70-p1319-g1`：`bytes 7 HITS / nm 2742 HITS`，与候选件**同数**（ggml 那份 5089 vs 5029）。⇒ 这两个测试在这套配方里本来就红，候选件与在产件同一卫生画像，不是重放带来的。 |
 | 数值门（D4）窗口脚本 | **DONE（W1303，未执行）** | `albus/w1303/window_d4.sh`（166 上 `~/w1303/window_d4.sh`）：三臂 A / Ab / B，argv 由镜像内 `quant_quality.engine_args()` 算出并**逐槽比对（只允许第 0 槽 = exe 不同）**，`trap ... EXIT` 自动恢复生产并等 `/health`，每臂 300 s、整窗 1800 s 硬顶，profile 走只读、不写生产 profile。配置生成与 argv 已**干跑验证**（34 槽只差 exe）。 |
 | 生产换引擎 | **OPEN（等停机窗口）** | 候选件已就位：`/data/bin/strata-0.1.75.2-w1303-c4dfbecd`（md5 `c4dfbecd…`，51,173,000 B）。差的就是停 `strata166-407` 的那 10–14 min。 |
+
+## W1303 续 2：数值门 / 性能门 / 生产换件（窗口实录）
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| D4 数值门 | **PASS（逐位相同）** | `quant_quality prompt`，20 配对点（256/512/768/1000 × 5 段），全词表 float32 logits。地板臂（同 exe 新容器）20/20 逐字节相同；**候选 vs 在产 20/20 的 `first.N` 逐字节相同**，`pcompare` top-1 100.00%、KL 0.00000。三臂 argv 由镜像内 `engine_args()` 生成并逐槽比对（36 槽只差第 0 槽）。 |
+| D3 性能门 | **PASS（带内，但不宣称提速）** | 同形状 128 tokens / temp 0 / n=8 / 丢 2 warmup：在产旧件 11.707 ms/tok（CV 37.6%，**冷容器**）、候选 11.484 ms/tok（CV 1.78%，**热容器**），Δ=−1.90% vs 2×CV=75.13%。判据过了，但 A 冷 B 热不对称，记方法缺陷，不许当提速卖点。 |
+| 生产换件 | **DONE（W1303）** | 候选件 `/data/bin/strata-0.1.75.2-w1303-c4dfbecd`（md5 `c4dfbecd`）入产，配置只改 `exe` 一键（`6407f113` → `4c687616`），容器 `0525369a0dc1` 未重建。健康门 ok，真实 `/v1/chat/completions` 成功。换后稳态 `--n 8`：86.06 tok/s（CV 3.50%，2×CV=7.0%）。 |
+| D7 CI 证据 | **REFUSE（真缺口）** | 门在 166 上跑：D1/D2/D3a/D3b/D4/D5/D6 全 PASS，**D7 REFUSE**——`deploy/CI_RUNS.tsv` 没有本件行。原因：gpu-gate 的 runner 需要人工刷新本地 mirror（166 无 GitHub egress），本轮 push 之后没刷，所以没有 run。**没有自写豁免**（那正是把 SKIP 伪装成 PASS）。 |
+| 窗口脚本踩坑 ×4 | 记录 | ① argv 生成器踩了"命令行里的 `\n` 被 shim 转成 `/n`"；② `$DATA$PROD_EXE` 拼出 `/data/data/...`；③ rocm-smi 的 used 是**字节**，被当成 MiB 误判"卡未释放"；④ bench 臂把**二进制路径**当配置传给 `STRATA_CFG`。四个都在真窗口前用 `DRY=1` 与干跑脚本打掉了三个，第④个是真窗口里才暴露。 |
