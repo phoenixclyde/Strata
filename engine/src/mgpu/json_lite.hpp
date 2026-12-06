@@ -45,11 +45,17 @@ struct Value {
     double n = 0.0;
     std::string s;
     std::vector<Value> a;
-    std::vector<std::pair<std::string, Value>> o;
+    // W1303: an object as two parallel vectors, not std::vector<std::pair<std::string, Value>>.  A pair that holds
+    // Value by value needs Value complete, and this member is declared while Value is still being defined; libstdc++ 13
+    // rejects it outright ("template argument must be a complete class") as soon as the test targets that compile
+    // device_set.cpp are built.  vector<Value> inside Value is exactly the incomplete-type support C++17 grants vector,
+    // so the keys go in one and the values in the other.  Upstream's text, changed only in shape.
+    std::vector<std::string> ok;
+    std::vector<Value> ov;
 
     const Value* get(const std::string& key) const {
         if (type != Object) return nullptr;
-        for (const auto& kv : o) if (kv.first == key) return &kv.second;
+        for (size_t i = 0; i < ok.size(); ++i) if (ok[i] == key) return &ov[i];
         return nullptr;
     }
     double num_or(const std::string& key, double d) const { const Value* v = get(key); return v && v->type == Number ? v->n : d; }
@@ -132,7 +138,8 @@ private:
                 ++p_;
                 Value child;
                 if (!value(child, depth + 1)) return false;
-                v.o.emplace_back(std::move(k), std::move(child));
+                v.ok.push_back(std::move(k));
+                v.ov.push_back(std::move(child));
                 ws();
                 if (p_ < t_.size() && t_[p_] == ',') { ++p_; continue; }
                 if (p_ < t_.size() && t_[p_] == '}') { ++p_; return true; }
