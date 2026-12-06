@@ -520,6 +520,14 @@ bool park_async_env() {   // STRATA_PARK_ASYNC (strata/core/conversation_snapsho
     std::error_code ec;
     return std::filesystem::exists("/data/strata-park-async", ec);
 }
+// STRATA_CKPT_MOVE_PARK: the checkpoint move gets its own switch.  The async park it used to ride on
+// cannot allocate its stage on this card, so the 92 ms it was credited with rested on a path that never
+// runs here.  Read once; a marker file lets it be switched on a live service.
+bool park_move_env() {
+    if (const char* v = std::getenv("STRATA_CKPT_MOVE_PARK")) if (v[0] == '1') return true;
+    std::error_code ec;
+    return std::filesystem::exists("/data/strata-ckpt-move-park", ec);
+}
 // STRATA_CKPT_POOL: unset = the engine's default (on in a single-stage serve with a conversation cache: park_pool_plan), 0 = off, any
 // other value = on.  -1 unset, 0 off, 1 on (read once)
 int ckpt_pool_env_state() {
