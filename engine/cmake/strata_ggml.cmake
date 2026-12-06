@@ -13,7 +13,12 @@ set(STRATA_ORACLE_GGML_DIR "" CACHE PATH "test oracle only: a llama.cpp (or fork
 if(STRATA_ORACLE_GGML_DIR AND NOT STRATA_BUILD_TESTS AND NOT STRATA_SYCL_PARITY)
   message(FATAL_ERROR "STRATA_ORACLE_GGML_DIR is a test oracle: it needs -DSTRATA_BUILD_TESTS=ON (or STRATA_SYCL_PARITY on SYCL); a release build links no ggml")
 endif()
-if(STRATA_ORACLE_GGML_DIR)
+if(STRATA_GGML_DIR)
+  # W1302: the variable every message in strata_ggml_require_mmq_abi() names.  Upstream set the
+  # root from STRATA_ORACLE_GGML_DIR only, so `-DSTRATA_GGML_DIR=<checkout>` changed nothing and a
+  # production HIP build fell back to the vendored b11062 tree and refused itself.
+  get_filename_component(_strata_ggml_root "${STRATA_GGML_DIR}" ABSOLUTE)
+elseif(STRATA_ORACLE_GGML_DIR)
   set(_strata_ggml_root "${STRATA_ORACLE_GGML_DIR}")
 else()
   get_filename_component(_strata_ggml_root "${repo_root}/third_party/strata-ggml" ABSOLUTE)   # (normalised: sycl/ and metal/ pass <repo>/sycl/..)
