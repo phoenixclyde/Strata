@@ -22,7 +22,13 @@
 #define STRATA_KVF8_MEMCPY std::memcpy
 #endif
 #if defined(__CUDACC__) || defined(__HIPCC__)
+// W1302: clang's HIP does not know CUDA's __forceinline__ spelling, and this header is reached
+// from qsa_decode_attn.hpp, i.e. from every attention translation unit on the gfx906 lane.
+#if defined(__HIPCC__)
+#define STRATA_KVF8_HD __host__ __device__ inline __attribute__((always_inline))
+#else
 #define STRATA_KVF8_HD __host__ __device__ __forceinline__
+#endif
 #else
 #define STRATA_KVF8_HD inline
 #endif
