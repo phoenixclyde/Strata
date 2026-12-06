@@ -25,7 +25,7 @@ REQ = [
     ("M 主线", r"主线", [r"@\s*[0-9a-f]{7,}", r"mi50-0\.\d+\.\d+", r"落后|领先", r"脏\s*\d+\s*行", r"上游"]),
     ("P 落生产", r"本次落生产", [r"重启\s*\**\s*\d+\s*\**\s*次|重启次数", r"停机", r"回滚"]),
     ("Q 进度", r"进度", [r"\d+\s*条", r"已结\s*\d+", r"\d+\.\d%"]),
-    ("Q2 队列", r"队列", [r"→", r"R\d+(?:[’'′])?"]),
+    ("Q2 队列", r"队列", [r"→", r"[RPG]\d+(?:[’'′])?"]),
 ]
 
 # W1025: two dependency facts that a reader cannot reconstruct from anything else in the
@@ -59,10 +59,14 @@ def main(path):
     if not cands:
         fails.append("%-28s 完全没有「队列」这一项" % "Q2 队列")
     else:
-        q = max(cands, key=lambda l: len(re.findall(r"R\d+", l)))
-        ids = re.findall(r"R\d+", q)
+        # W1296: the id series is no longer R-only.  The queue has carried P#### (and a few
+        # G# groups) since the P-series started, so counting only R\d+ made a compliant report
+        # fail -- and the tempting "fix" is to invent R ids.  Count every series the ledger uses;
+        # the intent (an ordered, long enough queue) is unchanged, and <5 still fails.
+        q = max(cands, key=lambda l: len(re.findall(r"[RPG]\d+", l)))
+        ids = re.findall(r"[RPG]\d+", q)
         if len(ids) < 5:
-            fails.append("%-28s 队列只有 %d 个 R 编号（要 >=5，且用 → 串起来）" % ("Q2 队列", len(ids)))
+            fails.append("%-28s 队列只有 %d 个编号（要 >=5，且用 → 串起来）" % ("Q2 队列", len(ids)))
         elif "→" not in q:
             fails.append("%-28s 队列没有用 → 串成有序形态" % "Q2 队列")
 

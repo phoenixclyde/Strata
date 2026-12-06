@@ -199,6 +199,13 @@ macro(strata_cuda_prompt_tests)
       # (moe_fused_iq.cu's __CUDA_ARCH__ >= 750 sections), so a list with an older architecture (STRATA_EXPERIMENTAL_SM60) does not build it
       if(_strata_cuda_below75)
         message(STATUS "Strata: prefill_decode_golden not built: ${CMAKE_CUDA_ARCHITECTURES} has an architecture below sm_75")
+      elseif(STRATA_HIP_GFX906)
+        # W1298/P1341: the comment above says "the same file on CUDA and HIP", but a .cu source is
+        # not claimed by the HIP language in this CMake (CUDA owns the extension), so the target came
+        # out with an empty object and the link failed with "undefined symbol: main" -- setting the
+        # source's LANGUAGE to HIP did not change that.  Building it here needs the file to be a real
+        # HIP translation unit (.hip, or CUDA enabled), which is a source change, not a switch.
+        message(STATUS "Strata: prefill_decode_golden not built: .cu is CUDA-only in this tree (P1341)")
       else()
         add_executable(prefill_decode_golden tests/cuda/prefill_decode_golden.cu)
         target_include_directories(prefill_decode_golden PRIVATE $<TARGET_PROPERTY:strata_pf_own,INCLUDE_DIRECTORIES>)
@@ -295,6 +302,13 @@ macro(strata_cuda_prompt_tests)
       # NVFP4 / NVFP4 (ModelOpt packs) on the native kernels: weights decoded from the 36-byte blocks, the blob's tail scales on the FP32 products; edge shapes too
       add_test(NAME prefill_fused_iq_test_nvfp4 COMMAND prefill_fused_iq_test "--only=NVFP4" --edge)
       set_tests_properties(prefill_fused_iq_test_nvfp4 PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+      # W1298/P1339: the four targets below are NVIDIA-source tests that reach for CUDA-only
+      # intrinsics (__half_as_ushort, and the sm_120a W4A4 machinery).  The gfx906 lane includes
+      # this file too (STRATA_ENABLE_CUDA is ON for it), so they used to be compiled with HIP and
+      # failed with "use of undeclared identifier '__half_as_ushort'" -- they can never pass on a
+      # wave64 card anyway (their bodies assume sm_80+/sm_120).  Exclude just these four; the rest
+      # of this macro does build and run on gfx906.
+      if(NOT STRATA_HIP_GFX906)
       # Blackwell sm_120a / sm_121a mxf4nvf4 W4A4 prompt experts (STRATA_PREFILL_NVFP4=w4a4) against FP64 reference (77 off sm_120/sm_121)
       add_executable(prefill_fp4_tc_test tests/cuda/prefill_fp4_tc_test.cpp)
       target_link_libraries(prefill_fp4_tc_test PRIVATE ${_strata_pf_tests_lib} ${_strata_gpu_runtime_target})
@@ -323,6 +337,7 @@ macro(strata_cuda_prompt_tests)
       target_link_libraries(nvfp4_decode_sm120_test PRIVATE strata_kernels ${_strata_gpu_runtime_target})
       add_test(NAME nvfp4_decode_sm120_test COMMAND nvfp4_decode_sm120_test)
       set_tests_properties(nvfp4_decode_sm120_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+      endif()   # NOT STRATA_HIP_GFX906 (W1298/P1339)
     endif()
 endmacro()
 
