@@ -34,6 +34,10 @@ RUNS = "/home/albus/strata166/ci/state/runs"
 # 4.9-5.3 tokens/window, 86.9 tok/s).  Prose gets 2.6-2.9 tokens/window and ~44 tok/s on the same
 # engine, and that is what real traffic looks like (the engine log's own 3016 requests: 21.4 ms/token).
 # Keep "count" as the default so old runs stay comparable, and say in the JSON which one was used.
+# W1306: --unique used to append its nonce to the user's own question, which changed the answer: with a
+# nonce "Count from 1 to 40" measured 3.61 tokens/window against 4.9-5.1 for the same prompt without one,
+# i.e. the flag erased the very difference the two prompt kinds exist to show.  The nonce now rides in a
+# system line instead, leaving the question byte-identical.
 PROMPTS = {
     "count": "Count from 1 to 40, one number per line.",
     "prose": ("Explain, in plain prose of about one hundred and fifty words, how a hash table resolves "
@@ -50,10 +54,12 @@ def sh(cmd, default=""):
         return default
 
 
-def ask(url, tokens, prompt=None):
+def ask(url, tokens, prompt=None, system=None):
+    msgs = ([{"role": "system", "content": system}] if system else []) + \
+           [{"role": "user", "content": prompt or PROMPT}]
     body = json.dumps({
         "model": "bench",
-        "messages": [{"role": "user", "content": prompt or PROMPT}],
+        "messages": msgs,
         "max_tokens": tokens,
         "temperature": 0,
         "stream": False,
@@ -93,7 +99,10 @@ def main():
                     help="count = the original 1..40 task (a near-deterministic continuation, the drafter "
                          "accepts far more than on real text); prose = an explanatory paragraph")
     ap.add_argument("--unique", action="store_true",
-                    help="append a different nonce to every request, so no two samples share a prefix")
+                    help="give every request a different system line, so no two samples share a prefix. "
+                         "The user's question is never touched: appending a nonce to it (the first version of "
+                         "this flag) changed the answer itself -- 'Count from 1 to 40' with a nonce stops "
+                         "counting, and measured 3.6 tokens/window instead of 4.9")
     ap.add_argument("--url", default="http://127.0.0.1:8090")
     a = ap.parse_args()
 
@@ -112,7 +121,8 @@ def main():
         "env": dict(sorted((cfg.get("env") or {}).items())),
         "cfg_md5": sh("md5sum " + CFG + " | cut -d' ' -f1"),
         "workload": {"prompt": PROMPTS[a.prompt_kind], "prompt_kind": a.prompt_kind,
-                     "unique": bool(a.unique), "max_tokens": a.tokens, "temperature": 0},
+                     "unique": bool(a.unique), "unique_mode": "system" if a.unique else None,
+                     "max_tokens": a.tokens, "temperature": 0},
         "samples": [],
     }
 
@@ -122,9 +132,11 @@ def main():
 
     for i in range(a.n):
         prompt = PROMPTS[a.prompt_kind]
-        if a.unique:
-            prompt += " (reference %06x, answer in your own words)" % (int(time.time_ns()) % 0xFFFFFF ^ (i * 7919))
-        dt, comp, tps = ask(a.url, a.tokens, prompt)
+        system = None
+        if a.unique:   # a fresh prefix without touching the question: the nonce goes in the system line
+            system = "Session reference %06x. Answer the user's question as asked." % (
+                (int(time.time_ns()) // 1000 + i * 7919) % 0xFFFFFF)
+        dt, comp, tps = ask(a.url, a.tokens, prompt, system)
         run["samples"].append({"dt_s": round(dt, 3), "completion_tokens": comp,
                                "tok_s": round(tps, 3)})
         print("  #%02d  %6.2f s  %3d tok  %6.2f tok/s" % (i + 1, dt, comp, tps))
