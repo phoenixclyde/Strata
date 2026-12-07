@@ -245,3 +245,11 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 并发现状（实测） | **记录** | argv 无 `--batch`/`--slots`/`--parallel`，日志从未打 `parallel requests:` ⇒ 默认 one at a time。同时放四个：首 token 162 / 745 / 4182 / **7652** ms，后两个相差 **3470 ms ≈ 一个 prefill** ⇒ **排队，非合批**。引擎有 `--batch N`（2..8，每 slot 一份 session、VRAM 与主 session 相当），**下一轮题目**。 |
 | decode 未受影响 | **验证** | 重启后（16 槽）prose **43.31 ms/window @ 2.75 tok/win = 63.5 tok/s**、count 56.39 @ 4.92 = **87.3 tok/s**（W1306：65.1 / 85.8，同 CV 内）。 |
 | 窗口成本 | 记录 | 两次重启：22:02:46→22:03:42（health 51 s）+ 45 s 沉降；配置 md5 `4c687616` → `bdbb7cbc`（只多 `--conversation-cache-slots 16`）。引擎仍 `c4dfbecd`。 |
+
+### W1307 续：参数登记（P901）与一个更严重的东西——权威件已经落后于生产
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| `--conversation-cache-slots 16` 登记 | **DONE** | 我改了 166 的 config，而登记表的口径是「生产 config 永远由 `gen_config.py` 产出，不许手改」⇒ 补 `P901`（CLI/session/ADOPTED，evidence 带两臂 read 时间与 decode 复测）。加完后 `gen_config.py --live` 里 slots 的差异消失。 |
+| **register 与生产有 6 处既有漂移** | **发现（未修，列队列）** | 加 P901 后 `gen_config.py --live` 仍报：register 有而 166 没有 `STRATA_ADAPT_MID`、`STRATA_GFX906_ATTN_DPP`、`STRATA_GFX906_ATTN_F16D`、`STRATA_ROUTE_TAIL_SKIP 7`；166 有而 register 没有 `STRATA_GFX906_ATTN_DP4A`、`STRATA_ROCBLAS_TUNING`；另有 `--spec 6`（register 里 B16 是 MEASUREMENT，生产放在 `user_args`）与 `--mtp-window` 同形。**⇒ 权威件此刻不能复现生产**，这是本轮之前就存在的，不是 slots 带来的。要逐项判定哪边是对的（生产已验证性能，register 可能是旧记录），**不能用 `gen_config --write` 直接覆盖**——那会一次改掉 6 个 env。 |
+| `verify_config.py` 失效 | **发现（未修）** | 不指定容器时报「无法唯一确定运行中的 strata 容器（docker ps 得到 []）」；指定 `STRATA_CONTAINER=strata166-407` 后崩在 `pull()` 的 `json.loads`（CONFIG 块为空）⇒ 它读的容器内布局/标记与现在的容器不符。本轮改用等价手工核验：`--conversation-cache-slots 16` 确实在 `args` 里、mib 8192 在、`--batch` 不在。 |
