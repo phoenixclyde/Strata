@@ -24,7 +24,10 @@ REQ = [
     ("F8 本轮改动/三方一致", r"本轮改动", [r"零|无|—", r"disk.*build.*running|三方"]),
     ("M 主线", r"主线", [r"@\s*[0-9a-f]{7,}", r"mi50-0\.\d+\.\d+", r"落后|领先", r"脏\s*\d+\s*行", r"上游"]),
     ("P 落生产", r"本次落生产", [r"重启\s*\**\s*\d+\s*\**\s*次|重启次数", r"停机", r"回滚"]),
-    ("Q 进度", r"进度", [r"\d+\s*条", r"已结\s*\d+", r"\d+\.\d%"]),
+    # W1314: this used to be \d+\.\d% -- one decimal digit only, so a report that wrote the
+    # real number (95.32%) failed a gate whose whole purpose is to make the number checkable.
+    # The intent is "a percentage", not "a percentage with a single decimal".
+    ("Q 进度", r"进度", [r"\d+\s*条", r"已结\s*\d+", r"\d+\.\d+%"]),
     ("Q2 队列", r"队列", [r"→", r"[RPG]\d+(?:[’'′])?"]),
 ]
 
