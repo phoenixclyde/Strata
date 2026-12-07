@@ -387,3 +387,9 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 顺带修的崩溃 | **FIX** | `ci/selftest_pin.py` 只在「docker 守护进程不在」时跳过；本机没有 docker **二进制**时 `subprocess` 抛 `FileNotFoundError`，整个 `ROUND_GATE` 带 traceback 变红。改成同一意图多一条路径：缺二进制 = 127 = 跳过。修后本机 `ROUND_GATE: PASS`。 |
 | 两机复跑 | **PASS** | 166：`ledger=1468 rows 165d7269 / register=298 c171077a / tags=77 7b1cc668`，C1 0、C2 0、C3 31（祖父）、C4 471（祖父，含并集键）。Windows：C4 30。两机 rc=0。 |
 | 窗口成本 | **记录** | **0 重启 / 0 换件 / 0 停机**：只动 `ci/` 四个文件、台账、文档；引擎 `c4dfbecd`（51,173,000 B）、config `24c2d4c1`、restarts=0、started 16:16:24Z 未变。 |
+
+> **W1316 收尾更正（同一轮，20 分钟后）**：门建成后我打了本轮自己的 tag `mi50-0.2.23-r92`，
+> 下一次运行时 **C2 立刻判红**：「tag mi50-0.2.23-r92 is not in RELEASE_TAGS.tsv」。这是门第一次在真实
+> 工作流上抓到活的东西，比五个自测用例更有说服力 —— **建索引这件事本身就会漏掉建索引之后发生的事**。
+> 补进去后索引 **78 行**（md5 `79ceabec`），点名债 31 → **30**（r92 的短名在台账已被命中），
+> 166 与 Windows 复跑均 PASS。上面的「77 / 31」是门建成那一刻的快照，不再改。
