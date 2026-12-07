@@ -174,3 +174,13 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | `--help` 段错误 | **DONE（W1303）** | 新件 `--help` 写出 18,176 / 27,782 字节后 `rc=139`。根因：`usage()` 里那句 `Decode about 3% slower` 的 `%` 没转义，在唯一一个 `fprintf` 里被当成 `% s`（空格旗标 + 无实参的 `%s`）→ 走野指针。`usage()` 与上游 `209be8e61` **逐字相同**（35,592 字节，`diff` 为空）⇒ 是上游 0.1.75.2 原文，不是重放。改 `3%%`（同文件 3969 行上游自己就写成 `3%%`，说明这是笔误），新产物 md5 `833c2ae441cdbac6b6e3ab085917c91b`，`--help` = `rc 0` / 27,734 字节 / 302 行。候选件已放 `/data/bin/strata-0.1.75.2-w1303-833c2ae4`。 |
 | 选项面（169 → 172） | **DONE（W1303）** | 用完整 help 重算（上一版对比被崩溃截断，作废）：只在旧件有 **0** 项，只在新件有 `--deterministic` 与 `--draft-tap`。⇒ 0.1.70 → 0.1.75.2 的 CLI 是**纯超集**，生产用的 `--expert-cache auto` / `--expert-profile` / `--layer-split` 全都还在（启动日志实测 `filling the GPU's expert cache (8387 experts, 24.48 GiB)`、命中 92–95%）。 |
 | D7 取证（为什么没有 run） | **OPEN → 需机主** | ① `deploy/CI_RUNS.tsv` 最后一条 run 是 `2026-12-01 12:33:54Z`（`3a5739012`），本轮所有 push（`145adf0bb` / `793ee3344` / `9b3bb6286`）**一条 run 都没建**。② 探针：推一个 `ci/w1303-probe` 分支（trigger 列表里明文含 `ci/**`，diff 含 `engine/**`），**同样没建 run**（已删）。③ `Upstream watch` 的 **schedule** 触发仍正常（12-01/02/04 三连 success）⇒ 不是 Actions 全瘫。④ 19 个 workflow 全 `active`、YAML 全部 `safe_load` 通过、GitHub status 页 `All Systems Operational`（2026-12-06 抓）。⑤ runner 服务 11:13 起 `Listening for Jobs` 且至今空闲。⑥ `~ghrunner/mirror` 是 `drwxr-x--- ghrunner:ghrunner`，albus 既不可读也不可写，且无无密码 sudo。⇒ push 触发器在 repo 层面失效 + mirror 需人刷，两件都只能在机主/root 侧做。 |
+
+## W1303 续 4：`--deterministic` 三臂实测（窗口 #3）
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 生产稳定性 | **DONE** | 换件后连续在产 **19 h**：`RST=0`、引擎进程 etime 18:47、`/health` ok、引擎/配置 md5 未变（`c4dfbecd` / `4c687616`）。当日 decode `--n 6`：**86.88 tok/s**（ms/tok 11.51，CV 1.50%），与换件当日 86.06 持平。 |
+| 温度 0 的"不稳定"先被自己的探针误判 | **DONE（纠正）** | 首版探针把 3 提示 × 6 次的文本按字节比，得"1/3 稳定"就判成数值漂移。逐字看分歧点：P 与 D1 的分歧发生在**最后一个字符**（`…32\n` vs `…32`），是 `max_tokens` / 收尾换行 token 的边界，不是数值漂移；只有 D20 出现过一次真正的提前收尾（`twenty-five` 后停，191 vs 234 字符）。⇒ **改正后的结论：生产在温度 0 下内容稳定**，早先"生产不稳定"的读法是观测手段的缺陷。 |
+| `--deterministic`（pcie 0.20） | **REJ（不采用）** | 同 argv + `--deterministic` + `STRATA_PREFILL_CPU_SHARE=0`：ms/tok 11.85 vs 11.51（**+2.95%**），判据 2×CV = 3.01% ⇒ 带内（边缘）；稳定性没有变好（同样是那 1/3 的边界差异，还多出一次真分歧）。**买不到确定性，就不付这个复杂度**。 |
+| `--deterministic` + `--pcie-frac 1` | **REJ（代价实测）** | ms/tok 13.45 vs 11.51（**+16.80%**），判据 2×CV = 6.57% ⇒ **明确超带**，tok/s 86.88 → 74.39。顺带给出一个有用的量：**让 CPU 完全不参与专家计算，解碼要贵约 17%**——这就是现役 `--pcie-frac 0.20` / CPU 池在做的事值多少。 |
+| 窗口成本 | 记录 | 三臂 = 3 次起停（生产停 1 次 + 两臂各 1 次），每次 ready **51–52 s**，累计停机 **约 2 min 40 s**；外加上一次因 exe 路径写错（容器内 `/bin/...` 应为 `/data/bin/...`）失败，`trap` 自动恢复，多停了 **52 s**。生产配置 md5 全程回到 `4c687616`。 |
