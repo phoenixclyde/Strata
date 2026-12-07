@@ -251,5 +251,17 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 项 | 状态 | 说明 |
 |---|---|---|
 | `--conversation-cache-slots 16` 登记 | **DONE** | 我改了 166 的 config，而登记表的口径是「生产 config 永远由 `gen_config.py` 产出，不许手改」⇒ 补 `P901`（CLI/session/ADOPTED，evidence 带两臂 read 时间与 decode 复测）。加完后 `gen_config.py --live` 里 slots 的差异消失。 |
-| **register 与生产有 6 处既有漂移** | **发现（未修，列队列）** | 加 P901 后 `gen_config.py --live` 仍报：register 有而 166 没有 `STRATA_ADAPT_MID`、`STRATA_GFX906_ATTN_DPP`、`STRATA_GFX906_ATTN_F16D`、`STRATA_ROUTE_TAIL_SKIP 7`；166 有而 register 没有 `STRATA_GFX906_ATTN_DP4A`、`STRATA_ROCBLAS_TUNING`；另有 `--spec 6`（register 里 B16 是 MEASUREMENT，生产放在 `user_args`）与 `--mtp-window` 同形。**⇒ 权威件此刻不能复现生产**，这是本轮之前就存在的，不是 slots 带来的。要逐项判定哪边是对的（生产已验证性能，register 可能是旧记录），**不能用 `gen_config --write` 直接覆盖**——那会一次改掉 6 个 env。 |
+| **register 与生产有 6 处既有漂移** | **发现（W1308 更正方向）** | ⚠️ 本行原来把 `gen_config --live` 的左右读反了：左侧是 **live**、右侧才是生成值。**正确的事实**是——生产有而 register 没有 `STRATA_ADAPT_MID` / `ATTN_DPP` / `ATTN_F16D` / `ROUTE_TAIL_SKIP 7`（未登记）；register 里 ADOPTED 而生产没设 `STRATA_ROCBLAS_TUNING`（P107）、`STRATA_GFX906_ATTN_DP4A`（P512）（**漏设**）。后者已被 W1308 证实并处置：rocBLAS 表补回后 prefill **−14.7%**，DP4A 复测无收益已回滚。**⇒ 权威件此刻仍不能复现生产**（差那 4 个未登记 env），**禁止 `gen_config --write` 直接覆盖**。 |
 | `verify_config.py` 失效 | **发现（未修）** | 不指定容器时报「无法唯一确定运行中的 strata 容器（docker ps 得到 []）」；指定 `STRATA_CONTAINER=strata166-407` 后崩在 `pull()` 的 `json.loads`（CONFIG 块为空）⇒ 它读的容器内布局/标记与现在的容器不符。本轮改用等价手工核验：`--conversation-cache-slots 16` 确实在 `args` 里、mib 8192 在、`--batch` 不在。 |
+
+## W1308：生产漏了 rocBLAS 解调表（prefill −14.7%）；W1307 的漂移方向读反了
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| W1307 漂移表方向错误 | **更正** | `gen_config.py --live` 左侧是 **live**。真相：生产**有**而 register **无** `ADAPT_MID`/`ATTN_DPP`/`ATTN_F16D`/`ROUTE_TAIL_SKIP 7`；register **ADOPTED 而生产漏设** `ROCBLAS_TUNING`(P107)/`ATTN_DP4A`(P512)。已在 W1307 行上加更正标注。 |
+| 漏设两处的运行期证据 | **取证** | `strata attn-opt: 0xd (dpp=1 dp4a=0 ...)` ⇒ P512 说 dp4a 该是 1，实际 0；整份日志**无任何 rocBLAS 调优行**，而 `/data/gfx906-rocblas-5.7.0.txt` 在（5576 B）。 |
+| `STRATA_ROCBLAS_TUNING` 补回 | **ADOPT（-14.7%）** | 启动行变为 `prefill gemm: rocBLAS tuning enabled (84 rows, 75 with a solution, gfx906, rocBLAS 5.7.0.962d0059)`。引擎自身 prefill timeline，同一批 100-token prose：无表 **794 ms** 中位（n=20，764/846/874/849/827/831/818/810/783/804/796/778/790/799/789/793/773/816/802/763）/ 有表 **677 ms**（n=10，730/682/653/667/692/669/672/703/669/694）⇒ **−14.7%**，两簇不重叠。decode 44.98→46.10 tok/s（CV 4–5%，带内）⇒ 符合「只喂 prompt 的 16-bit GEMM」。config md5 `bdbb7cbc`→`e3f4215f`。 |
+| `STRATA_GFX906_ATTN_DP4A` 补回复测 | **REJ（本轮不采纳）** | `attn-opt` `0xd`→**`0xf`**（dp4a=1 生效），但 prefill 677→687 ms（+1.5% 噪声内）、decode 46.10→**44.84** tok/s（2×CV=12.1%，带内）⇒ **已回滚**，生产保持 dp4a=0。P512 的 W1044 结论不作废（0.1.5x 代次），但现役引擎上无可测收益——已写入 P512 evidence。 |
+| `gen_config.py` 的 `META['exe']` 过时 | **FIX** | 一直写 `strata-0.1.63-r67-c2`，生产是 `strata-0.1.75.2-w1303-c4dfbecd`。它自己的注释要求「每次装机同步」，没同步。已改并留 `.bak_w1308`。 |
+| 4 个未登记 env | **不补登记（有意）** | `ADAPT_MID`/`ATTN_DPP`/`ATTN_F16D`/`ROUTE_TAIL_SKIP` 生产在用但 register 无行（`ATTN_DPP` 甚至有 P539 REJECTED 与现状矛盾）。**补登记 = 承认，但本轮没测**；下一轮判据 = 「0.1.75.2 上开关各测一次」，不看旧记录。 |
+| 窗口成本 | 记录 | 三次重启（每次 health 51 s + 沉降 45 s）：22:21:58 / 22:24:55 / 22:29:0x；最终 config md5 `e3f4215f`，引擎仍 `c4dfbecd`。 |
