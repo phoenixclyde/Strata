@@ -28,7 +28,7 @@ HEAD=""
 PIN=""
 ROCM_CODE=""
 TAG=""
-UPSTREAM_BASE="u0.2.23"
+UPSTREAM_BASE=""   # W1317: derived from the commit, never inherited from a default
 APPLY=0
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d 2>/dev/null || echo /tmp/w1287.$$)
@@ -76,6 +76,17 @@ done
 [ -n "$ROCM_CODE" ] || { echo "--rocm-code is required (101 for ROCm 10.1)" >&2; usage; }
 
 SHA=$(git -C "$REPO" rev-parse --verify "$HEAD^{commit}" 2>/dev/null) || fail "no such commit: $HEAD"
+
+# W1317: the "u" segment is the upstream live release the commit is built on, and r50's naming
+# rule forbids taking it from the base image (that is how a tag ends up claiming 0.2.23 while the
+# tree says 0.2.28).  Read it out of the commit itself and refuse a flag that disagrees.
+DECLARED=$(git -C "$REPO" show "$SHA:AGENTS.md" 2>/dev/null | sed -n 's/^Version \([0-9][0-9.]*\),.*/u\1/p' | head -1)
+[ -n "$DECLARED" ] || fail "cannot read the Version line from AGENTS.md at $SHA; the u segment has no source"
+if [ -z "$UPSTREAM_BASE" ]; then
+  UPSTREAM_BASE=$DECLARED
+else
+  [ "$UPSTREAM_BASE" = "$DECLARED" ] || fail "u segment '$UPSTREAM_BASE' disagrees with the commit ($SHA declares $DECLARED); tag would misstate what it is built on"
+fi
 SHORT=$(git -C "$REPO" rev-parse --short=8 "$SHA")
 [ -n "$TAG" ] || TAG="mi50-${UPSTREAM_BASE}-${SHORT}-${PIN}-${ROCM_CODE}"
 IMG="strata-gfx906:${TAG}"
