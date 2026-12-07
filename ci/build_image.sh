@@ -16,9 +16,9 @@
 #   - after the commit it reads the three values back out of the new image
 #
 # Usage:
-#   ci/build_image.sh --base IMG --head REV --pin b12830 --rocm-code 101 \
-#                     [--tag mi50-u0.2.23-<sha8>-<pin>-101] [--upstream-base u0.2.23] \
-#                     [--apply]
+#   ci/build_image.sh --base IMG --head REV --rocm-code 101 --serve-config <basename>.json \
+#                     [--pin b12830] [--tag mi50-u0.2.28-<sha8>-<pin>-101] \
+#                     [--upstream-base u0.2.28] [--apply]
 # Default is a dry run: prints the plan, changes nothing.
 set -u
 
@@ -28,6 +28,7 @@ HEAD=""
 PIN=""
 ROCM_CODE=""
 TAG=""
+SERVE_CONFIG=""   # W1319: the CMD baked into the image, so `docker run` is not a booby trap
 UPSTREAM_BASE=""   # W1317: derived from the commit, never inherited from a default
 APPLY=0
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -64,6 +65,7 @@ while [ $# -gt 0 ]; do
     --rocm-code) ROCM_CODE=$2; shift 2 ;;
     --tag) TAG=$2; shift 2 ;;
     --upstream-base) UPSTREAM_BASE=$2; shift 2 ;;
+    --serve-config) SERVE_CONFIG=$2; shift 2 ;;
     --apply) APPLY=1; shift ;;
     -h|--help) usage ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
@@ -74,15 +76,33 @@ done
 [ -n "$HEAD" ] || { echo "--head is required" >&2; usage; }
 # W1318: --pin is optional; it is read from the commit and only checked when given.
 [ -n "$ROCM_CODE" ] || { echo "--rocm-code is required (101 for ROCm 10.1)" >&2; usage; }
+# W1319: required, not defaulted.  docker commit inherits the build container's CMD, which is
+# "sleep 3600" -- so every image built until now started, stayed up and served nothing.  A default
+# here would go stale exactly like --upstream-base did in W1317.
+[ -n "$SERVE_CONFIG" ] || { echo "--serve-config is required (the config basename under /data, e.g. strata-qwen38flash-udq4kxl-v2.json)" >&2; usage; }
 
 SHA=$(git -C "$REPO" rev-parse --verify "$HEAD^{commit}" 2>/dev/null) || fail "no such commit: $HEAD"
-# W1318: the same failure mode as the u segment, one field to the right.  ci/lcpp_picks/PIN.toml
-# says the image does NOT carry the ggml tree ("the image tag tail -b13032-101 is the only place
-# it is recorded"), so the pin in the tag is the *only* record of it -- and it was a flag with no
-# check.  Read the build_pin alias out of the commit and refuse a flag that disagrees.
-DECLARED_PIN=$(git -C "$REPO" show "$SHA:ci/lcpp_picks/PIN.toml" 2>/dev/null \
-  | awk '/^role = "build_pin"/{f=1} f && /^alias = /{gsub(/[",]/,""); print $3; exit}')
+# W1318/W1319: the pin block is the only record of the ggml tree -- the image does not carry it
+# (ci/lcpp_picks/PIN.toml says so in as many words).  Read alias/sha/tree from the commit and
+# write all three into the image ENV, so the declaration cannot be inherited from the base.
+PIN_TRIO=$(git -C "$REPO" show "$SHA:ci/lcpp_picks/PIN.toml" 2>/dev/null | awk '
+  /^\[\[pin\]\]/ { blk++ }
+  /^role[ ]*=[ ]*"build_pin"/ { want = blk }
+  want == blk && /^alias[ ]*=/ { al = $3 }
+  want == blk && /^sha[ ]*=/ { sh = $3 }
+  want == blk && /^tree[ ]*=/ { tr = $3 }
+  END { gsub(/["\r]/,"",al); gsub(/["\r]/,"",sh); gsub(/["\r]/,"",tr); print al "|" sh "|" tr }')
+[ -n "$PIN_TRIO" ] || fail "cannot read the build_pin block from ci/lcpp_picks/PIN.toml at $SHA"
+
+printf '%s\n' "$PIN_TRIO" > "$TMP/pin.trio"
+IFS='|' read -r DECLARED_PIN PIN_SHA PIN_TREE < "$TMP/pin.trio"
 [ -n "$DECLARED_PIN" ] || fail "cannot read the build_pin alias from ci/lcpp_picks/PIN.toml at $SHA"
+# the tree must be the git tree OID: 40 hex.  A 32-hex md5 here means the retired recipe crept back.
+case "$PIN_SHA" in
+  *[!0-9a-f]*|"") fail "build_pin sha '$PIN_SHA' is not lowercase hex" ;;
+esac
+[ ${#PIN_SHA} -eq 40 ] || fail "build_pin sha '$PIN_SHA' is ${#PIN_SHA} chars, not 40"
+[ ${#PIN_TREE} -eq 40 ] || fail "build_pin tree '$PIN_TREE' is ${#PIN_TREE} chars, not 40 (git tree OID; the md5-of-md5s recipe is retired, see PIN.toml tree_recipe)"
 if [ -z "$PIN" ]; then
   PIN=$DECLARED_PIN
 else
@@ -116,7 +136,8 @@ say "plan"
 cat <<EOF
   base image     $BASE
   commit         $SHA ($SHORT)
-  ggml pin       $PIN
+  ggml pin       $PIN (sha ${PIN_SHA:0:12}, tree ${PIN_TREE:0:12})
+  serve config   /data/$SERVE_CONFIG
   ROCm code      $ROCM_CODE
   upstream base  $UPSTREAM_BASE
   new tag        $IMG
@@ -149,7 +170,7 @@ say "2. stage the remote script"
 REMOTE=$(cat <<'REMOTE_EOF'
 set -eu
 BASE="$1"; IMG="$2"; TAG="${IMG#*:}"; SHA="$3"; SHORT="$4"; PIN="$5"
-ROCM_CODE="$6"; UPSTREAM_BASE="$7"; DIR="$8"
+ROCM_CODE="$6"; UPSTREAM_BASE="$7"; DIR="$8"; PIN_SHA="$9"; PIN_TREE="${10}"; SERVE_CONFIG="${11}"
 C="strata-image-build-$$"
 cleanup() { docker rm -f "$C" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -190,14 +211,37 @@ docker exec "$C" bash -lc "cat > /src/BUILD-IMAGE.json <<JSON
 JSON
 cat /src/BUILD-IMAGE.json"
 
+# W1319: LLAMA_CPP_* were inherited from the base image by every commit so far, so the newest
+# image would have claimed b12830 in ENV while its tag said b13032.  docker commit inherits CMD
+# and ENTRYPOINT too: the build container was created with `--entrypoint bash` and `-c "sleep 3600"`,
+# so every image so far defaulted to `bash -c sleep 3600` -- one that runs, stays up and serves
+# nothing.  ENV is set here;  ENTRYPOINT/CMD are set in the finalize stage below, because
+# `docker commit --change "ENTRYPOINT []"` is silently a no-op on this docker (tested four ways:
+# the empty array is dropped, the inherited ["bash"] survives).  A one-line `FROM ... ENTRYPOINT []`
+# build does clear it, so the image ends up with the same null entrypoint the running container has.
 docker commit \
+  --change "ENV LLAMA_CPP_BUILD=$PIN" \
+  --change "ENV LLAMA_CPP_SHA=$PIN_SHA" \
+  --change "ENV LLAMA_CPP_TREE=$PIN_TREE" \
   --change "LABEL strata.image.standard=\"$TAG\"" \
   --change "LABEL strata.fork.head=\"$SHORT\"" \
   --change "LABEL strata.ggml.pin=\"$PIN\"" \
   --change "LABEL strata.stack=\"$STACK\"" \
   --change "LABEL strata.rocm.version=\"$ROCM_VER\"" \
-  "$C" "$IMG" >/dev/null
+  "$C" "$IMG.tmp" >/dev/null
 docker rm -f "$C" >/dev/null; C=""
+
+# finalize: clear the inherited ENTRYPOINT and bake the production command, so `docker run <img>`
+# starts the server instead of sleeping.  Same image content, one extra layer of config.
+mkdir -p "$DIR/final"
+cat > "$DIR/final/Dockerfile" <<DOCKER
+FROM $IMG.tmp
+ENTRYPOINT []
+CMD ["bash","-lc","cd /src/terminal && exec python3 serve/server.py --engine strata --config /data/$SERVE_CONFIG --port 8090"]
+DOCKER
+docker build -q -t "$IMG" -f "$DIR/final/Dockerfile" "$DIR/final" >/dev/null 2>&1 \
+  || { echo "SELF-CHECK FAILED: finalize build failed (see $DIR/final/Dockerfile)" >&2; exit 8; }
+docker rmi "$IMG.tmp" >/dev/null 2>&1 || true
 
 # read the three claims back out of the image that was just built
 RTAG=$(docker inspect "$IMG" --format '{{index .Config.Labels "strata.image.standard"}}')
@@ -208,8 +252,27 @@ TAIL=$(printf '%s' "$TAG" | sed 's/.*-//')
 echo "tag=$TAG label=$RTAG json=$BJSON rocm=$RROCM code=$RCODE tail=$TAIL"
 [ "$TAG" = "$RTAG" ] && [ "$TAG" = "$BJSON" ] && [ "$TAIL" = "$RCODE" ] \
   || { echo "SELF-CHECK FAILED: four-way disagreement" >&2; exit 4; }
+REP=$(docker inspect "$IMG" --format '{{json .Config.Entrypoint}}')
+RENV=$(docker inspect "$IMG" --format '{{json .Config.Env}}')
+RCMD=$(docker inspect "$IMG" --format '{{json .Config.Cmd}}')
+echo "env=$RENV"
+echo "entrypoint=$REP cmd=$RCMD"
+printf '%s' "$RENV" | grep -q "LLAMA_CPP_BUILD=$PIN\"" \
+  && printf '%s' "$RENV" | grep -q "LLAMA_CPP_SHA=$PIN_SHA\"" \
+  && printf '%s' "$RENV" | grep -q "LLAMA_CPP_TREE=$PIN_TREE\"" \
+  || { echo "SELF-CHECK FAILED: image ENV does not carry the declared pin trio" >&2; exit 5; }
+printf '%s' "$RCMD" | grep -q "serve/server.py" \
+  || { echo "SELF-CHECK FAILED: image CMD does not start the server (still a build artifact?)" >&2; exit 6; }
+# W1319: CMD alone is half the argv.  The build container was created with `--entrypoint bash`,
+# and docker commit inherits it, so ENTRYPOINT=["bash"] + CMD=["bash","-lc",...] runs
+# `bash bash -lc ...` -> "cannot execute binary file", restart loop, production down.  The image
+# must carry ENTRYPOINT=[] like the container it is meant to replace.
+case "$REP" in
+  "null"|"[]"|"") ;;
+  *) echo "SELF-CHECK FAILED: ENTRYPOINT is $REP, not empty -- argv becomes ENTRYPOINT+CMD" >&2; exit 7 ;;
+esac
 echo "IMAGE_ID=$(docker inspect "$IMG" --format '{{.Id}}' | cut -c1-12)"
-echo "OK four-way identity: tag == label == json == ROCm code"
+echo "OK four-way identity: tag == label == json == ROCm code; ENV trio == PIN.toml; CMD starts the server"
 REMOTE_EOF
 )
 
@@ -220,7 +283,7 @@ scp -q "$TAR" "$HOST:$REMOTE_DIR/src.tar.gz" || fail "scp archive failed"
 
 say "3. build on $HOST"
 ssh -o BatchMode=yes -o ConnectTimeout=8 "$HOST" \
-  "bash $REMOTE_DIR/remote.sh '$BASE' '$IMG' '$SHA' '$SHORT' '$PIN' '$ROCM_CODE' '$UPSTREAM_BASE' '$REMOTE_DIR'"
+  "bash $REMOTE_DIR/remote.sh '$BASE' '$IMG' '$SHA' '$SHORT' '$PIN' '$ROCM_CODE' '$UPSTREAM_BASE' '$REMOTE_DIR' '$PIN_SHA' '$PIN_TREE' '$SERVE_CONFIG'"
 RC=$?
 if [ $RC -ne 0 ]; then
   fail "remote build failed (rc=$RC). The base image and docker state are untouched; no tag was created."

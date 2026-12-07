@@ -434,3 +434,26 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 生产镜像的第二个问题 | **记录** | 生产镜像**没有** `/src/BUILD-IMAGE.json`（W1287 之前的老镜像）⇒ D8 对它是 **REFUSE**。换容器同时解掉「无 JSON」与「pin 差一代」两条。 |
 | 必须一起看的第二个对撞 | **待换容器时做** | 镜像 pin（declared）↔ 引擎构建树 describe（actual）。现在 = b13032 ↔ b13032 **只在新镜像上成立**；生产是老镜像 b12830 ↔ 引擎 b13032。换容器后这条自然闭合，写进换容器清单。 |
 | 窗口成本 | **记录** | 0 重启 / 0 换件 / 0 停机：只重建了候选镜像与三个门脚本；生产 `0525369a0dc1`、引擎 `c4dfbecd`、config `24c2d4c1`、restarts=0 未动。 |
+
+## W1319：换容器落地 —— 一次把生产打挂 8 分钟的换件，与它换来的四条判据
+
+**换了什么**：`strata166-407` 从 `mi50-u0.2.23-1854a8ca-b12830-101` 换成 `mi50-u0.2.28-60318450-b13032-101`。
+`/src` 从 `1854a8ca` 跳到 `60318450`（旧树比引擎构建源落后 2531 提交、95 个动 `terminal/serve`）。
+**引擎件与 config 一字未动**：`c4dfbecd…` / 51,173,000 B（`/data` 是 bind）、`24c2d4c1…`。
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 首窗：生产被打挂 8 分钟 | **事故，已回滚** | 17:38:5x 停旧容器 → 新容器 `exit 126`、**restarts=16** → 17:45:59 回滚起旧容器 → 17:46:49 健康。**不可用约 8 分钟**。第二次 17:49:19 停 → 17:50:15 就绪，**56 s**。 |
+| 根因 | **镜像继承** | `docker commit` 同时继承构建容器的 `ENTRYPOINT=["bash"]` 与 `CMD=["-c","sleep 3600"]`。W1287 以来**每个镜像的裸跑命令都是 `bash -c sleep 3600`**（起来、常驻、什么都不做）；我把 Cmd 换成生产命令后，argv 变成 `bash` + `bash -lc …` ⇒ `cannot execute binary file`。 |
+| 我的门为什么放它过 | **只判了半边** | W1319 刚加的「镜像自解释」是 `"serve/server.py" in " ".join(argv)` —— 子串判断。`bash bash -lc "...serve/server.py..."` **含有**这个字符串，所以它为一个起不来的镜像判了 PASS。改成按位置：`argv[0] ∈ sh/bash`、`argv[1] ∈ {-c,-lc,-cl}`、脚本必须是 `argv[2]`（或 exec form 是 `python3`+脚本）。 |
+| `--change "ENTRYPOINT []"` | **空操作（四法实测）** | 双引号/单引号/放在 CMD 前后，四种写法全无效——空数组被丢弃，继承的 `["bash"]` 留下。只有 Dockerfile `FROM x` + `ENTRYPOINT []` 能清（实测 `ep=null`）。构建器改为：commit 到 `$IMG.tmp` → 一行 Dockerfile finalize（`ENTRYPOINT []` + 生产 CMD）→ build → `rmi` tmp。 |
+| `--serve-config` 必填 | **DONE** | CMD 里的 config 名是部署参数，但仍不给默认值——W1317 的 `u0.2.23` 默认值就是那么骗过来的。 |
+| ENV 三字段 | **DONE** | 此前 `LLAMA_CPP_BUILD` 一直从 base 继承：新镜像 tag 说 `b13032`、ENV 会说是 `b12830`，而 ENV 才是容器**运行时报出来的那个值**。现在 `BUILD/SHA/TREE` 从 `$SHA:ci/lcpp_picks/PIN.toml` 读、`docker commit --change` 写、readback 断言。 |
+| 树指纹口径 | **CORRECTION（P1460）** | 旧口径 `find . -type f \| sort \| xargs md5sum \| md5sum` **不是内容的函数**：`ggml13032` 是 git worktree，`.git` 是 62 字节指针文件（写着宿主路径），含它 `8eeea70f…`、排除它 `f8c46f7e…` —— 同一个 HEAD 两个指纹。跨机不可比（tarball 建的树永远对不上 worktree）。改 `LLAMA_CPP_TREE` = git tree OID `7ad522c7…`（`PIN.toml` 的 `tree` 字段本就是它；40 位 OID 与 32 位 md5 此前**从未对撞过**）。 |
+| 换件判据 | **CORRECTION（P1462）** | 准备了 3 条温度 0 的配对请求，换后 2/3 文本相同；但**同一容器热态连跑两轮也不同**（zh r1≠r2、code r1≠r2，reasoning 93 vs 59）。⇒ 这台引擎的贪心输出本身不逐字可复现，「同 prompt 同文本」既不能证明相同也不能证明不同。判据改为：引擎 md5+size 三方一致、权重账目行逐字、`engine started` 参数行逐字、若干 prompt 语义正确。 |
+| 换成的证据 | **四条** | ①容器内 `/src/terminal/serve/server.py` md5 `4982738b` = 主线 60318450 树（旧 `79988036`）、`runconfig.py` `effacb2d` 同；②引擎 `c4dfbecd` / 51,173,000 B 前后同；③`engine started` 那行 **36 个参数逐字相同** ⇒ 新 serve 生成的引擎命令行一字未变；④权重账目 `499 native projection matrices, 3619.14 MiB` 逐字相同。 |
+| 一处**预期内**的小差 | **记录** | expert cache **8389 → 8386 slots**（`25.98 → 25.97 GiB free`）：引擎按「此刻空闲显存」定槽数，新 serve 父进程驻留不同 ⇒ 差 3 槽 ≈ 10 MiB。不是参数变了。 |
+| 重启后第一发会跑飞 | **测量坑** | 换完首发 zh 回答空（`completion 96 tokens` 全是 reasoning，撞 `max_tokens`），第二发起恢复正常（29 reasoning）。旧规矩「重启丢前 2 个请求」在新 serve 上仍成立。 |
+| 配置面 | **0 变化** | 容器 env 10 项（镜像面）与 config 的 13 项 env 分工未变；`runconfig.load()` 吃生产 config 13 键全过（换之前先验过）。 |
+| 回滚路径 | **一条命令级** | 旧容器**停着保留**为 `strata166-407.pre-w1319b`（`0525369a0dc1`）：`docker stop` 新的 → `docker rename` 两个 → `docker start` 旧的，实测 55 s 恢复。 |
+| 窗口成本 | **记录** | 两次换件：**8 分钟（事故）+ 56 秒（成功）**。引擎 0 次换、config 0 次改、回滚件未动。 |

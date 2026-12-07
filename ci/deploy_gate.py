@@ -342,6 +342,106 @@ def image_verdict(repo_tags, passed_image, label_std, bi_std):
     return True, "tag == image_tag_standard == label = %s" % tag
 
 
+def pin_block(pintoml):
+    """The build_pin block of a PIN.toml: {alias, sha, tree}.  Empty dict if unreadable."""
+    blocks, blk = [], None
+    for line in (pintoml or "").splitlines():
+        t = line.strip()
+        if t.startswith("[[pin]]"):
+            blk = {}
+            blocks.append(blk)
+        elif blk is not None and "=" in t and not t.startswith("#"):
+            k = t.split("=")[0].strip()
+            if k in ("role", "alias", "sha", "tree"):
+                blk[k] = t.split("=", 1)[1].strip().strip('"')
+    for b in blocks:
+        if b.get("role") == "build_pin":
+            return {k: v for k, v in b.items() if k != "role"}
+    return {}
+
+
+def env_pin_verdict(env_list, pin):
+    """D8: the image ENV triplet must equal PIN.toml's build_pin, field by field.
+
+    W1319: until now docker commit inherited LLAMA_CPP_* from the base image, so an image could
+    carry b13032 in its tag and b12830 in its ENV -- and nothing looked.  The ENV is the value a
+    running container reports, so it is the one a person reads first.
+    """
+    if not pin:
+        return False, "镜像内 PIN.toml 读不到 build_pin 块"
+    want = {"LLAMA_CPP_BUILD": pin.get("alias", ""),
+            "LLAMA_CPP_SHA": pin.get("sha", ""),
+            "LLAMA_CPP_TREE": pin.get("tree", "")}
+    bad = [(k, v) for k, v in want.items() if not v]
+    if bad:
+        return False, "PIN.toml 的 build_pin 缺字段: %s" % ", ".join(k for k, _ in bad)
+    got = {}
+    for e in (env_list or []):
+        if "=" in e:
+            k, v = e.split("=", 1)
+            got[k] = v
+    diff = ["%s 镜像=%s 册=%s" % (k, got.get(k, "(无)")[:16], v[:16])
+            for k, v in want.items() if got.get(k) != v]
+    if diff:
+        return False, "ENV 与 PIN.toml 不符：" + "；".join(diff)
+    return True, "ENV 三字段 == PIN.toml（%s / %s / %s）" % (
+        want["LLAMA_CPP_BUILD"], want["LLAMA_CPP_SHA"][:12], want["LLAMA_CPP_TREE"][:12])
+
+
+def _argv_part(x):
+    if isinstance(x, list):
+        return [str(i) for i in x]
+    if x is None:
+        return []
+    try:
+        v = json.loads(x or "[]")
+    except (ValueError, TypeError):
+        return None
+    if v is None:
+        return []
+    return [str(i) for i in v] if isinstance(v, list) else None
+
+
+def cmd_serves(cmd_json, ep_json=None):
+    """D8: what a bare `docker run <img>` actually execs must start the server, not sleep.
+
+    Every image built before W1319 inherited the build container's CMD -- `bash -c "sleep 3600"`.
+    Such an image runs, stays up, passes `docker ps`, and serves nothing; the failure then looks
+    like a broken engine at deploy time instead of a broken image at build time.
+
+    W1319, ten minutes after writing the Cmd-only version: CMD is half the argv.  The build
+    container was created with `--entrypoint bash`, commit inherits it, so the first candidate
+    image shipped ENTRYPOINT=["bash"] + CMD=["bash","-lc","...serve/server.py..."] and every
+    start ran `bash bash -lc ...` -> "cannot execute binary file", a restart loop, production
+    down for seven minutes.  A check that reads one half of an argv is a check that can pass on
+    a container that cannot start.
+    """
+    cmd = _argv_part(cmd_json)
+    ep = _argv_part(ep_json) if ep_json is not None else []
+    if cmd is None:
+        return False, "Cmd 不可解析"
+    if ep is None:
+        return False, "Entrypoint 不可解析"
+    argv = ep + cmd
+    if not argv:
+        return False, "ENTRYPOINT 与 CMD 都是空，裸跑什么都不做"
+    joined = " ".join(argv)
+    # Positional, not substring: `bash bash -lc "...serve/server.py..."` CONTAINS the string and
+    # starts nothing.  The script has to be the argument of the first -c/-lc, in the argv that
+    # docker will actually exec.
+    SH = ("bash", "sh", "/bin/bash", "/bin/sh", "/usr/bin/bash", "/usr/bin/sh")
+    if len(argv) >= 3 and argv[0] in SH and argv[1] in ("-c", "-lc", "-cl") \
+            and "serve/server.py" in argv[2]:
+        return True, "argv 启动服务（%s …）" % " ".join(argv[:2])[:40]
+    if argv[0] in ("python3", "python") and any("serve/server.py" in a for a in argv):
+        return True, "argv 直接起服务（exec form）"
+    if "sleep" in joined:
+        return False, ("argv 仍是构建产物（%s）—— 裸跑这个镜像会起来了但什么都不做"
+                       % joined[:70])
+    return False, ("argv 起不了服务：ENTRYPOINT=%s CMD=%s（脚本必须是第一个 -c/-lc 的参数）"
+                   % (ep or "[]", cmd or "[]"))
+
+
 def check_d8(image, add, add_na):
     """D8 镜像身份（W1167 P873 / P1323）：tag == /src/BUILD-IMAGE.json.image_tag_standard
     == label strata.image.standard，且 tag 尾段 == 镜像内 /opt/rocm/.info/version 的版本码。
@@ -360,6 +460,11 @@ def check_d8(image, add, add_na):
     # the PIN.toml the image *does* carry: tag and hand-written label can both be wrong together,
     # the file inside the image cannot follow a flag.
     rc5, pintoml = live("docker run --rm --entrypoint cat %s /src/ci/lcpp_picks/PIN.toml" % q)
+    # W1319: the two surfaces docker commit inherits silently -- ENV (the pin the container
+    # reports) and CMD (what a bare run does).  Both were wrong in every image built so far.
+    rc6, envjson = live("docker inspect %s --format '{{json .Config.Env}}'" % q)
+    rc7, cmdjson = live("docker inspect %s --format '{{json .Config.Cmd}}'" % q)
+    rc8, epjson = live("docker inspect %s --format '{{json .Config.Entrypoint}}'" % q)
 
     def _json(s):
         s = (s or "").strip()
@@ -412,6 +517,11 @@ def check_d8(image, add, add_na):
         else:
             add(vok, "D8 镜像身份", vdet + "；ROCm 码 %s == 镜像 %s；pin %s == 镜像内 PIN.toml"
                 % (mtail.group(1), rocmv.strip(), tag_pin))
+            ok_e, det_e = env_pin_verdict(_json(envjson) if rc6 == 0 else None, pin_block(pintoml))
+            add(ok_e, "D8 pin 声明面", det_e)
+            ok_c, det_c = cmd_serves(_json(cmdjson) if rc7 == 0 else None,
+                                     _json(epjson) if rc8 == 0 else None)
+            add(ok_c, "D8 镜像自解释", det_c)
 
 
 def self_test():
@@ -514,6 +624,22 @@ def self_test():
     cases += [
         ("D8 三方一致", lambda: image_verdict(["img:std-103"], "img:std-103", "std-103", "std-103")[0], True),
         ("D8 tag 与 json 不符", lambda: image_verdict(["img:std-103"], "img:std-103", "std-103", "std-102")[0], False),
+        # W1319: ENV and CMD are inherited by docker commit and were wrong in every image built
+        # before this round, so both get a positive and a negative of their own.
+        ("D8 ENV 三字段一致", lambda: env_pin_verdict(
+            ["LLAMA_CPP_BUILD=b13032", "LLAMA_CPP_SHA=" + "a" * 40, "LLAMA_CPP_TREE=" + "b" * 40],
+            {"alias": "b13032", "sha": "a" * 40, "tree": "b" * 40})[0], True),
+        ("D8 ENV 抄了 base（tag 说 b13032、ENV 说 b12830）", lambda: env_pin_verdict(
+            ["LLAMA_CPP_BUILD=b12830", "LLAMA_CPP_SHA=" + "a" * 40, "LLAMA_CPP_TREE=" + "b" * 40],
+            {"alias": "b13032", "sha": "a" * 40, "tree": "b" * 40})[0], False),
+        ("D8 CMD 起服务", lambda: cmd_serves('["bash","-lc","cd /src/terminal && exec python3 serve/server.py --port 8090"]')[0], True),
+        ("D8 CMD 仍是 sleep 3600", lambda: cmd_serves('["-c","sleep 3600"]')[0], False),
+        # the real failure of W1319: a good Cmd behind an inherited Entrypoint is a broken argv
+        ("D8 ENTRYPOINT=bash 拼在 Cmd 前面", lambda: cmd_serves(
+            '["bash","-lc","exec python3 serve/server.py --port 8090"]', '["bash"]')[0], False),
+        # the parsed form is what check_d8 actually hands over; testing only the string form let a
+        # TypeError through to production once (W1319).
+        ("D8 CMD 传入已解析列表", lambda: cmd_serves(["bash", "-lc", "exec python3 serve/server.py"])[0], True),
         ("D8 label 缺失", lambda: image_verdict(["img:std-103"], "img:std-103", None, "std-103")[0], False),
         ("D8 json 缺失", lambda: image_verdict(["img:std-103"], "img:std-103", "std-103", None)[0], False),
         ("D8 tag 不在 RepoTags", lambda: image_verdict(["img:std-103"], "img:std-104", "std-104", "std-104")[0], False),
