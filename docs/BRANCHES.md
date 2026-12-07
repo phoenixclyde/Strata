@@ -195,3 +195,14 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 净室重编复现 ×2 | **DONE** | 在 `96d6c527b` 与 `9b3bb6286` 上各开**新 worktree + 新 build 目录**重编（同配方、ggml=b13032）：分别得 `c4dfbecd`（在产件）与 `833c2ae4`（候选件），都是 `errors=0`、51,173,000 B、与手上件**逐位相同**。⇒ 两件引擎现在都能「由仓库重建」，配方行不再是自述。 |
 | runner 镜像 | **DONE** | `~ghrunner/mirror/Strata.git` 的 `gfx906/mi50` 由 `037ff64a2` 推进到 `630cbb450`（= 当时的远端头）。通路：albus 从远端取到 `~/w1303/src` → `git bundle` 到 `/tmp`（644）→ `sudo -u ghrunner git fetch <bundle>`；ghrunner 对 github.com 无 egress，bundle 是唯一路。**踩坑**：第一次 bundle 取的是 src 里过期的本地分支，`+refs/heads/trunk:…` 是**强制**更新，把镜像从 `037ff64a2` **倒退**到 `9b3bb6286`；靠刷前/刷后各打一次 `rev-parse` 才发现，随即用正确 sha 重建 bundle 修正。⇒ 规程补两条：刷前 `merge-base --is-ancestor <旧头> <新头>` 断言不倒退，刷后再比对一次。 |
 | `Checks` workflow 的平台侧故障 | **OPEN（与本项目门无关）** | dispatch `check.yml` 后 14 个 hosted job 在 2 s 内 `Set up job: failure`、2 个 `macos-15` 一直 queued；同一时刻 `Downstream gate` 在 `ubuntu-latest` 上 9 步全绿。⇒ 是 `Checks` 自己的 runner 面问题，不影响 D7 依赖的静态门。该次 run 已 cancel。 |
+
+## W1304：GPU 门转绿、`--draft-tap` 按源码结案、`--draft-conf` 三臂无收益
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| GPU 门恢复绿 | **DONE** | run **47826717661**（`workflow_dispatch`，sha `d8828e8a4`）**success**：`Checkout source is canonical` 绿（镜像已含该 sha）、checkout、device sanity、tooling syntax、**engine compiles (HIP, gfx906) 绿**。上一次 GPU 门成功是 11-30；12-01 的两次都是第 1 步（镜像不含 sha）就失败。⇒ **Downstream gate 与 GPU gate 在主线头上首次同时为绿**。 |
+| `--draft-tap` 结案（按源码，不烧窗口） | **REJ** | `tap_plan.hpp`：`output` 是「every pinned pack was measured with (incoai/Qwen3.8-Flash-Next-DFlash2)」，`block-input` 是「RadixArk Qwen4-35B-A3B-DFlash2 与 SGLang DFLASH 训练用的」。在产 pack 头实读 `cfg source incoai/Qwen3.8-Flash-Next-DFlash2_a22a1744`、`cfg taps 5,15,25,35,45` ⇒ 我们的 pack 训练在 `output`，换 `block-input` 是喂它没见过的张量。 |
+| 诊断数据其实一直在盘上 | **DONE（纠正上一轮误读）** | 引擎 stderr 不落 `docker logs`（那里只有 serve 的 `[strata] …`），而是 `cfg["log"]` = `/data/strata-qwen38flash-udq4kxl-v2.log`。`STRATA_SPEC_DEPTH=1` / `STRATA_DECODE_TIMING=1` 都在生效：日志里有 **3024 条 spec-depth、3016 条 decode-timing**。上一轮「生产不打印 spec depth」的结论作废。 |
+| 生产投机画像（352,398 窗口） | **记录** | 逐深度条件接受率 d0 **68.07%**、d1 74.67%、d2 80.62%、d3 85.17%、d4 **88.37%**；只有 38% 的窗口活到 d1、5.8% 到 d4；平均 3.1 tested / 2.24 accepted = **2.24 tokens/window**。深位比首位更容易被接受（存活者偏差）。 |
+| `--draft-conf` 三臂 A/B | **REJ（判据有效，真的没差别）** | 只改 `user_args` 里的 `--draft-conf`，丢 2 warmup、n=6：P0 0.70 → **11.51 ms/tok**（CV 1.31%，86.90 tok/s）；C40 0.40 → 11.45（CV 1.22%，87.34）；C25 0.25 → 11.52（CV 0.67%，86.83）。Δ = −0.51% / +0.07%，判据 2×CV = **2.62%** ⇒ 双双带内。窗口确实变宽（avg T 4.60→5.10→5.29，tokens/window 4.92→5.33）但墙钟不动 ⇒ **验证成本随窗口近似线性，宽度不是杠杆**。 |
+| 窗口成本 | 记录 | 3 次起停（P0 不重启；C40/C25 各一次；恢复一次），ready 51–52 s，生产停机 **21:11:04→21:17:42 ≈ 6 min 38 s**。配置 md5 全程回到 `4c687616`，引擎仍 `c4dfbecd`。 |
