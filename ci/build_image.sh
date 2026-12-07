@@ -72,10 +72,23 @@ done
 
 [ -n "$BASE" ] || { echo "--base is required" >&2; usage; }
 [ -n "$HEAD" ] || { echo "--head is required" >&2; usage; }
-[ -n "$PIN" ]  || { echo "--pin is required (the ggml pin, e.g. b12830)" >&2; usage; }
+# W1318: --pin is optional; it is read from the commit and only checked when given.
 [ -n "$ROCM_CODE" ] || { echo "--rocm-code is required (101 for ROCm 10.1)" >&2; usage; }
 
 SHA=$(git -C "$REPO" rev-parse --verify "$HEAD^{commit}" 2>/dev/null) || fail "no such commit: $HEAD"
+# W1318: the same failure mode as the u segment, one field to the right.  ci/lcpp_picks/PIN.toml
+# says the image does NOT carry the ggml tree ("the image tag tail -b13032-101 is the only place
+# it is recorded"), so the pin in the tag is the *only* record of it -- and it was a flag with no
+# check.  Read the build_pin alias out of the commit and refuse a flag that disagrees.
+DECLARED_PIN=$(git -C "$REPO" show "$SHA:ci/lcpp_picks/PIN.toml" 2>/dev/null \
+  | awk '/^role = "build_pin"/{f=1} f && /^alias = /{gsub(/[",]/,""); print $3; exit}')
+[ -n "$DECLARED_PIN" ] || fail "cannot read the build_pin alias from ci/lcpp_picks/PIN.toml at $SHA"
+if [ -z "$PIN" ]; then
+  PIN=$DECLARED_PIN
+else
+  [ "$PIN" = "$DECLARED_PIN" ] || fail "pin '$PIN' disagrees with the commit ($SHA declares $DECLARED_PIN in ci/lcpp_picks/PIN.toml); the tag would name a tree the engine was not built on"
+fi
+
 
 # W1317: the "u" segment is the upstream live release the commit is built on, and r50's naming
 # rule forbids taking it from the base image (that is how a tag ends up claiming 0.2.23 while the
