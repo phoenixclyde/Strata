@@ -1,0 +1,10 @@
+name: W1303 smoke
+on:
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: [self-hosted, gfx906]
+    steps:
+      - name: say something
+        run: |
+          echo "smoke ok on $(hostname) at $(date -u +%FT%TZ)"
