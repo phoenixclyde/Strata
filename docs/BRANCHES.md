@@ -457,3 +457,16 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 配置面 | **0 变化** | 容器 env 10 项（镜像面）与 config 的 13 项 env 分工未变；`runconfig.load()` 吃生产 config 13 键全过（换之前先验过）。 |
 | 回滚路径 | **一条命令级** | 旧容器**停着保留**为 `strata166-407.pre-w1319b`（`0525369a0dc1`）：`docker stop` 新的 → `docker rename` 两个 → `docker start` 旧的，实测 55 s 恢复。 |
 | 窗口成本 | **记录** | 两次换件：**8 分钟（事故）+ 56 秒（成功）**。引擎 0 次换、config 0 次改、回滚件未动。 |
+
+## W1320：llama.cpp 在不在关键路径上，它在哪，为什么不在 third_party
+
+| 问题 | 答案（本轮全部用机械证据判，不靠推断） |
+|---|---|
+| **还在发挥作用吗** | **在，而且是编译期就嵌进引擎的**。生产件 `c4dfbecd…` 里有 **726 个 `ggml_*` 符号**、**2969 个 `mul_mat_q\|mmq`**、**2661 处 `ggml_cuda_mm_id_tile_spec`**。ggml-base/ggml-cpu 以静态库链入（build.ninja 里 **54 个 ggml TU**），ggml-cuda 的 MMQ 是**头文件包含进引擎自己的 TU**：`engine/src/prefill/a1b_inst_*.cu` 十份 `#include "mmq.cuh"` 把 `mul_mat_q<T,N>` 模板实例化进引擎，`engine/src/kernels/cuda/native_*.cu` 另有 12 份引用 `ggml-cuda/` 头。 |
+| **现在在哪** | `/home/albus/w1303/ggml13032`（git worktree，HEAD `845648f8`。b13032，`.git` 指向 `/home/albus/llm/lcpp-b12830b`），构建时**只读挂到容器 `/ggml`**（`-v $GG:/ggml:ro` + `-DSTRATA_GGML_DIR=/ggml`）。**判定不是猜的**：`build_13032/strata` 的 md5 = `c4dfbecd…` = 生产件。 |
+| **为什么不在 third_party** | 上游在 `3e26b4e15`「remove llama.cpp's MMQ build path and the vendored ggml-cuda (own-stack step 10)」把 `third_party/strata-ggml` **删了**；我们在 `819f7e996`（r63）为 MMQ 桥**加回来**，冻在 b11062。而 `engine/src/prefill/moe_mmq.cu` 要 b12361 引入的 `ggml_cuda_mm_id_tile_spec` ⇒ `strata_ggml_require_mmq_abi()` 配置期 FATAL，**强制 CUDA/HIP 构建传 `-DSTRATA_GGML_DIR`**。把 vendored 刷新到 b12361+ = R101，一直没做。 |
+| 两棵树的差别有多大 | `ggml13032` 与 `llama77`（`build.sh` 默认 `GG`）的 `ggml/` 子树：`diff -rq` **118 处**，其中 **85 个是编译面文件**（`mmq-few.cuh`、`quantize.cuh`、`ggml-cuda.cu`…）。实证：`build1`（默认 GG）产出 `833c2ae4…`，**同样 51,173,000 B、字节不同** ⇒ ggml 的内容确实决定机器码。 |
+| 新门 | `ci/ggml_home.py`：G1 构建图的 ggml 根（**不是 CMakeCache**，那个缓存被一次没出图的 configure 覆盖成字面量 `${GG:-/home/albus/w1302/llama77}`）经宿主映射后 HEAD 必须 == PIN.toml；**G1c `<build>/strata` md5 == 生产件**；G2 `third_party` 两个标记同指一棵；G3 引擎符号数；G4 布局（在仓库外 = WARN，R101 目标）。接 `round_gate --status`（166 PASS）/`--ci`（显式 SKIP）。 |
+| R101 拆解 | `engine/third_party/strata-ggml/REFRESH_MANIFEST.tsv`：**131 路径 = 95 个 b13032 里有（可覆盖）+ 35 个下游新增**（`ggml-cuda-tq/` 32 个 TQ 变体 MMQ、`ggml-cpu/iqp.{cpp,h}`、`strata-quant-common.h`）+ `UPSTREAM.md`。归属写进 `engine/third_party/README.md`（四层表）。完成判据 = G4 变 PASS。 |
+| 顺带两处陈旧 | ①166 的 `pr/strata-fork` 停在 `04a9b47efe`（落后 4 轮，PIN.toml 里连 `build_pin` 块都没有）→ 已快进到 r95；②166 上 `round_gate --status` **从来跑不完整**（`ci/` 只镜像了 5 个文件，缺 6 个门 + 钩子）→ P1464。 |
+| 窗口成本 | **0 重启 / 0 换件 / 0 停机**：本轮只读生产件与构建目录，引擎 `c4dfbecd`、config `24c2d4c1`、restarts=0 未动。 |

@@ -51,7 +51,9 @@ DEFAULT_TAGS = os.environ.get("STRATA_RELEASE_TAGS",
 BASELINE = HERE / "ledger_check_baseline.tsv"
 
 ROUND_RE = re.compile(r"^\s*W(\d{3,4})\b", re.M)
-PATH_RE = re.compile(r"(?:^|[\s(（])((?:deploy|docs|ci|albus|tools|pr)/[\w./-]+\.\w+)")
+# W1320: engine/ was missing from this list, so a ref to engine/third_party/... was counted as
+# "no path pointer" even though it is the most resolvable kind of pointer there is.
+PATH_RE = re.compile(r"(?:^|[\s(（])((?:deploy|docs|ci|albus|tools|pr|engine|terminal|app)/[\w./-]+\.\w+)")
 
 
 # ---------------------------------------------------------------- reading

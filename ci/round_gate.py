@@ -95,6 +95,7 @@ def ci():
     # runs on synthetic fixtures here (a GitHub runner has no ledger); the real run is in
     # status(), which is the 166 path, and prints SKIP rather than a silent pass when the ledger
     # is not where it should be.
+    print("  GGML_HOME: SKIP (needs the 166 host paths; run with --status on 166)")
     lc = run([PY, str(HERE / "ledger_check.py"), "--self-test"])
     if lc.returncode != 0:
         fails.append("ledger_check --self-test: " + (lc.stdout + lc.stderr).strip().replace("\n", " | "))
@@ -143,6 +144,24 @@ def status():
         print("  remote HEAD == local HEAD: %s" % same)
         if not same:
             fails.append("origin tip differs from local HEAD (not pushed / different default branch)")
+    # W1320: which ggml tree the shipped engine was compiled against, and whether the markers
+    # inside engine/third_party/ tell the truth about it.  Runs on 166 only (it reads host paths);
+    # the CI runner prints SKIP rather than pretending it checked.
+    # ROOT is the directory that holds ci/.  On 166 that is /home/albus/strata166, which is NOT the
+    # repo (the repo checkout is pr/strata-fork) -- so --repo must come from the same variable the
+    # ledger check uses, or ggml_home reads a PIN.toml that does not exist and reports FAIL for the
+    # wrong reason.  W1320: caught on the first --status run.
+    _repo = os.environ.get("STRATA_LEDGER_REPO") or str(ROOT)
+    gh = run([PY, str(HERE / "ggml_home.py"), "--repo", _repo,
+              "--build", os.environ.get("STRATA_GGML_BUILD", "/home/albus/w1303/build_13032"),
+              "--ggml-host", os.environ.get("STRATA_GGML_HOST", "/home/albus/w1303/ggml13032"),
+              "--engine", os.environ.get("STRATA_PROD_ENGINE",
+                                         "/home/albus/strata166/data/bin/strata-0.1.75.2-w1303-c4dfbecd")])
+    if gh.returncode != 0:
+        fails.append("ggml_home: " + (gh.stdout + gh.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + gh.stdout.strip().splitlines()[-1])
+
     # W1315: the real completeness run.  Required here, because this is the machine that owns the
     # ledger -- an absent ledger on 166 is a failure, not a skip.
     led = os.environ.get("STRATA_LEDGER", "/home/albus/strata166/deploy/PROGRESS.tsv")
