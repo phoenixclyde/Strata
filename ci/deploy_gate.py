@@ -355,6 +355,11 @@ def check_d8(image, add, add_na):
     rc2, tags = live("docker inspect %s --format '{{json .RepoTags}}'" % q)
     rc3, bi = live("docker run --rm --entrypoint cat %s /src/BUILD-IMAGE.json" % q)
     rc4, rocmv = live("docker run --rm --entrypoint cat %s /opt/rocm/.info/version" % q)
+    # W1318: the pin segment of the tag is the ONLY place the ggml tree is recorded -- the image
+    # does not carry it (ci/lcpp_picks/PIN.toml says so in as many words).  So compare the tag to
+    # the PIN.toml the image *does* carry: tag and hand-written label can both be wrong together,
+    # the file inside the image cannot follow a flag.
+    rc5, pintoml = live("docker run --rm --entrypoint cat %s /src/ci/lcpp_picks/PIN.toml" % q)
 
     def _json(s):
         s = (s or "").strip()
@@ -384,8 +389,29 @@ def check_d8(image, add, add_na):
     elif mtail.group(1) != code:
         add(False, "D8 镜像身份", vdet + "；ROCm 码不符：tag 尾段 %s ≠ 镜像 ROCm %s（应写 %s）" %
             (mtail.group(1), rocmv.strip(), code))
-    else:
-        add(vok, "D8 镜像身份", vdet + "；ROCm 码 %s == 镜像 %s" % (mtail.group(1), rocmv.strip()))
+    elif True:
+        # r50 的 tag 第二段：mi50-u<上游>-<sha8>-<pin>-<rocm码>，pin 是倒数第二段。
+        seg = image.rsplit(":", 1)[-1].split("-") if image else []
+        tag_pin = seg[-2] if len(seg) >= 2 else ""
+        declared = ""
+        if rc5 == 0:
+            f = False
+            for line in (pintoml or "").splitlines():
+                if line.strip().startswith('role = "build_pin"'):
+                    f = True
+                elif f and line.strip().startswith("alias ="):
+                    declared = line.split("=", 1)[1].strip().strip('"')
+                    break
+        if not declared:
+            add(False, "D8 镜像身份", vdet + "；tag 的 pin 段无从判：镜像内 /src/ci/lcpp_picks/PIN.toml "
+                                          "读不到 build_pin（rc=%s）" % rc5)
+        elif tag_pin != declared:
+            add(False, "D8 镜像身份", vdet + "；tag pin 不符：tag 写 %s，镜像内 PIN.toml 声明 %s "
+                                          "（镜像不带 ggml，tag 是它唯一的记录 —— 写错就无从追）"
+                % (tag_pin, declared))
+        else:
+            add(vok, "D8 镜像身份", vdet + "；ROCm 码 %s == 镜像 %s；pin %s == 镜像内 PIN.toml"
+                % (mtail.group(1), rocmv.strip(), tag_pin))
 
 
 def self_test():
