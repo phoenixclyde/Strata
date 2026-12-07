@@ -564,3 +564,44 @@ D20 = 现役 argv + `--deterministic` + share=0（pcie 仍 0.20）；D1 = D20 �
 **决定**：不采用 `--deterministic` 当 A/B 底板——它买不到确定性，还要么 +3%（带内边缘）、要么 +17%。
 下一个候选是 `--draft-tap output|block-input`（投机链的输入取哪一层），判据用 serve 收尾时打印的
 `spec depth: accepted/tested` 与 ms/token 一起看。
+
+### W1303 续 5：一条「配置位开、操作位关」的 CI，和它挡住的那道门
+
+**D7 红了六天，不是我们没交证据，是产生证据的那条流水线停了。** 时间线：最后一条 push run 是
+`46647382109`（2026-12-01T12:33:54Z，`3a5739012`）。此后 12-06/12-07 的每一次 push——接合提交、
+两批台账、以及专为测试触发器推的 `ci/w1303-probe`——一条 run 都没有。而同期的 `Upstream watch`
+（schedule）还能跑到 12-04，`Dependency scan` 到 11-30：不是 Actions 整体挂了，是**逐步停摆**。
+
+**判定它「被停用」的证据不是那句报错，是四个互相独立的观察：**
+1. `POST /repos/…/actions/workflows/<wf>/dispatches` 对**每一个** workflow 都回
+   `422 {"message":"Actions has been disabled for this repository."}`；
+2. `GET /repos/…/actions/permissions` 同时回 `{"enabled": true, "allowed_actions": "all", "sha_pinning_required": true}`，
+   而 `PUT {"enabled": true}` 回 204 之后 dispatch **仍然** 422——**配置位是开的，操作位是关的**，API 改不动；
+3. 一个只有 `echo` 一行的 smoke workflow 被正常索引（`state=active`），触发它同样 422 ⇒ 与我们的
+   workflow 文件无关（顺手否掉「YAML 有问题」：19 个 workflow 全部 `safe_load` 通过）；
+4. 父仓库 `Niko1221/Strata` 公开、未停用、40k+ run 正常 ⇒ 账号与上游都没事。
+
+**恢复之后第一件事是证明它真恢复了**，不是「dispatch 返回 204 就算」。所以先 dispatch 主线静态门
+（run 47824213142，9 步真跑、success），再推一个 `ci/**` 下的单文件探针提交（run **47825195825**，
+`event=push`、success）——**push 触发器也回来了**。这条探针值得留着：判断「push 触发是否恢复」不能推
+一个已存在的提交，因为那样的推送里没有新提交，天生不会建 run（第一次推 `ci/retro/*` 分支静默无反应，
+我一度误读成触发器还没恢复）。
+
+**D7 怎么绿的。** 沿用 W1048 立下的 `ci/retro/*` 形态：分支指向**构建 sha 本身**，在它上面 dispatch
+静态门，run 的 `head_sha` 就是那个 sha。两次都 9 步真跑：`96d6c527b` → 47824665748，
+`9b3bb6286` → 47824680084。账上补 `CI_RUNS.tsv` 三行、`REBUILD_RECIPE.tsv` 两行，并把 12-01→12-07 的
+断档原因写进表里（后来人看到六天空白，得知道那是平台停摆，不是没人管）。重跑 `deploy_gate`：
+**DEPLOY_GATE: PASS**，`D7 = 96d6c527b… -> run 47824665748 success`。
+
+**顺手把「可重建」从自述变成实测。** 两个 sha 各开新 worktree、新 build 目录重编，得到 `c4dfbecd`
+（在产）与 `833c2ae4`（候选），都是 `errors=0`、51,173,000 B、与手上件逐位相同。这是 `c4dfbecd` 的
+第 4 次独立复现（build1 / b13032 交叉 / 本次净室 / 833c2ae4 那次），配方表里那两行现在有实测背书，
+D7 查表查到的 sha 是「重编能复现的 sha」，不是「某个目录里写着的 sha」。
+
+**一条新踩的坑。** 刷 runner 镜像时 `git fetch <bundle> +refs/heads/X:refs/heads/gfx906/mi50` 里的 `+`
+是**强制**更新：bundle 里取了一个过期的本地分支，镜像于是从 `037ff64a2` 被**倒退**到 `9b3bb6286`。
+发现它靠的是刷前刷后各打一次 `rev-parse`。⇒ 刷镜像的规程补两条：先
+`merge-base --is-ancestor <旧头> <新头>` 断言不倒退，刷完再比对一次；bundle 里的 ref 名不能想当然。
+
+**状态。** 生产仍是 `c4dfbecd`（未换），`833c2ae4` 作为候选留在 `/data/bin`——它只改 `usage()` 的一个
+字符，要装机仍需它自己的 D3/D4 窗口，本轮不开窗口。
