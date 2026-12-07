@@ -11,6 +11,7 @@ nothing *called* them at the end of a round.  This script is the caller.
   python3 ci/round_gate.py --status            # 166: pushed? tree clean? artifacts? port status?
 """
 import argparse
+import os
 import pathlib
 import subprocess
 import sys
@@ -89,6 +90,16 @@ def ci():
         fails.append("selftest_pin.py: " + (sp.stdout + sp.stderr).strip().replace("\n", " | "))
     else:
         print("  " + sp.stdout.strip().splitlines()[-1])
+    # W1315: the ledger had no completeness gate, so a round that was never written in did not
+    # make the denominator grow and the completion rate stayed self-consistent.  The self-test
+    # runs on synthetic fixtures here (a GitHub runner has no ledger); the real run is in
+    # status(), which is the 166 path, and prints SKIP rather than a silent pass when the ledger
+    # is not where it should be.
+    lc = run([PY, str(HERE / "ledger_check.py"), "--self-test"])
+    if lc.returncode != 0:
+        fails.append("ledger_check --self-test: " + (lc.stdout + lc.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + lc.stdout.strip().splitlines()[-1])
     for payload, expect, label in ((GOOD, True, "positive"), (BAD, False, "negative")):
         ok, last = lint_text(payload, expect)
         if not ok:
@@ -132,6 +143,20 @@ def status():
         print("  remote HEAD == local HEAD: %s" % same)
         if not same:
             fails.append("origin tip differs from local HEAD (not pushed / different default branch)")
+    # W1315: the real completeness run.  Required here, because this is the machine that owns the
+    # ledger -- an absent ledger on 166 is a failure, not a skip.
+    led = os.environ.get("STRATA_LEDGER", "/home/albus/strata166/deploy/PROGRESS.tsv")
+    dep = pathlib.Path(led).parent
+    lr = run([PY, str(HERE / "ledger_check.py"), "--ledger", led,
+              "--register", str(dep / "params" / "PARAM_REGISTER.tsv"),
+              "--tags-tsv", str(dep / "RELEASE_TAGS.tsv"),
+              "--repo", os.environ.get("STRATA_LEDGER_REPO", str(ROOT)),
+              "--extras", os.environ.get("STRATA_LEDGER_EXTRA", "/home/albus"),
+              "--require"])
+    if lr.returncode != 0:
+        fails.append("ledger_check: " + (lr.stdout + lr.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + lr.stdout.strip().splitlines()[-1])
     ps = HERE / "repack_ab" / "PORT_STATUS.md"
     if ps.is_file():
         line = [l for l in ps.read_text(encoding="utf-8").splitlines()

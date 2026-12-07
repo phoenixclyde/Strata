@@ -26,7 +26,17 @@ GIT_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
 
 def sh(*a, **kw):
     kw.setdefault("env", {k: v for k, v in os.environ.items() if k not in GIT_ENV})
-    return subprocess.run(a, capture_output=True, text=True, **kw)
+    try:
+        return subprocess.run(a, capture_output=True, text=True, **kw)
+    except FileNotFoundError:
+        # W1315: "skip when there is no docker daemon" only covered a daemon that answers; on a
+        # box without the docker *binary* subprocess raises and the whole gate goes red with a
+        # traceback.  Same intent, one more way to have no docker.
+        class _Missing(object):
+            returncode = 127
+            stdout = ""
+            stderr = "not installed: %s" % (a[0],)
+        return _Missing()
 
 
 def fixture(tmp, pin, refs, ver=SHA):

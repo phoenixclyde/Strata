@@ -1,0 +1,456 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""ledger_check -- the completeness gate the ledger never had.
+
+W1315, machine-owner's question: "整个项目中还有没有类似情况了".  The inventory found four
+shapes of the same defect, and one cause for all of them: `PROGRESS.tsv` is both the only
+denominator and the only record.  A round that never gets written in does not make the total
+grow, so the completion rate stays self-consistent and *nothing* fails.  That is why the gap
+could survive twelve rounds (W1303-W1314: every round tagged, none of the tags recorded).
+
+This gate makes the four statements checkable:
+
+  C1 rounds   every round that left a commit in this repo has a row of its own in the ledger
+              ("own row" = the `source` column names that round, which is stricter than
+              "some note mentions it" -- the looser reading is how "149 missing rounds"
+              turned out to be 6)
+  C2 tags     every release tag is either named in the ledger or indexed in RELEASE_TAGS.tsv
+              with the commit it actually points at (a stale index is worse than no index)
+  C3 ids      no id appears in the parameter register and in the ledger with two meanings
+  C4 refs     every path in the `ref` column resolves under one of the known roots, and the
+              number of rows carrying no path at all does not grow
+
+Known debt is grandfathered in `ci/ledger_check_baseline.tsv` so the gate is red on *new*
+debt only.  A gate that is red from day one gets bypassed, and a bypassed gate is worse than
+none.  Baseline lines can only be removed, never added without a reason in the file.
+
+Where it runs: wherever the ledger exists (166, or the archive mirror).  `--self-test` runs
+everywhere, including the GitHub runner, on synthetic fixtures.
+
+  python3 ci/ledger_check.py --self-test
+  python3 ci/ledger_check.py --ledger /home/albus/strata166/deploy/PROGRESS.tsv \
+      --register /home/albus/strata166/deploy/params/PARAM_REGISTER.tsv \
+      --repo /home/albus/strata166 --tags-tsv /home/albus/strata166/deploy/RELEASE_TAGS.tsv
+"""
+import argparse
+import collections
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+DEFAULT_LEDGER = os.environ.get("STRATA_LEDGER", "/home/albus/strata166/deploy/PROGRESS.tsv")
+DEFAULT_REGISTER = os.environ.get("STRATA_REGISTER",
+                                  "/home/albus/strata166/deploy/params/PARAM_REGISTER.tsv")
+DEFAULT_TAGS = os.environ.get("STRATA_RELEASE_TAGS",
+                              "/home/albus/strata166/deploy/RELEASE_TAGS.tsv")
+BASELINE = HERE / "ledger_check_baseline.tsv"
+
+ROUND_RE = re.compile(r"^\s*W(\d{3,4})\b", re.M)
+PATH_RE = re.compile(r"(?:^|[\s(（])((?:deploy|docs|ci|albus|tools|pr)/[\w./-]+\.\w+)")
+
+
+# ---------------------------------------------------------------- reading
+
+def read_ledger(path):
+    text = pathlib.Path(path).read_text(encoding="utf-8-sig")
+    lines = text.splitlines()
+    if not lines:
+        raise SystemExit("ledger is empty: %s" % path)
+    hdr = lines[0].split("\t")
+    if len(hdr) != 10:
+        # W1314: the note column carries tabs.  split("\t", 9) is required, not optional.
+        raise SystemExit("ledger header is %d columns, expected 10: %r" % (len(hdr), hdr))
+    rows = [ln.split("\t", 9) for ln in lines[1:] if ln.strip()]
+    for r in rows:
+        if len(r) != 10:
+            raise SystemExit("row with %d columns: %r" % (len(r), r[:3]))
+    return hdr, rows, text
+
+
+def read_baseline(path=BASELINE):
+    if not pathlib.Path(path).is_file():
+        return set(), {}
+    keep, why = set(), {}
+    for ln in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+        if not ln.strip() or ln.lstrip().startswith("#"):
+            continue
+        parts = ln.split("\t")
+        key = parts[0].strip()
+        keep.add(key)
+        why[key] = parts[1].strip() if len(parts) > 1 else ""
+    return keep, why
+
+
+def git(repo, *args):
+    r = subprocess.run(["git", "-C", str(repo)] + list(args),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return r.returncode, r.stdout, r.stderr
+
+
+# ---------------------------------------------------------------- checks
+
+def check_rounds(repo, rounds_dir, rows, hdr, baseline):
+    """C1: a round with a commit here must have its own ledger row."""
+    rc, out, err = git(repo, "log", "--format=%s")
+    if rc != 0:
+        return [], ["C1 cannot read git history at %s: %s" % (repo, err.strip()[:120])]
+    committed = set(ROUND_RE.findall(out + "\n"))
+    if rounds_dir and pathlib.Path(rounds_dir).is_dir():
+        for d in os.listdir(rounds_dir):
+            m = re.match(r"w(\d{3,4})", d.lower())
+            if m:
+                committed.add(m.group(1))
+    si = hdr.index("source")
+    own = collections.defaultdict(list)
+    for r in rows:
+        for m in re.findall(r"W(\d{3,4})", r[si]):
+            own[m].append(r[1])
+    return sorted(("round:W%s" % w, "W%s has a commit but no ledger row" % w)
+                  for w in committed if w not in own)
+
+
+def check_tags(repo, tags_tsv, ledger_text, baseline):
+    """C2: every tag is indexed, and the index agrees with git.
+
+    The index is the source of truth, not the ledger: a tag name in a note proves nothing about
+    which commit a release binary came from. Whether a tag is *named* in the ledger is reported
+    as a count (it is real debt, see P1443) but it is not what this check fails on.
+    """
+    rc, out, err = git(repo, "tag", "-l", "mi50-*")
+    if rc != 0:
+        return [("git:tags", "C2 cannot list tags at %s: %s" % (repo, err.strip()[:120]))]
+    tags = {t.strip() for t in out.splitlines() if t.strip()}
+    index = {}
+    p = pathlib.Path(tags_tsv)
+    if p.is_file():
+        lines = p.read_text(encoding="utf-8-sig").splitlines()
+        hdr = lines[0].split("\t")
+        ti = hdr.index("tag")
+        si = hdr.index("sha_full") if "sha_full" in hdr else hdr.index("sha")
+        for ln in lines[1:]:
+            if ln.strip():
+                c = ln.split("\t")
+                index[c[ti]] = c[si]
+    problems = []
+    for t in sorted(tags):
+        if t not in index:
+            problems.append(("tag:%s" % t,
+                             "tag %s is not in RELEASE_TAGS.tsv" % t))
+            continue
+        rc2, sha, _ = git(repo, "rev-parse", "%s^{commit}" % t)
+        if rc2 == 0 and index[t] != sha.strip():
+            problems.append(("tag:%s" % t,
+                             "RELEASE_TAGS.tsv has %s for %s but git says %s"
+                             % (index[t][:12], t, sha.strip()[:12])))
+    # Deliberately NOT a failure: a tag in the index but not in this clone is either a deleted tag
+    # or a clone that was never fetched with --tags.  This box cannot tell the two apart, and a
+    # gate that guesses turns into a gate that gets bypassed.  It is printed as a count instead.
+    return problems
+
+
+def tag_named(p, ledger_text):
+    """How many indexed tags the ledger never names -- a count, not a failure."""
+    p = pathlib.Path(p)
+    if not p.is_file():
+        return 0, 0
+    lines = p.read_text(encoding="utf-8-sig").splitlines()
+    hdr = lines[0].split("\t")
+    ti, hi = hdr.index("tag"), hdr.index("ledger_tag_hit") if "ledger_tag_hit" in hdr else None
+    named = total = 0
+    for ln in lines[1:]:
+        if not ln.strip():
+            continue
+        c = ln.split("\t")
+        total += 1
+        if hi is not None:
+            named += (c[hi].strip() == "Y")
+        else:
+            short = re.sub(r"^mi50-[0-9.]+-", "", c[ti])
+            named += bool(re.search(r"(?<![0-9a-zA-Z])%s(?![0-9])" % re.escape(short), ledger_text))
+    return named, total
+
+
+def check_ids(register, rows, baseline):
+    """C3: one letter, one meaning."""
+    p = pathlib.Path(register)
+    if not p.is_file():
+        return [], ["C3 register missing: %s" % register]
+    lines = p.read_text(encoding="utf-8-sig").splitlines()
+    reg_ids = set()
+    for ln in lines[1:]:
+        if ln.strip():
+            reg_ids.add(ln.split("\t")[0].strip())
+    led_ids = {r[1] for r in rows}
+    return [("id:%s" % i,
+             "id %s means one thing in PARAM_REGISTER.tsv and another in PROGRESS.tsv" % i)
+            for i in sorted(reg_ids & led_ids)]
+
+
+def check_refs(ledger_path, rows, hdr, roots, archive, baseline):
+    """C4: every path pointer opens somewhere; the number of pointer-less rows does not grow."""
+    refs = [r[hdr.index("ref")] for r in rows]
+    ids = [r[1] for r in rows]
+    nopath = sum(1 for x in refs if not x.strip() or not PATH_RE.search(x))
+    ceiling = None
+    for k in baseline:
+        if k.startswith("nopath:"):
+            tail = k.split(":", 1)[1]
+            if tail.isdigit():
+                ceiling = int(tail)
+    problems = []
+    if ceiling is None:
+        problems.append(("nopath:none", "baseline has no nopath: ceiling -- run --write-baseline"))
+    elif nopath > ceiling:
+        problems.append(("nopath:over", "%d rows carry no path pointer, baseline ceiling is %d"
+                         % (nopath, ceiling)))
+    missing = []
+    for i, ref in zip(ids, refs):
+        for path in PATH_RE.findall(ref or ""):
+            cands = [path, "deploy/" + path]
+            if path.startswith("albus/"):
+                cands.append(path[len("albus/"):])
+            ok = False
+            for c in cands:
+                for root in roots:
+                    if root and os.path.exists(os.path.join(root, c)):
+                        ok = True
+                        break
+                if ok:
+                    break
+            if not ok and archive and os.path.exists(os.path.join(archive, path)):
+                ok = True
+            if not ok:
+                missing.append(("ref:%s" % i, "row %s points at %s, which opens in no known root"
+                                % (i, path)))
+    problems += missing
+    return problems, nopath, len(missing)
+
+
+def run_checks(a):
+    ledger = pathlib.Path(a.ledger)
+    if not ledger.is_file():
+        return None
+    hdr, rows, text = read_ledger(ledger)
+    roots = [a.repo, str(ledger.parent.parent)]
+    if a.extras:
+        roots += [x for x in a.extras.split(os.pathsep) if x]
+    base, _ = read_baseline(a.baseline)
+    raw = {
+        "C1": check_rounds(a.repo, a.rounds_dir, rows, hdr, base),
+        "C2": check_tags(a.repo, a.tags_tsv, text, base),
+        "C3": check_ids(a.register, rows, base),
+    }
+    c4, nopath, nmiss = check_refs(ledger, rows, hdr, roots, a.archive, base)
+    unseen = 0
+    tp = pathlib.Path(a.tags_tsv)
+    if tp.is_file():
+        tlines = tp.read_text(encoding="utf-8-sig").splitlines()
+        tset = {l.split("\t")[0] for l in tlines[1:] if l.strip()}
+        rc, out, _ = git(a.repo, "tag", "-l", "mi50-*")
+        unseen = len(tset - {x.strip() for x in out.splitlines()}) if rc == 0 else 0
+    raw["C4"] = c4
+    nopath_key = "nopath:%d" % nopath
+    res, keys = {}, set()
+    for name, findings in raw.items():
+        kept = [k for k, _ in findings if k in base or k == nopath_key]
+        fresh = [m for k, m in findings if not (k in base or k == nopath_key)]
+        res[name] = (kept, fresh)
+        keys |= {k for k, _ in findings}
+    return {"rows": len(rows), "res": res, "nopath": nopath, "refmiss": nmiss, "keys": keys,
+            "unseen": unseen}
+
+
+def summarise_inputs(a):
+    """A stale mirror is the quietest way this gate can lie: print what it read, with counts."""
+    import hashlib
+    out = []
+    for label, path in (("ledger", a.ledger), ("register", a.register), ("tags", a.tags_tsv)):
+        p = pathlib.Path(path)
+        if not p.is_file():
+            out.append("%s=MISSING" % label)
+            continue
+        raw = p.read_bytes()
+        n = raw.count(b"\n")
+        out.append("%s=%d rows %s" % (label, max(n - 1, 0), hashlib.md5(raw).hexdigest()[:8]))
+    return "  inputs: " + " | ".join(out)
+
+
+def report(r, quiet=False):
+    fails = []
+    for name, (kept, fresh) in sorted(r["res"].items()):
+        label = {"C1": "rounds", "C2": "tags", "C3": "id spaces", "C4": "ref pointers"}[name]
+        if fresh:
+            fails += ["%s %s: %s" % (name, label, m) for m in fresh]
+        if not quiet:
+            state = "FAIL" if fresh else "ok"
+            print("  %s %-12s %-4s  (%d grandfathered)" % (name, label, state, len(kept)))
+    if fails:
+        print("LEDGER_CHECK: FAIL (%d new)" % len(fails))
+        for f in fails:
+            print("  -", f)
+        return 1
+    print("LEDGER_CHECK: PASS (%d rows, %d baselined, %d rows with no path pointer%s)"
+          % (r["rows"], sum(len(k) for k, _ in r["res"].values()), r["nopath"],
+             ", %d tags not fetched here" % r["unseen"] if r.get("unseen") else ""))
+    return 0
+
+
+# ---------------------------------------------------------------- self test
+
+SELF_LEDGER = "\n".join([
+    "block\tid\titem\tsource\tkind\tcount\tdone\tstatus\tnote\tref",
+    "B8\tP1\tone\tW100\tcount\t1\t1\tDONE\tfine\tdeploy/PROGRESS.tsv",
+    "B8\tP2\ttwo\tW101\tcount\t1\t0\tOPEN\tnodeploy\tdeploy/MISSING_FILE.md",
+    "B8\tP3\tthree\tW102\tcount\t1\t0\tOPEN\tnoref\t",
+])
+
+SELF_REG = "\n".join([
+    "id\tscope\tname\tvalue\tfamily\tstatus\trequires\tconflicts_with\tsynergizes_with\tevidence\tverdict",
+    "P1\tENV\tSTRATA_A\t1\tx\tADOPTED\t\t\t\t\t",
+    "P900\tCLI\t--foo\t1\tx\tADOPTED\t\t\t\t\t",
+])
+
+
+def self_test():
+    """Positive and negative cases for each check -- a gate that cannot fail is a decoration."""
+    ok = True
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="lc_"))
+    repo = tmp / "repo"
+    repo.mkdir()
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@t")
+    subprocess.run(["git", "init", "-q", str(repo)], env=env, check=True)
+    (repo / "deploy").mkdir()
+    (repo / "deploy" / "PROGRESS.tsv").write_text(SELF_LEDGER, encoding="utf-8")
+    (repo / "deploy" / "params").mkdir()
+    (repo / "deploy" / "params" / "PARAM_REGISTER.tsv").write_text(SELF_REG, encoding="utf-8")
+    for msg in ("W100: a", "W101: b", "W102: c", "W103: the unreported round"):
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "--allow-empty", "-m", msg],
+                       env=env, check=True)
+    for t in ("mi50-0.2.23-r10", "mi50-0.2.23-r11"):
+        subprocess.run(["git", "-C", str(repo), "tag", t], env=env, check=True)
+    (repo / "deploy" / "RELEASE_TAGS.tsv").write_text(
+        "tag\tsha\tsha_full\tdate\tround\nmi50-0.2.23-r10\tx\t%s\t-\t-\n"
+        % subprocess.run(["git", "-C", str(repo), "rev-parse", "mi50-0.2.23-r10"],
+                         capture_output=True, text=True).stdout.strip(),
+        encoding="utf-8")
+    ledger = repo / "deploy" / "PROGRESS.tsv"
+
+    # every check must fire on the fixture
+    cases = [
+        ("C1 catches a round with a commit and no row", "rounds", "W103"),
+        ("C2 catches a tag in neither place", "tags", "r11"),
+        ("C3 catches an id with two meanings", "ids", "P1"),
+        ("C4 catches a dangling ref", "refs", "MISSING_FILE"),
+    ]
+    base = tmp / "empty_baseline.tsv"
+    base.write_text("nopath:1\n", encoding="utf-8")
+    for label, want, needle in cases:
+        a = argparse.Namespace(ledger=str(ledger), register=str(repo / "deploy/params/PARAM_REGISTER.tsv"),
+                               repo=str(repo), tags_tsv=str(repo / "deploy/RELEASE_TAGS.tsv"),
+                               baseline=str(base), archive=None, extras=None, rounds_dir=None)
+        r = run_checks(a)
+        flat = " ".join(m for _, fresh in r["res"].values() for m in fresh)
+        hit = needle in flat
+        print("  %-52s %s" % (label, "ok" if hit else "MISS"))
+        ok = ok and hit
+
+    # with everything grandfathered it must pass -- that is the only way the gate can be trusted
+    grand = tmp / "grand.tsv"
+    grand.write_text("\n".join(["round:W103", "tag:mi50-0.2.23-r11", "id:P1",
+                                "ref:P2", "nopath:1"]) + "\n", encoding="utf-8")
+    a = argparse.Namespace(ledger=str(ledger), register=str(repo / "deploy/params/PARAM_REGISTER.tsv"),
+                           repo=str(repo), tags_tsv=str(repo / "deploy/RELEASE_TAGS.tsv"),
+                           baseline=str(grand), archive=None, extras=None, rounds_dir=None)
+    rc = report(run_checks(a), quiet=True)
+    print("  %-52s %s" % ("grandfathered fixture passes", "ok" if rc == 0 else "MISS"))
+    ok = ok and rc == 0
+
+    # a moved tag must not pass: the index has to agree with git, not just exist
+    subprocess.run(["git", "-C", str(repo), "tag", "-f", "mi50-0.2.23-r10", "HEAD~1"], env=env,
+                   check=True)
+    a.baseline = str(grand)
+    r = run_checks(a)
+    moved = " ".join(m for _, fresh in r["res"].values() for m in fresh)
+    hit = "git says" in moved
+    print("  %-52s %s" % ("a moved tag is caught (stale index)", "ok" if hit else "MISS"))
+    ok = ok and hit
+
+    print("LEDGER_CHECK SELF-TEST: %s" % ("PASS (5/5)" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------- main
+
+def write_baseline(a):
+    a.baseline = "/nonexistent"
+    print(summarise_inputs(a)) if not a.quiet else None
+    r = run_checks(a)
+    if r is None:
+        raise SystemExit("no ledger at %s" % a.ledger)
+    lines = ["# W1315: debt the gate found on its first run, plus debt that only exists on the other",
+             "# host (a ref that lives on 166 is not visible from the archive mirror). Keys may be",
+             "# removed as the debt is paid; a NEW key needs a reason on the same line.",
+             "# nopath:<N> is the ceiling on rows carrying no path pointer: it may fall, never rise."]
+    for k in sorted(r["keys"]):
+        if k.startswith("nopath:"):
+            continue
+        lines.append(k)
+    lines.append("nopath:%d" % r["nopath"])
+    BASELINE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("wrote %s (%d keys)" % (BASELINE, len(lines) - 4))
+
+
+def emit_keys(a, path):
+    print(summarise_inputs(a)) if not a.quiet else None
+    r = run_checks(a)
+    if r is None:
+        raise SystemExit("no ledger at %s" % a.ledger)
+    pathlib.Path(path).write_text("\n".join(sorted(r["keys"])) + "\n", encoding="utf-8")
+    print("emitted %d keys to %s" % (len(r["keys"]), path))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ledger", default=DEFAULT_LEDGER)
+    ap.add_argument("--register", default=DEFAULT_REGISTER)
+    ap.add_argument("--tags-tsv", default=DEFAULT_TAGS)
+    ap.add_argument("--repo", default=str(ROOT))
+    ap.add_argument("--rounds-dir", default=str(ROOT / "albus"))
+    ap.add_argument("--archive")
+    ap.add_argument("--extras", help="extra roots, separated by os.pathsep")
+    ap.add_argument("--baseline", default=str(BASELINE))
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--write-baseline", action="store_true")
+    ap.add_argument("--emit-keys", help="write the current finding keys here (for merging hosts)")
+    ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--require", action="store_true",
+                    help="fail when the ledger is absent (166 / round close); default is a loud SKIP")
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    if a.emit_keys:
+        emit_keys(a, a.emit_keys)
+        return 0
+    if a.write_baseline:
+        write_baseline(a)
+        return 0
+    print(summarise_inputs(a)) if not a.quiet else None
+    r = run_checks(a)
+    if r is None:
+        msg = "LEDGER_CHECK: SKIP -- no ledger at %s" % a.ledger
+        if a.require:
+            print(msg + " (required)")
+            return 1
+        print(msg)
+        return 0
+    return report(r)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
