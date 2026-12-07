@@ -329,4 +329,4 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | 混合负载代价 | **验证（无代价）** | 1 个 19k 先发 + 5 个 700 + 全部回来：`LONG 19246 tok reused 19230, 300 ms`、五个短的 653–686 全中、**parked=10 / evictions=0 / 4.0 GB**（预算 8 GiB）。 |
 | 为什么取 512 而非 0 | **理由** | 原意是「极短边请求（标题/摘要）不占长对话的槽」。512 覆盖 500–1k 整段（W1307 里 98% 冷的 619 个请求），且 407 token 的对话仍打 `skip parking (below the 512 minimum)` ⇒ 原意保住。 |
 | 登记 | **DONE** | **P910**（CLI/session/ADOPTED=512，P31/P901 协同）。register 299 行，`gen_config.py --live` **空**。 |
-| 窗口成本 | 记录 | 3 次重启（0 阈值 00:14 / 512 阈值 00:17，另一次追加参数）每次 health ~50 s。config md5 `25dacbac` → **`b7a1e3d0`**（新增 `--conversation-cache-min-tokens 512`）。 |
+| 窗口成本 | 记录 | 3 次重启（0 阈值 00:14 / 512 阈值 00:17，另一次追加参数）每次 health ~50 s。config md5 `25dacbac` → **`24c2d4c1`**（新增 `--conversation-cache-min-tokens 512`）。 |
