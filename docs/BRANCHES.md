@@ -318,3 +318,15 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | `STRATA_GFX906_ATTN_QUERY_SWIZZLE` | **REJECTED（P909）** | prefill 路径首次测。TRACE 显示 `active=1 nq=1`（decode 生效）；prefill 16k **19045/19088** vs 基线 18988/19080、32k **35047/35022** vs 35041/35066 ⇒ **±0.3% 无变化**，已回滚。 |
 | 三大相位均已排除参数层 | **结论** | `gate/up` 33–40% = rocBLAS 大 T 最优解；`qsa attn` 12–17%（OPT 位 W1309 已测、swizzle 本轮测）；`gdn` 12–14% = chunk≤16k 的二次约束（W1311）⇒ **4k+ 的 21 秒只能进代码**。 |
 | 窗口成本 | **记录** | 4 次重启（加表 23:39 / 回滚表+撤 verbose 23:43 / swizzle 23:45 / 回滚 23:47），每次 health 51 s。config 末态 `25dacbac`（13 env），引擎 `c4dfbecd`，表 88 行（含 `.bak_w1312`）。 |
+
+## W1313：短对话第二轮一直冷 —— 不是缓存不够，是 park 门槛 1024 挡住了
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 「默认 1024」是错的 | **勘误** | help 原文 `default 0 = park any`。生产的 1024 是**显式设置**，且 `PARAM_REGISTER.tsv` 里**没有这一行** ⇒ 第一个「设了没登记」案例（前几轮都是「登记了没设」）。 |
+| 测量方法（关键坑） | **记录** | 「两轮连着发」会在 1024 下也命中（`reused 673 of 691`），因为第一轮 session 还活着、第二轮走**进程内续用**，不经过 conversation cache。日志同时打 `skip parking (below the 1024 minimum)` 也完全正确。**必须交错发**（五个第一轮全发完、再发第二轮）才落到缓存上。 |
+| 三点实测（5 个 ~700 token 对话 × 2 轮交错） | **ADOPT 512（P910）** | 1024 → 第二轮 **reused 0**、read 664–691、**1812–1902 ms**；512 → reused **643–668**、read 18、**236–266 ms**；0 → 647–680、238–268 ms。**−86%**。 |
+| 混合负载代价 | **验证（无代价）** | 1 个 19k 先发 + 5 个 700 + 全部回来：`LONG 19246 tok reused 19230, 300 ms`、五个短的 653–686 全中、**parked=10 / evictions=0 / 4.0 GB**（预算 8 GiB）。 |
+| 为什么取 512 而非 0 | **理由** | 原意是「极短边请求（标题/摘要）不占长对话的槽」。512 覆盖 500–1k 整段（W1307 里 98% 冷的 619 个请求），且 407 token 的对话仍打 `skip parking (below the 512 minimum)` ⇒ 原意保住。 |
+| 登记 | **DONE** | **P910**（CLI/session/ADOPTED=512，P31/P901 协同）。register 299 行，`gen_config.py --live` **空**。 |
+| 窗口成本 | 记录 | 3 次重启（0 阈值 00:14 / 512 阈值 00:17，另一次追加参数）每次 health ~50 s。config md5 `25dacbac` → **`b7a1e3d0`**（新增 `--conversation-cache-min-tokens 512`）。 |
