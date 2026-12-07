@@ -265,3 +265,15 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | `gen_config.py` 的 `META['exe']` 过时 | **FIX** | 一直写 `strata-0.1.63-r67-c2`，生产是 `strata-0.1.75.2-w1303-c4dfbecd`。它自己的注释要求「每次装机同步」，没同步。已改并留 `.bak_w1308`。 |
 | 4 个未登记 env | **不补登记（有意）** | `ADAPT_MID`/`ATTN_DPP`/`ATTN_F16D`/`ROUTE_TAIL_SKIP` 生产在用但 register 无行（`ATTN_DPP` 甚至有 P539 REJECTED 与现状矛盾）。**补登记 = 承认，但本轮没测**；下一轮判据 = 「0.1.75.2 上开关各测一次」，不看旧记录。 |
 | 窗口成本 | 记录 | 三次重启（每次 health 51 s + 沉降 45 s）：22:21:58 / 22:24:55 / 22:29:0x；最终 config md5 `e3f4215f`，引擎仍 `c4dfbecd`。 |
+
+## W1309：四个未登记 env 拿掉后一切照旧；rocBLAS 只救小提示词
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| rocBLAS 收益的尺寸边界 | **记录** | 以 `prefill gemm: rocBLAS tuning enabled` 首次出现切分日志，冷请求 ms/token：0–300 **14.31→11.79（−17.6%）**、300–1k **3.53→2.92（−17.3%）**、1k–3k **2.10→1.95（−7.1%）**、3k–8k 1.40→1.59（**+13.6%，n=34 疑**）、8k–20k −5.1%、20k+ +3.4%。⇒ 收益集中在 **3k 以下**，1 万以上消失。3–8k 那格样本少且形状混杂，**不当劣化结论**，下一轮人工打 4k/6k 各三次钉死。 |
+| 四个未登记 env 一次移除 | **DONE（无可测影响）** | 删 `ADAPT_MID`/`ATTN_F16D`/`ATTN_DPP`/`ROUTE_TAIL_SKIP`（17→13 项）。prefill TTFT 1660/1735/2028/2773/4732 → 1693/1730/2068/2806/4756（±2%）；decode 46.10→44.96 tok/s（2×CV=9.9%，带内）；`attn-opt` **0xd→0x4**（dpp=0 f16d=0）；rocBLAS 行仍在。 |
+| 冗余的两条硬证据 | **记录** | `ADAPT_MID` 删掉后日志**仍**打印 `mid-coverage expert cache ... adaptive defaults every 4 -> 2, swaps 96 -> 192, decay 0.70 -> 0.92`；`ROUTE_TAIL_SKIP` 删掉后**仍**打印 `route tail skip: 27545 missed experts skipped`（TUNED 配方给）。 |
+| 登记 P902–P905 | **DONE** | 四项均记 **SUPERSEDED**（不是 REJECTED：参数不坏，配置不需要）。`ATTN_DPP` 另注「与 P539 的 REJECTED 方向一致，生产开 1 属登记外遗留」。`P512`（ATTN_DP4A）**ADOPTED→SUPERSEDED**（W1308 实测无收益已回滚），状态与 evidence 对齐。 |
+| 权威件首次能复现生产 | **DONE** | config env 17→**13 项，正好等于 `gen_config.py` 生成值**；`--live` 只剩结构性差异：`--spec 6`/`--mtp-window` 生产在 `user_args`、register 在 `args`。 |
+| **一次险情（自伤）** | **已恢复，记规则** | 写 P902–P905 的脚本第一版 `out = [lines[0]]`，把 295 行写成 **5 行**；靠回显 `rows: 5` 发现，立刻 `cp PARAM_REGISTER.tsv.bak_w1309` 恢复（291 行完整），改 `out = list(lines)` 重跑。**规则：改权威件的脚本必须写盘前打印行数、写盘后核对、第一动作备份。** |
+| 窗口成本 | 记录 | 一次重启（health 51 s + 沉降 45 s），config `e3f4215f` → **`d5c70998`**；引擎仍 `c4dfbecd`。 |
