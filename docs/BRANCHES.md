@@ -218,3 +218,15 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | `--draft-conf` 在 prose 口径下复测 | **REJ（确认）** | P0（0.70）：**20.95 ms/tok**（CV 2.93%，47.73 tok/s，3.66 tokens/window，avg T 3.85）；C40（0.40）：22.72（CV 4.86%，44.03 tok/s，3.56 tokens/window，avg T 4.56）。窗口确实变宽（T +18%），但 **tokens/window 反而降了**、墙钟 **+8.45%**（判据 2×CV=9.71%，带内但方向一致偏坏）⇒ 多测的位置基本被拒。**保持 0.70**。 |
 | push 触发自动化 | **DONE** | 这次 `ci/bench.py` 的推送**自动**建出 run **47829877699**（`event=push`，sha `6f7ad8a1`）success ⇒ 12-01 之后第一次「推送即出 run」，不再需要手动 dispatch。 |
 | 窗口成本 | 记录 | 一次起停 + 恢复：停机 **21:25:46→21:29:49 ≈ 4 min 03 s**；配置 md5 全程回到 `4c687616`，引擎仍 `c4dfbecd`。 |
+
+## W1306：`--unique` 改的是题目不是缓存；首 token 那 0.8 秒是 MoE 小 batch
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| `--unique` 的缺陷 | **DONE（修）** | 旧实现把 `" (reference 1a2b3c, answer in your own words)"` 接在**用户提示词尾部**，等于换了一道题：count 从 4.83 掉到 **3.61** tokens/window。两种提示词存在的理由就是 4.8 vs 2.8 两个区间，旧 flag 把它们压成 3.6/3.5。现在 nonce 走 **system 行**，用户问题逐字节不动，前缀照样冷。run JSON 增 `workload.unique_mode`。 |
+| 修后基线（生产就位，n=10） | **记录** | prose 冷前缀：端到端 **44.3 tok/s**（40.3–46.0），纯 decode **42.25 ms/window @ 2.75 tok/win = 65.1 tok/s**；count 冷前缀：**53.9**，56.32 @ 4.83 = **85.8 tok/s**。两个数都要报：端到端含冷 prefill，纯 decode 才是热路径速率。 |
+| 冷 prefill 的成本曲线 | **记录** | 五个新提示词各一发（全冷）：182→1049 ms、398→1573、734→2111、1395→2608、2691→4515（GPU timeline）。最小二乘斜率 **1.38 ms/token**、截距 **≈800 ms**；183 位置的独立复测 1059 ms（与 182 差 10 ms）⇒ **每个新对话先付 0.8 s，与长度几乎无关**。 |
+| 0.8 秒的构成 | **记录** | 182 token 那次的分解：`gemm gate/up` 263（固定 ~187）、`wait copy` 237（近全固定）、`gdn` 103、`hc read` 三项 181、`router+shared` 47。182 token 摊到每层约 350 个专家 = **每专家 0.5 token**，专家 GEMM 的 M≈0.5，固定开销无法摊薄 ⇒ 结构性成本，不是缺陷。长度上去（2.7k → 每专家 7.5 token）才爬到 559 tok/s。 |
+| `STRATA_PREFILL_ROUTED_STREAM` | **不采用（本轮判）** | 语义是「拷贝前丢掉没有 token 路由到的专家」（`routed_stream::eligible`，opt-in）。但 182 token × top-29 已把每层专家全盖住 ⇒ 对这个长度零收益；只对 `98 reused + 5 read` 的 follow-up 有效，而那条路本来就 52 ms。不花一次停机去换。 |
+| 上游（查过，非推测） | **记录** | `Niko1221/Strata` main = `209be8e61`（12-05），与 merge-base 相同 ⇒ **落后 0**。llama.cpp 改 v 号发版（`v1.1.1`，12-04），但 main 仍在走：我们的 pin `845648f8`（b13032，12-06 14:53Z）之后 **38 个提交**，最新 `b40e0def`（12-07 13:36Z）。其中 `8e821c72` 给 HIP `warp_prefix_inclusive_sum` 加 DPP 路径、`9ffa84fc` 让已 pin 的专家不再走 direct I/O —— 两条都落在我们吃的面上，**记入队列**，要重编 + D1–D8 才能收。 |
+| 窗口成本 | 记录 | **零停机**：全部测量走已开的 8090，容器 `0525369a0dc1` 未重启（restarts=0，up 自 13:28:57Z）。配置 md5 `4c687616`、引擎 `c4dfbecd` 全程未变。 |
