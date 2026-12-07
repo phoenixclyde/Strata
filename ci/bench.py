@@ -29,7 +29,17 @@ import urllib.request
 # environment, default to whatever the production config currently is.
 CFG = os.environ.get("STRATA_CFG") or "/home/albus/strata166/data/strata-qwen38flash-udq4kxl-v2.json"
 RUNS = "/home/albus/strata166/ci/state/runs"
-PROMPT = "Count from 1 to 40, one number per line."
+# W1305: two prompt kinds, because the one below flatters the drafter.  "Count from 1 to 40" is a
+# near-deterministic continuation, so the spec chain accepts almost everything (measured 2026-12-07:
+# 4.9-5.3 tokens/window, 86.9 tok/s).  Prose gets 2.6-2.9 tokens/window and ~44 tok/s on the same
+# engine, and that is what real traffic looks like (the engine log's own 3016 requests: 21.4 ms/token).
+# Keep "count" as the default so old runs stay comparable, and say in the JSON which one was used.
+PROMPTS = {
+    "count": "Count from 1 to 40, one number per line.",
+    "prose": ("Explain, in plain prose of about one hundred and fifty words, how a hash table resolves "
+              "collisions and what the trade-offs are between chaining and open addressing."),
+}
+PROMPT = PROMPTS["count"]
 
 
 def sh(cmd, default=""):
@@ -40,10 +50,10 @@ def sh(cmd, default=""):
         return default
 
 
-def ask(url, tokens):
+def ask(url, tokens, prompt=None):
     body = json.dumps({
         "model": "bench",
-        "messages": [{"role": "user", "content": PROMPT}],
+        "messages": [{"role": "user", "content": prompt or PROMPT}],
         "max_tokens": tokens,
         "temperature": 0,
         "stream": False,
@@ -79,6 +89,11 @@ def main():
                          "of GPU clock ramp + cache warmup (measured: 30.5 tok/s vs 66-70 after)")
     ap.add_argument("--tokens", type=int, default=128)
     ap.add_argument("--label", default="bench")
+    ap.add_argument("--prompt-kind", choices=sorted(PROMPTS), default="count",
+                    help="count = the original 1..40 task (a near-deterministic continuation, the drafter "
+                         "accepts far more than on real text); prose = an explanatory paragraph")
+    ap.add_argument("--unique", action="store_true",
+                    help="append a different nonce to every request, so no two samples share a prefix")
     ap.add_argument("--url", default="http://127.0.0.1:8090")
     a = ap.parse_args()
 
@@ -96,7 +111,8 @@ def main():
             "/data", "/home/albus/strata166/data")),
         "env": dict(sorted((cfg.get("env") or {}).items())),
         "cfg_md5": sh("md5sum " + CFG + " | cut -d' ' -f1"),
-        "workload": {"prompt": PROMPT, "max_tokens": a.tokens, "temperature": 0},
+        "workload": {"prompt": PROMPTS[a.prompt_kind], "prompt_kind": a.prompt_kind,
+                     "unique": bool(a.unique), "max_tokens": a.tokens, "temperature": 0},
         "samples": [],
     }
 
@@ -105,7 +121,10 @@ def main():
     print("n      : %d x %d tokens\n" % (a.n, a.tokens))
 
     for i in range(a.n):
-        dt, comp, tps = ask(a.url, a.tokens)
+        prompt = PROMPTS[a.prompt_kind]
+        if a.unique:
+            prompt += " (reference %06x, answer in your own words)" % (int(time.time_ns()) % 0xFFFFFF ^ (i * 7919))
+        dt, comp, tps = ask(a.url, a.tokens, prompt)
         run["samples"].append({"dt_s": round(dt, 3), "completion_tokens": comp,
                                "tok_s": round(tps, 3)})
         print("  #%02d  %6.2f s  %3d tok  %6.2f tok/s" % (i + 1, dt, comp, tps))
