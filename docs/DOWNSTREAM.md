@@ -827,3 +827,42 @@ token」，而这笔钱按「要不要碰专家」收，不按 token 数收。**
 **改动与验证**：`--conversation-cache-slots 16` 留在配置里（它把 evictions 归零、少写 SSD，但
 **没有**降低 read 时间，如实记下）；decode 未受影响，重启后 prose 43.31 ms/window @ 2.75
 tokens/window = **63.5 tok/s**、count 56.39 @ 4.92 = **87.3 tok/s**（上一轮 65.1 / 85.8，同 CV 内）。
+
+### W1308：生产丢了 rocBLAS 解调表（prefill −14.7%），以及 W1307 那张漂移表读反了方向
+
+**先更正。** W1307 说「register 有而生产没有 `STRATA_ADAPT_MID`/`ATTN_DPP`/`ATTN_F16D`/`ROUTE_TAIL_SKIP`，
+生产有而 register 没有 `ATTN_DP4A`/`ROCBLAS_TUNING`」——**方向读反了**。`gen_config.py --live` 的左侧是
+**live**，右侧才是生成的 config，所以真相恰好相反：
+
+| 事实 | 项 |
+|---|---|
+| **生产有、register 里没有**（未登记） | `STRATA_ADAPT_MID=1`、`STRATA_GFX906_ATTN_DPP=1`、`STRATA_GFX906_ATTN_F16D=1`、`STRATA_ROUTE_TAIL_SKIP=7` |
+| **register 里 ADOPTED、生产却没设**（漏设） | `STRATA_ROCBLAS_TUNING`（P107）、`STRATA_GFX906_ATTN_DP4A`（P512） |
+
+**漏设是真的、而且吃得掉性能。** 引擎启动行直接给了证据：
+`strata attn-opt: 0xd (dpp=1 dp4a=0 lds_pad=1 f16d=1 ...)`——P512 标 ADOPTED 说 dp4a 该是 1，生产是 0；
+以及整份日志里**没有任何 rocBLAS 调优行**。补回 `STRATA_ROCBLAS_TUNING=/data/gfx906-rocblas-5.7.0.txt`
+（文件在，5576 B）后启动行变成 `prefill gemm: rocBLAS tuning enabled (84 rows, 75 with a solution, gfx906,
+rocBLAS 5.7.0.962d0059)`。用引擎自己的 prefill timeline 量同一批 100-token prose 请求：
+
+| 臂 | 配置 | GPU timeline（100-token 提示词） | 中位 |
+|---|---|---|---|
+| A | 补之前 | 764 846 874 849 827 831 818 810 783 804 796 778 790 799 789 793 773 816 802 763 | **794 ms**（n=20） |
+| B | + `ROCBLAS_TUNING` | 730 682 653 667 692 669 672 703 669 694 | **677 ms**（n=10） |
+
+**−14.7%**，方差约 30 ms，两簇不重叠。decode 同批 44.98 → 46.10 tok/s（CV 4–5%，带内，即不受影响——
+合理，这张表只喂 prompt 的 16-bit GEMM）。配置 md5 `bdbb7cbc` → `e3f4215f`。
+
+**`ATTN_DP4A` 补回后没有收益，已回滚。** `attn-opt` 从 `0xd` 变成 `0xf`（dp4a=1 确实生效），但 prefill
+677 → 687 ms（+1.5%，噪声内）、decode 46.10 → 44.84 tok/s（2×CV=12.1%，带内）。P512 的结论不作废
+（W1044 测的是 0.1.5x 代次），但在 0.1.75.2 上它不再有可测收益——已把这句话写进 P512 的 evidence。
+生产保持 `dp4a=0`。
+
+**还改了一处过时的东西**：`gen_config.py` 的 `META['exe']` 一直写着 `strata-0.1.63-r67-c2`，而生产是
+`strata-0.1.75.2-w1303-c4dfbecd`。它自己的注释说「此处必须是生产真值，每次装机换引擎同步更新」——
+没同步。已改。
+
+**没做的（列队列）**：生产里那 4 个未登记的 env 仍是未登记状态。我没有给它们补 ADOPTED 行——
+`ATTN_DPP` 在 register 里是 P539 **REJECTED**（W1049 在 0.1.57 上测的），而生产一直开着；
+`ADAPT_MID`/`ATTN_F16D` 连行都没有。**补登记 = 承认它们是对的，但我这轮没测**，胡承认比不承认更糟。
+逐项判定留到下一轮，判据是「在 0.1.75.2 上开/关各测一次」，不是看旧记录。
