@@ -1,5 +1,14 @@
 # third_party/strata-ggml: the ggml sources Strata's engine builds, frozen
 
+> **W1320 覆核（先读这个目录的 `../README.md`）**：本文写的 b11062 是**这份 vendored 副本**的钉，
+> **不是**生产引擎的实建钉。生产引擎编的是仓库外的 `/home/albus/w1303/ggml13032`（b13032 / `845648f8`），
+> 构建时只读挂到容器 `/ggml`。判定谁是谁：`<build>/strata` 的 md5 == 生产件 md5（现在是
+> `c4dfbecd410962306c19d31d90ab13a8`），以及 `build.ninja` 里的 `-I/ggml/...`。门：`ci/ggml_home.py`。
+> 下面 W1296 段落里「现役镜像的 env 写的是 LLAMA_CPP_SHA=f16e79da」**已作废**：W1319 的镜像是
+> `mi50-u0.2.28-60318450-b13032-101`，env 三字段 = b13032 / `845648f8` / tree `7ad522c7`。
+> 刷新计划与 95+35 的文件归属见同目录 `REFRESH_MANIFEST.tsv`（R101 / P1463）。
+
+
 > **W1178 · 这份 pin 不是当前引擎的实建钉。** 本目录冻结在 `b11062` / `3cf03257`（2026-09-20），而引擎的 MMQ 桥
 > （`engine/src/prefill/moe_mmq.cu:401`）用的是 b12361 引入的 `ggml_cuda_mm_id_tile_spec`；生产构建一律传
 > `-DSTRATA_GGML_DIR=<llama.cpp checkout>`（2026-11-22 为 `b12567` / `bed8ec2f`）。不传该变量时

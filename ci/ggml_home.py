@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""ci/ggml_home.py -- W1320: where does the engine's ggml actually come from, and do the
+markers inside `third_party/` tell the truth about it?
+
+Why this exists: llama.cpp is not a library the engine calls, it is a tree the engine is
+*compiled against* (ggml-base/ggml-cpu link as static libs; ggml-cuda's MMQ kernel is
+#included into ten a1b_inst_*.cu and instantiated there).  So "which tree" is a compile-time
+fact with no runtime trace -- and it had drifted out of the repository entirely: production
+builds passed -DSTRATA_GGML_DIR=/ggml, a read-only bind of /home/albus/w1303/ggml13032, while
+`engine/third_party/` carried two markers that describe a *different* tree (b11062) nobody
+builds the engine from.  A reader of third_party/ would conclude ggml is vendored; a reader of
+the binary would find 726 ggml_* symbols.  Both are true and neither is the answer.
+
+What it checks (all read-only; the docker engine count is optional):
+  G1  the tree the build cache points at has the commit PIN.toml declares (build_pin)
+  G2  the two markers in engine/third_party/ agree with each other (they describe one tree)
+  G3  the engine binary really carries ggml (ggml_* symbols, MMQ instantiations present)
+  G4  layout: is the build tree inside the repository?  (R101 target; today it is not)
+
+G4 is reported, not failed: it is known debt with a manifest (REFRESH_MANIFEST.tsv), and a
+gate that is red forever is a gate that gets bypassed.  G1/G2/G3 fail.
+
+Usage:
+  python ci/ggml_home.py --build /home/albus/w1303/build_13032 \
+      --engine /home/albus/strata166/data/bin/strata-0.1.75.2-w1303-c4dfbecd [--json]
+Exit 0 = PASS, 1 = FAIL.  Run it on 166 (it reads paths that exist there).
+"""
+import argparse
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+
+
+def sh(cmd, timeout=120):
+    r = subprocess.run(cmd, shell=True, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=timeout)
+    return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
+
+
+def read(path):
+    try:
+        with io.open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def pin_block(repo):
+    """build_pin from ci/lcpp_picks/PIN.toml: alias / sha / tree."""
+    txt = read(os.path.join(repo, "ci", "lcpp_picks", "PIN.toml"))
+    blocks, blk = [], None
+    for line in txt.splitlines():
+        t = line.strip()
+        if t.startswith("[[pin]]"):
+            blk = {}
+            blocks.append(blk)
+        elif blk is not None and "=" in t and not t.startswith("#"):
+            k = t.split("=")[0].strip()
+            if k in ("role", "alias", "sha", "tree"):
+                blk[k] = t.split("=", 1)[1].strip().strip('"')
+    for b in blocks:
+        if b.get("role") == "build_pin":
+            return b
+    return {}
+
+
+def build_graph_ggml(build):
+    """The ggml root the build graph actually used, read out of build.ninja.
+
+    W1320: not the cache.  This build dir's CMakeCache.txt says
+    `STRATA_GGML_DIR=${GG:-/home/albus/w1302/llama77}` -- a literal, unexpanded shell default that
+    cannot name any directory -- while build.ninja's compile lines say `-I/ggml/ggml/src/../include`.
+    So the cache was overwritten by a reconfigure that never produced a graph; the graph is the
+    only record of what the 51 MB binary was actually compiled against.
+    """
+    txt = read(os.path.join(build, "build.ninja"))
+    m = re.search(r"-I(\S+?)/ggml/src/\.\./include", txt)
+    if m:
+        return m.group(1)
+    m2 = re.search(r"(\S+?)/ggml/src/CMakeFiles/", txt)
+    return m2.group(1) if m2 else ""
+
+
+def cache_value(build, key):
+    txt = read(os.path.join(build, "CMakeCache.txt"))
+    m = re.search(r"^%s:[A-Z]+=(.*)$" % re.escape(key), txt, re.M)
+    return m.group(1).strip() if m else ""
+
+
+def tree_head(path):
+    """(sha, describe) of a checkout / worktree, else ('','')."""
+    if not path:
+        return "", ""
+    rc, sha, _ = sh("git -C %s rev-parse HEAD 2>/dev/null" % path)
+    if rc != 0 or not re.match(r"^[0-9a-f]{40}$", sha):
+        return "", ""
+    rc2, desc, _ = sh("git -C %s describe --tags --always 2>/dev/null" % path)
+    return sha, (desc if rc2 == 0 else "")
+
+
+def marker_pins(repo):
+    """The two markers inside engine/third_party: what they say, as raw strings."""
+    ver = read(os.path.join(repo, "engine", "third_party", "ggml", "VERSION.txt"))
+    m_sha = re.search(r"\b([0-9a-f]{40})\b", ver)
+    m_ver = ver.strip().splitlines()[0] if ver.strip() else ""
+    up = read(os.path.join(repo, "engine", "third_party", "strata-ggml", "UPSTREAM.md"))
+    m_up = re.search(r"pin:\s*([0-9a-f]{40})\s*\(?\s*(b\d+)?", up)
+    return {
+        "version_txt_sha": m_sha.group(1) if m_sha else "",
+        "version_txt_line": m_ver[:120],
+        "upstream_md_sha": (m_up.group(1) if m_up else ""),
+        "upstream_md_alias": (m_up.group(2) if m_up and m_up.group(2) else ""),
+    }
+
+
+def engine_symbols(engine):
+    """(ggml_* defined, mmq instantiations, has mm_id_tile_spec)."""
+    if not engine or not os.path.isfile(engine):
+        return None
+    rc, out, _ = sh("nm -C %s 2>/dev/null | grep -cE ' [TtWw] ggml_'" % engine, timeout=300)
+    n_ggml = int(out) if rc == 0 and out.isdigit() else 0
+    rc2, out2, _ = sh("nm -C %s 2>/dev/null | grep -ciE 'mul_mat_q|mmq'" % engine, timeout=300)
+    n_mmq = int(out2) if rc2 == 0 and out2.isdigit() else 0
+    rc3, out3, _ = sh("nm -C %s 2>/dev/null | grep -c 'ggml_cuda_mm_id_tile_spec'" % engine,
+                      timeout=300)
+    n_spec = int(out3) if rc3 == 0 and out3.isdigit() else 0
+    return {"ggml_symbols": n_ggml, "mmq_symbols": n_mmq, "mm_id_tile_spec": n_spec}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", default=os.environ.get("STRATA_REPO", "/home/albus/strata166/pr/strata-fork"))
+    ap.add_argument("--build", default="/home/albus/w1303/build_13032")
+    ap.add_argument("--engine", default="")
+    # The cache records the path *inside the build container* (/ggml), which does not exist on the
+    # host.  W1320: without this mapping the gate reports "not a git tree" and the one thing it
+    # exists to answer -- which tree -- stays unanswered.
+    ap.add_argument("--ggml-host", default="", help="host path behind the cache's STRATA_GGML_DIR")
+    ap.add_argument("--built", default="", help="the engine binary that build dir produced")
+    ap.add_argument("--recipe", default="", help="build.sh that carries the -v host:container mount")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+
+    pin = pin_block(a.repo)
+    gdir = build_graph_ggml(a.build)
+    cached = cache_value(a.build, "STRATA_GGML_DIR")
+    host = a.ggml_host
+    if not host and a.recipe and gdir:
+        rec = read(a.recipe)
+        mgg = re.search(r"^\s*GG=(\S+)", rec, re.M)
+        mmount = ("-v" in rec and (":%s" % gdir) in rec)
+        if mgg and mmount:
+            host = mgg.group(1).strip('"')
+    probe = host or gdir
+    head, desc = tree_head(probe)
+    mk = marker_pins(a.repo)
+    sym = engine_symbols(a.engine) if a.engine else None
+
+    rows, fails = [], []
+
+    def add(ok, name, detail, fatal=True):
+        rows.append({"ok": bool(ok), "name": name, "detail": detail, "fatal": fatal})
+        if not ok and fatal:
+            fails.append("%s: %s" % (name, detail))
+
+    # G1 the build cache must point at the tree PIN.toml declares
+    if not gdir:
+        add(False, "G1 实建树", "build.ninja 里读不到 ggml 根（%s/build.ninja）" % a.build)
+    elif not head:
+        add(False, "G1 实建树", "STRATA_GGML_DIR=%s 在宿主上不是 git 树（读不到 HEAD）；用 --ggml-host 或 --recipe 给出宿主机路径" % (host or gdir))
+    elif not pin.get("sha"):
+        add(False, "G1 实建树", "PIN.toml 读不到 build_pin.sha")
+    elif head != pin["sha"]:
+        add(False, "G1 实建树", "不一致：缓存 %s (宿主 %s) 指向 %s(%s)，PIN.toml 声明 %s(%s)"
+            % (gdir, host or "-", head[:12], desc or "-", pin["sha"][:12], pin.get("alias", "-")))
+    else:
+        add(True, "G1 实建树", "%s (宿主 %s) -> %s (%s) == PIN.toml build_pin/%s"
+            % (gdir, host or gdir, head[:12], desc or "-", pin.get("alias", "-")))
+
+    # G1c the decisive link: the engine in production must be the binary that tree built.
+    # W1320: this is how the ambiguity "which of two candidate trees was mounted" was settled --
+    # build_13032/strata md5 == the installed engine, while build1 (default GG=/home/albus/w1302/
+    # llama77) produced 833c2ae4, same size, different bytes.
+    built = a.built or os.path.join(a.build, "strata")
+    if os.path.isfile(built) and a.engine and os.path.isfile(a.engine):
+        rc1, h1, _ = sh("md5sum %s" % built)
+        rc2, h2, _ = sh("md5sum %s" % a.engine)
+        m1 = h1.split()[0] if rc1 == 0 and h1 else ""
+        m2 = h2.split()[0] if rc2 == 0 and h2 else ""
+        if not m1 or not m2:
+            add(True, "G1c 产物一致", "md5 读不到（%s / %s），跳过" % (built, a.engine), fatal=False)
+        elif m1 == m2:
+            add(True, "G1c 产物一致", "%s md5 == 生产件 %s -> 这棵树就是产出它的那棵" % (built, m1[:12]))
+        else:
+            add(False, "G1c 产物一致", "构建目录的产物 %s(%s) != 生产件(%s)：生产件不是这个目录产的"
+                % (built, m1[:12], m2[:12]))
+
+    # G1b the cache and the graph should describe the same tree; today they do not, and the cache
+    # is the file a person reads first.  Reported, not fatal: the binary came from the graph.
+    if cached and gdir and cached.strip() != gdir.strip():
+        add(False, "G1b 缓存一致", "CMakeCache 说 STRATA_GGML_DIR=%s，build.ninja 说 %s（缓存被一次没出图的 configure 覆盖过；"
+            "以构建图为准）" % (cached[:60], gdir), fatal=False)
+    elif cached:
+        add(True, "G1b 缓存一致", "缓存与构建图同指 %s" % gdir)
+
+    # G2 the two markers inside third_party must describe ONE tree (whatever it is)
+    v_sha, u_sha = mk["version_txt_sha"], mk["upstream_md_sha"]
+    if not v_sha or not u_sha:
+        add(False, "G2 标记一致", "engine/third_party 两个标记里有一个读不到 sha（VERSION.txt=%r UPSTREAM.md=%r）"
+            % (v_sha[:12], u_sha[:12]))
+    elif v_sha != u_sha:
+        add(False, "G2 标记一致", "两个标记说两棵不同的树：VERSION.txt %s vs UPSTREAM.md %s"
+            % (v_sha[:12], u_sha[:12]))
+    else:
+        same_as_build = (v_sha == pin.get("sha"))
+        add(True, "G2 标记一致", "两个标记同指 %s(%s)；与实建%s"
+            % (v_sha[:12], mk["upstream_md_alias"] or "-",
+               "相同（已刷新）" if same_as_build else "不同 -> vendored 不是引擎编的那棵"))
+
+    # G3 the binary must really carry ggml
+    if sym is None:
+        add(True, "G3 引擎里的 ggml", "未给 --engine，跳过符号检查", fatal=False)
+    elif sym["ggml_symbols"] <= 0:
+        add(False, "G3 引擎里的 ggml", "%s 里 0 个 ggml_* 符号：引擎不是用这棵树编的" % a.engine)
+    elif sym["mm_id_tile_spec"] <= 0:
+        add(False, "G3 引擎里的 ggml", "有 %d 个 ggml_* 符号，但没有 ggml_cuda_mm_id_tile_spec：MMQ 桥没编进去"
+            % sym["ggml_symbols"])
+    else:
+        add(True, "G3 引擎里的 ggml", "%d 个 ggml_* 符号 / %d 个 mul_mat_q|mmq / %d 处 mm_id_tile_spec"
+            % (sym["ggml_symbols"], sym["mmq_symbols"], sym["mm_id_tile_spec"]))
+
+    # G4 layout: is the build tree inside the repo?  (R101 / P1463 -- reported, not fatal)
+    inside = bool(probe) and os.path.abspath(probe).startswith(os.path.abspath(a.repo) + os.sep)
+    add(inside, "G4 布局", ("实建树在仓库内：%s" % gdir) if inside else
+        ("实建树在仓库外：%s —— vendored 目录（engine/third_party/strata-ggml）不参与生产构建；"
+         "刷新清单见 REFRESH_MANIFEST.tsv" % (probe or "(未设)")), fatal=False)
+
+    if a.json:
+        print(json.dumps({"rows": rows, "fails": fails, "pin": pin,
+                          "cache": {"STRATA_GGML_DIR": gdir, "head": head, "describe": desc},
+                          "markers": mk, "engine": sym}, ensure_ascii=False, indent=1))
+    else:
+        for r in rows:
+            print("  %-6s %-16s %s" % ("PASS" if r["ok"] else ("FAIL" if r["fatal"] else "WARN"),
+                                       r["name"], r["detail"]))
+    if fails:
+        print("GGML_HOME: FAIL (%d)" % len(fails))
+        return 1
+    print("GGML_HOME: PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
