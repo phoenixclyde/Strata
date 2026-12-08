@@ -470,3 +470,17 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | ~~R101 拆解~~ → **R101 撤回**（W1321） | `REFRESH_MANIFEST.tsv` 的前提（「把 vendored 刷新到 b13032」）**不成立**：vendored 是上游自己的 CPU/测试钉，动它就是单方面改上游的副本；而 GPU 构建按上游契约**必须**传 `-DSTRATA_GGML_DIR`，刷新它并不能消掉这条契约。正确修法是删掉 r63 加回来的 68 个死文件，让 `strata-ggml/` 回到上游的 64 文件（已做，逐字节 0 差异）。门 `ci/ggml_home.py` 的 G4 从「实建树在仓库内」改成「vendored 不含 `ggml/src/ggml-cuda*` 且路径集不超出上游」。 |
 | 顺带两处陈旧 | ①166 的 `pr/strata-fork` 停在 `04a9b47efe`（落后 4 轮，PIN.toml 里连 `build_pin` 块都没有）→ 已快进到 r95；②166 上 `round_gate --status` **从来跑不完整**（`ci/` 只镜像了 5 个文件，缺 6 个门 + 钩子）→ P1464。 |
 | 窗口成本 | **0 重启 / 0 换件 / 0 停机**：本轮只读生产件与构建目录，引擎 `c4dfbecd`、config `24c2d4c1`、restarts=0 未动。 |
+
+## W1322：主线 rebase 到上游 0.2.29（上游 364 提交 × 我方 824 提交），所有分支归位，llama.cpp 抬到 b13085
+
+| 问题 | 答案（机械证据） |
+|---|---|
+| **rebase 到哪** | `Niko1221/Strata` main 由 `209be8e61`（0.2.28 后）前进到 `3f72fa28`（0.2.29）。主线 `gfx906/mi50` 的 **824 个** fork 提交 replay 到其上（窗口 `209be8e61..3f72fa28` = **364 个上游提交**；`ahead 824 / behind 0`），`git merge-base --is-ancestor upstream/main HEAD` = YES。 |
+| **冲突规模** | 双侧都改过的文件 **31 个**；逐提交 replay 在 30 个文件里留过 `<<<<<<<`。一次性三方合并则只在 **6 个**文件冲突。 |
+| **replay 的规则错在哪** | 解冲突的规则是「哪一侧活到了旧 tip」，对绝大多数文件成立，但**六个文件它给了一个两边都没出现过的混合体**：`generate.cpp` 缺 262 行合并结果、`prefill.cpp` 缺 101 行（`share_rows_max` 整条 row-sharing 路径）、`mtp.cpp` 把 `prio_hi` 的声明挪进了 HIP 不编译的分支、`CMakeLists.txt` 把 `if` 直接拼在 `elseif` 后面、`verify.cpp`/`pf_wmma_parity.cpp` 各取错一侧。 |
+| **正确做法** | `git merge-tree --write-tree backup/pre-w1322 upstream/main`：一次性三方合并，**恰好只在这 6 个文件冲突**（1/1/1/1/9/2 个 hunk）。用它重写这 6 个文件，每个 hunk 一条决策；`qsa_decode_attn.cu` 的 9 个 hunk 整份取我们（fork 自己重写过的文件，上游在窗口里给它长了 697 行，`ci/rebase_oracle.py` 把它报成 reverted whole file，属已知）。 |
+| **rebase 后编译面** | 修完 4 类问题才绿：重复定义（`fused_gr.cu` 同一 kernel 三份，112 行 ×3 逐字节同）、丢声明（`sp16`、`prio_hi`、`cudaMemset2DAsync`、`tap_plan.hpp`）、上游 0.2.29 新代码的 `!__HIPCC__` 守卫（4 个符号的定义被删、调用点还在）、HIP 分支缺 group kernel。**终态 `NINJA_RC=0`，`strata 0.1.77`，md5 `702bd8d6`，51,3xx,xxx B**。 |
+| **所有分支** | 旧分支 `attic-w1303` / `attic/negative-results` / `ci/w1303-probe` / `ci/w1303-smoke` / `rebase-w1302-local` / `trunk` / `w1303-smoke-main` 全部 `branch -f` 到主线，旧 tip 各存 `archive/<name>-pre-w1322` tag（`trunk` 的 worktree `/d/workbuddy_space/w1303-rebase` 已 prune，否则 `branch -f` 拒绝）。 |
+| **llama.cpp** | 最新 b 号 **b13085**（`aa16847d7c49c1094d076dc8e1cdd2413b485a98`，2026-12-07T22:27Z），b13032→b13085 = **53 提交**（compare API `ahead_by=53`，两次独立 clone `rev-list --count` 也是 53）。b13032 之后 master 还有 11 个未打 tag 的提交（`5f44d5c8`）。 |
+| **换树要不要改引擎** | **不用**。逐文件 md5（166 上两棵树都在）：`mmq.cuh` `4bdec7e7`、`mmq-load-tiles.cuh` `ce4729e0`、`vecdotq.cuh`、`mma.cuh`、`ggml.h` `e03f6af9`、`ggml-backend.h`、`ggml-common.h`、`ggml/src/ggml-cpu/` 整棵 —— **全部逐字节相同**。变了的三份：`common.cuh`（8e821c7 HIP DPP 的 `warp_prefix_inclusive_sum`）、`quantize.cuh` + `mmid.cuh`（d270642 跳过 `id=-1` 的槽）；它们改的两个 host 函数本树**没有调用点**（`moe_mmq.cu` 自己填 tile 表），模板没人实例化。 |
+| **一个自伤，记规则** | 第一次传到 166 的 b13085 树是**全 CRLF**（Windows clone `core.autocrlf=true` → tar → Linux，每行多一个 CR，`mmq.cuh` 86920 B vs 85182 B），逐文件比对因此全红，差点得出「b13085 把 mmq.cuh 改了」的错结论。**修法**：`git -c core.autocrlf=false -c core.eol=lf archive <tag> \| tar -x`。**规则：跨机传源码树一律走 `git archive`，不要 tar 工作树。** |

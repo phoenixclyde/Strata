@@ -18,7 +18,12 @@ import sys
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parent
+# ROOT is the checkout this ci/ belongs to.  On 166 the *deploy root* also carries a `ci/` copy
+# (/home/albus/strata166/ci), so HERE.parent is the deploy root there and every check that asks git
+# (--git-path hooks) or walks up to .github/ gets the wrong tree: verify.py reported "downstream-gate.yml
+# missing" and both hooks "not installed" while the repo had all three.  STRATA_REPO names the source
+# checkout (the same variable ggml_home/ledger_check take), so prefer it when it is set.
+ROOT = pathlib.Path(os.environ.get("STRATA_REPO") or HERE.parent).resolve()
 PY = sys.executable
 
 # A minimal but complete four-section report: the lint must accept it.
