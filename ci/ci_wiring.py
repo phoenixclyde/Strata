@@ -136,6 +136,32 @@ def read_register(path):
     return rows, None
 
 
+def unpinned_actions(wf_dir):
+    """Every `uses:` must name a 40-hex commit.  The repo's Actions policy refuses anything else,
+    and it refuses it at "Set up job" -- before any step of ours runs -- so a workflow whose actions
+    are tags is dead in a way that looks like an infrastructure hiccup (measured 2026-12-09: Config
+    snapshot and Docs both failed in 0 s with 'all actions must be pinned to a full-length commit
+    SHA' because they said actions/checkout@v4)."""
+    bad = []
+    for f in sorted(os.listdir(wf_dir)):
+        if not f.endswith((".yml", ".yaml")):
+            continue
+        for n, line in enumerate((read(os.path.join(wf_dir, f)) or "").splitlines(), 1):
+            m = re.match(r'\s*(?:- )?uses:\s*(\S+)\s*$', line)
+            if not m:
+                continue
+            ref = m.group(1)
+            if ref.startswith("./") or ref.startswith("docker://"):
+                continue
+            if "@" not in ref:
+                bad.append("%s:%d uses %s with no ref" % (f, n, ref))
+                continue
+            ver = ref.rsplit("@", 1)[1]
+            if not re.fullmatch(r'[0-9a-f]{40}', ver):
+                bad.append("%s:%d uses %s -- not a full commit SHA" % (f, n, ref))
+    return bad
+
+
 def check(wf_dir, register, branch):
     rows, err = read_register(register)
     if err:
@@ -163,6 +189,7 @@ def check(wf_dir, register, branch):
     for r in rows:
         if r["workflow"] not in present:
             fails.append("register names %s but %s has no such file" % (r["workflow"], wf_dir))
+    fails += unpinned_actions(wf_dir)
     return {"ok": oks, "fail": fails, "skip": skips}, None
 
 
@@ -188,7 +215,18 @@ def self_test():
         hit = got == want
         bad += 0 if hit else 1
         print("  %-26s %-5s expected %s got %s" % (name, "ok" if hit else "MISS", want, got))
-    print("CI_WIRING SELF-TEST: %s" % ("PASS (%d/%d)" % (len(cases), len(cases)) if not bad else "FAIL"))
+    # the action pin, on a throwaway workflow: a tag ref must be reported, a 40-hex sha must not
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="wiring_")
+    io.open(os.path.join(tmp, "t.yml"), "w", encoding="utf-8", newline="\n").write(
+        "steps:\n  - uses: actions/checkout@v4\n  - uses: actions/cache@"
+        + "0" * 40 + "  # v4\n  - uses: ./local/action\n")
+    found = unpinned_actions(tmp)
+    hit = len(found) == 1 and "checkout@v4" in found[0]
+    bad += 0 if hit else 1
+    print("  %-26s %-5s one finding naming checkout@v4 (got %d: %s)"
+          % ("action pin", "ok" if hit else "MISS", len(found), found[:1]))
+    print("CI_WIRING SELF-TEST: %s" % ("PASS (%d/%d)" % (len(cases) + 1, len(cases) + 1) if not bad else "FAIL"))
     return 0 if not bad else 1
 
 
