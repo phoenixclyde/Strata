@@ -179,6 +179,13 @@ int main() {
         one(42, 2560, 640, rng);
         for (int ty : {20, 21, 23}) one(ty, 1280, 2560, rng);   // this pack's gate/up formats, generic WK=256 path
         one(20, 2560, 640, rng);                                // the IQ4_NL down, the new WK=128 lane
+        // Qwen4 q4_lite expert shapes (gate/up 1024 x 2048, down 2048 x 512, K % 256 == 0)
+        for (int ty : {12, 13}) one(ty, 1024, 2048, rng);
+        for (int ty : {12, 13, 21, 23}) one(ty, 2048, 512, rng);
+#ifdef STRATA_Q6K_EXPERTS
+        one(14, 1024, 2048, rng);
+        one(14, 2048, 512, rng);
+#endif
     }
     if (!ran) { std::printf("pf_wmma_parity: needs sm_70+, skipped\n"); return 77; }
     std::printf("pf_wmma_parity: %d failures on %d devices, %d/%d shapes verified, %d skipped\n",
