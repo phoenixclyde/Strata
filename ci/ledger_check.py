@@ -100,7 +100,11 @@ def check_rounds(repo, rounds_dir, rows, hdr, baseline):
     """C1: a round with a commit here must have its own ledger row."""
     rc, out, err = git(repo, "log", "--format=%s")
     if rc != 0:
-        return [], ["C1 cannot read git history at %s: %s" % (repo, err.strip()[:120])]
+        # W1321: this branch used to return ([], [msg]) -- a 2-tuple where every other path returns a
+        # list of (key, message).  run_checks unpacks `for k, _ in findings`, so the gate died with
+        # "ValueError: not enough values to unpack (expected 2, got 0)" on the first --status run where
+        # --repo was not a git checkout.  A gate that crashes reports nothing at all.
+        return [("c1:git", "C1 cannot read git history at %s: %s" % (repo, err.strip()[:120]))]
     committed = set(ROUND_RE.findall(out + "\n"))
     if rounds_dir and pathlib.Path(rounds_dir).is_dir():
         for d in os.listdir(rounds_dir):
@@ -383,7 +387,25 @@ def self_test():
     print("  %-52s %s" % ("a moved tag is caught (stale index)", "ok" if hit else "MISS"))
     ok = ok and hit
 
-    print("LEDGER_CHECK SELF-TEST: %s" % ("PASS (5/5)" if ok else "FAIL"))
+    # W1321: a --repo that is not a git checkout must FAIL cleanly, not raise.  This is the shape of
+    # the crash that took the whole --status run down: check_rounds returned ([], [msg]) in its error
+    # branch while every other path returns a list of (key, message), and run_checks unpacks pairs.
+    notgit = tmp / "notgit"
+    notgit.mkdir()
+    a2 = argparse.Namespace(ledger=str(ledger), register=str(repo / "deploy/params/PARAM_REGISTER.tsv"),
+                            repo=str(notgit), tags_tsv=str(repo / "deploy/RELEASE_TAGS.tsv"),
+                            baseline=str(base), archive=None, extras=None, rounds_dir=None)
+    try:
+        r2 = run_checks(a2)
+        flat2 = " ".join(m for _, fresh in r2["res"].values() for m in fresh)
+        hit2 = "cannot read git history" in flat2
+        label2 = "a non-git --repo fails instead of crashing"
+    except Exception as exc:                                    # noqa: BLE001 - the point of the case
+        hit2, label2 = False, "a non-git --repo fails instead of crashing (%r)" % (exc,)
+    print("  %-52s %s" % (label2, "ok" if hit2 else "MISS"))
+    ok = ok and hit2
+
+    print("LEDGER_CHECK SELF-TEST: %s" % ("PASS (6/6)" if ok else "FAIL"))
     return 0 if ok else 1
 
 

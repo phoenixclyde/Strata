@@ -147,12 +147,13 @@ def status():
     # W1320: which ggml tree the shipped engine was compiled against, and whether the markers
     # inside engine/third_party/ tell the truth about it.  Runs on 166 only (it reads host paths);
     # the CI runner prints SKIP rather than pretending it checked.
-    # ROOT is the directory that holds ci/.  On 166 that is /home/albus/strata166, which is NOT the
-    # repo (the repo checkout is pr/strata-fork) -- so --repo must come from the same variable the
-    # ledger check uses, or ggml_home reads a PIN.toml that does not exist and reports FAIL for the
-    # wrong reason.  W1320: caught on the first --status run.
-    _repo = os.environ.get("STRATA_LEDGER_REPO") or str(ROOT)
-    gh = run([PY, str(HERE / "ggml_home.py"), "--repo", _repo,
+    # W1321: --repo means "the source checkout" for every gate that reads code, and the deploy root
+    # (which holds deploy/ + albus/) only ever enters as an extra ROOT for ref resolution.  Using
+    # STRATA_LEDGER_REPO for both made ggml_home read a PIN.toml that does not exist (three FAILs, all
+    # for the wrong reason) and made ledger_check crash in C1 -- caught by the second --status run.
+    _src = os.environ.get("STRATA_REPO") or str(ROOT)
+    _ledger_root = os.environ.get("STRATA_LEDGER_REPO", "")
+    gh = run([PY, str(HERE / "ggml_home.py"), "--repo", _src,
               "--build", os.environ.get("STRATA_GGML_BUILD", "/home/albus/w1303/build_13032"),
               "--ggml-host", os.environ.get("STRATA_GGML_HOST", "/home/albus/w1303/ggml13032"),
               "--engine", os.environ.get("STRATA_PROD_ENGINE",
@@ -166,11 +167,14 @@ def status():
     # ledger -- an absent ledger on 166 is a failure, not a skip.
     led = os.environ.get("STRATA_LEDGER", "/home/albus/strata166/deploy/PROGRESS.tsv")
     dep = pathlib.Path(led).parent
+    extras = [os.environ.get("STRATA_LEDGER_EXTRA", "/home/albus")]
+    if _ledger_root:
+        extras.append(_ledger_root)
     lr = run([PY, str(HERE / "ledger_check.py"), "--ledger", led,
               "--register", str(dep / "params" / "PARAM_REGISTER.tsv"),
               "--tags-tsv", str(dep / "RELEASE_TAGS.tsv"),
-              "--repo", os.environ.get("STRATA_LEDGER_REPO", str(ROOT)),
-              "--extras", os.environ.get("STRATA_LEDGER_EXTRA", "/home/albus"),
+              "--repo", _src,
+              "--extras", os.pathsep.join(extras),
               "--require"])
     if lr.returncode != 0:
         fails.append("ledger_check: " + (lr.stdout + lr.stderr).strip().replace("\n", " | "))
