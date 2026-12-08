@@ -40,7 +40,8 @@ r63（`819f7e996`）为恢复 MMQ 桥，把上游 0.2.16 删掉的 `ggml/src/ggm
    （`git ls-tree upstream/main` 第 39/40 行），不是我们加的；`ggml-cpu/CMakeLists.txt:34` 真的编它们。
    W1320 的清单按「在不在 llama.cpp b13032 里」分类，把这两个误标成了 downstream。
 
-**效果（可复算）**：`git ls-tree -r HEAD` 9133 路径 vs `upstream/main` 8860；我们比上游多的 **273 → 205**。
+**效果（可复算）**：`git ls-tree -r HEAD` 9133 路径 vs `upstream/main` 8860；我们比上游多的 **273 → 204**
+（删 69 个：68 个在 `strata-ggml/` 下 + `strata-llama/UPSTREAM.md`）。
 `engine/third_party/strata-ggml/` 路径集与上游 **64 = 64**、逐字节 **0 差异**。
 `tools/check_vendored.py` → `62 files (60 upstream, 2 edited, 0 added)`（2 edited 是上游自己裁剪的 CMakeLists）。
 
