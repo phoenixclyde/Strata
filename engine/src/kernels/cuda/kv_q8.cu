@@ -287,7 +287,8 @@ void kv_append_q8_step(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_
     check("kv_append_q8 launch");
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_USE_HIP)   // W1322c: was !__HIPCC__ -- a gfx906 build is hipcc but not STRATA_USE_HIP,
+                                // so the guard deleted code whose callers (session.cpp, verify.cpp) stay
 void kv_append_q8_groups(const KvAppendQ8Groups& groups, const int32_t* step, int step_stride,
                          const float* kcur, const float* vcur, int cur_stride, int n_tok,
                          const QsaShapes& s, void* stream) {

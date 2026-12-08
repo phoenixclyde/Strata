@@ -129,7 +129,8 @@ __global__ void append(const float* __restrict__ raw, const int32_t* __restrict_
     append_body<TAB>(raw, pos_dev, pos_stride, n_steps, pos_base, gamma, epsilon, tail, dead, pooled, block_pos, max_cells,
                      theta_scale, freq_scale, corr_low, corr_high, ext_factor, mscale, mtab, rt);
 }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_USE_HIP)   // W1322c: was !__HIPCC__ -- a gfx906 build is hipcc but not STRATA_USE_HIP,
+                                // so the guard deleted code whose callers (session.cpp, verify.cpp) stay
 template <bool TAB>
 __global__ void append_groups(const float* raw, const int32_t* pos, int pos_stride, const float* gamma, float epsilon,
                               QsaIndexerAppendGroups groups, float theta_scale, float freq_scale, float corr_low,
@@ -310,7 +311,8 @@ void native_qsa_indexer_append_steps(const float* raw, const int32_t* relative_p
     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_USE_HIP)   // W1322c: was !__HIPCC__ -- a gfx906 build is hipcc but not STRATA_USE_HIP,
+                                // so the guard deleted code whose callers (session.cpp, verify.cpp) stay
 void native_qsa_indexer_append_groups(const float* raw, const int32_t* pos, int pos_stride,
                                       const float* gamma, float epsilon, const QsaIndexerAppendGroups& groups,
                                       const QsaShapes& s, const RopeScaling& scaling, void* stream) {

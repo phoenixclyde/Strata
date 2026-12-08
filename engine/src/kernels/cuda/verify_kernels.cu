@@ -477,7 +477,8 @@ __global__ void __launch_bounds__(S * RG) gdn_step_norm_multi_kernel(float* __re
     }
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_USE_HIP)   // W1322c: was !__HIPCC__ -- a gfx906 build is hipcc but not STRATA_USE_HIP,
+                                // so the guard deleted code whose callers (session.cpp, verify.cpp) stay
 // Deferred recurrence is an experimental rank-one expansion: it preserves FP32 storage but changes rounding.
 // Each CTA owns one (slot, head), including its counter. No host-side phase decision enters graph capture.
 #if defined(__CUDACC_VER_MAJOR__) && __CUDACC_VER_MAJOR__ >= 13 && !defined(STRATA_EXPERIMENTAL_SM60)
@@ -1847,7 +1848,8 @@ void gdn_ab_multi(const float* x, const uint16_t* w_alpha, const uint16_t* w_bet
     check("gdn_ab_multi");
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_USE_HIP)   // W1322c: was !__HIPCC__ -- a gfx906 build is hipcc but not STRATA_USE_HIP,
+                                // so the guard deleted code whose callers (session.cpp, verify.cpp) stay
 void gdn_step_norm_groups_deferred(const GdnDeferredGroups& groups, const float* h, int C, const float* gate,
         const float* beta, const float* z, const float* gamma, float eps, float* y, int hk, int hv, void* stream) {
     if (groups.n < 1 || groups.n > kVerifyMaxT || !h || !gate || !beta || !z || !gamma || !y || hk <= 0 || hv <= 0 || hv % hk || C < S * (2 * hk + hv)) {
