@@ -256,6 +256,8 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     constexpr int SQ_HEADS = (OPT & 2) ? 1 : G;   // B1/B2 keep the query as int8 below; the fp32 tile is unused
     __shared__ __align__(16) float sq[SQ_HEADS][HD + SQ_PAD];   // 12 KB: this KV head's query heads
     __shared__ float sp[G][CHUNK + SP_PAD];       // scores, then probabilities
+    __shared__ __half sp16[(F16PV ? G : 1)][CHUNK];  // W1186: the probabilities as f16 for the P.V dot2 pair
+    static_assert(!F16PV || KV_MODE == 3, "the f16 P.V pair runs on the q4_0 V of KV_MODE 3 only");
     __shared__ long long srow[CHUNK];             // pool row of each cell (page, kv head, slot)
     __shared__ __align__(16) int8_t sq8[(OPT & 2) ? G : 1][HD];  // B1/B2: the quantized query
     __shared__ float sq8s[(OPT & 2) ? G : 1][NSC];               // one scale per (head, 64-value group)
