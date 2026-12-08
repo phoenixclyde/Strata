@@ -15,7 +15,7 @@ on:
       - terminal/requirements-monitor.txt
       - LICENSE
   pull_request:
-    branches: [main]
+    branches: [main, gfx906/mi50]
     paths:
       - .github/workflows/terminal-portable-monitor.yml
       - tools/packaging/monitor_bundle.py

@@ -101,6 +101,18 @@ def ci():
     # status(), which is the 166 path, and prints SKIP rather than a silent pass when the ledger
     # is not where it should be.
     print("  GGML_HOME: SKIP (needs the 166 host paths; run with --status on 166)")
+    # W1326: a workflow whose on.push.branches names a branch this fork does not have never runs
+    # and never says so.  Four of them were written upstream for `main`; measured 2026-12-09,
+    # "Checks" and "Backend compile checks" had ZERO runs ever.  The register makes "must fire on
+    # this branch" a written claim, so a new gate cannot be born dead either.
+    cw = run([PY, str(HERE / "ci_wiring.py"), "--repo", str(ROOT)])
+    if cw.returncode != 0:
+        fails.append("ci_wiring.py: " + (cw.stdout + cw.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + cw.stdout.strip().splitlines()[-1])
+    cws = run([PY, str(HERE / "ci_wiring.py"), "--self-test"])
+    if cws.returncode != 0:
+        fails.append("ci_wiring.py --self-test: " + (cws.stdout + cws.stderr).strip().replace("\n", " | "))
     lc = run([PY, str(HERE / "ledger_check.py"), "--self-test"])
     if lc.returncode != 0:
         fails.append("ledger_check --self-test: " + (lc.stdout + lc.stderr).strip().replace("\n", " | "))

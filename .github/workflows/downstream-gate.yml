@@ -29,7 +29,7 @@ on:
       - 'terminal/**'
       - '.github/workflows/downstream-gate.yml'
   pull_request:
-    branches: [main]
+    branches: [main, gfx906/mi50]
     paths:
       # W1175: the 0.2.16+ layout moved the engine to engine/src/.  Without this line an
       # engine-only push never entered the workflow (the gate itself already reads engine/).

@@ -23,7 +23,7 @@ on:
       - 'app/desktop/src-tauri/**'
       - '.github/workflows/desktop-gate.yml'
   pull_request:
-    branches: [main]
+    branches: [main, gfx906/mi50]
     paths:
       - 'app/desktop/src-tauri/**'
       - '.github/workflows/desktop-gate.yml'

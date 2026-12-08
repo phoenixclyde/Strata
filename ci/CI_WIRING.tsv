@@ -1,0 +1,20 @@
+workflow	must_fire_on	kind	why
+check.yml	gfx906/mi50	required	the fast checks (tools/check): CPU preset, Python suites, host typecheck
+backends.yml	gfx906/mi50	required	CUDA 12.9/13.0 + HIP + SYCL + Metal compile-and-link, no GPU
+downstream-gate.yml	gfx906/mi50	required	the repo gates (config face, source face)
+gpu-gate.yml	gfx906/mi50	required	compiles and runs the engine on the gfx906 box
+desktop-gate.yml	gfx906/mi50	required	cargo check --locked for the desktop app
+dependency-scan.yml	gfx906/mi50	required	OSV scan of every lock file
+docs.yml	gfx906/mi50	required	docs build
+snapshot.yml	gfx906/mi50	required	config snapshot
+rebase-oracle.yml	-	opt_in	workflow_dispatch only: it answers a question, it does not guard a push
+intel-runner.yml	-	opt_in	needs an Intel GPU runner we do not have; opt-in by branch ci/intel-runner
+metal-build.yml	-	opt_in	macOS only, and backends.yml already compiles the metal target
+intake.yml	-	opt_in	upstream intake, disabled on purpose
+docker-images.yml	-	opt_in	image publishing, disabled on purpose
+reopen.yml	-	opt_in	upstream reopen helper, disabled on purpose
+scripts-test.yml	-	opt_in	scripts only, disabled on purpose
+title-area.yml	-	opt_in	upstream PR helper, disabled on purpose
+terminal-minimal-server.yml	gfx906/mi50	required	the minimal serving runtime
+terminal-portable-monitor.yml	gfx906/mi50	required	the portable monitor client
+upstream-watch.yml	-	opt_in	cron + workflow_dispatch: it reports upstream movement, it does not guard a push
