@@ -6,16 +6,16 @@
 > 所以本目录的布局本来就和上游一致；不一致的是我们自己在 r63 加回来的那 68 个文件。
 >
 > 另一个读者陷阱不变：`ggml/VERSION.txt`（3cf03257 / b11062）+ 一份 ggml 副本，会让人以为「引擎就是从这儿编的」。
-> **不是。** 生产引擎（`c4dfbecd…`，51,173,000 B）编的是仓库外的 `/home/albus/w1303/ggml13032`（b13032）；
-> W1322 起主线钉已抬到 **b13085**（`aa16847d`，树 `/home/albus/w1322/ggml13085`），换件要等 D3/D4 过门前不动生产，
+> **不是。** 生产引擎（W1323 起是 `1eecfa29…`，53,456,928 B）编的是仓库外的 `/home/albus/w1322/ggml13085`（**b13085**，`aa16847d`）；
+> 上一件 `c4dfbecd…`（51,173,000 B）编自 `/home/albus/w1303/ggml13032`（b13032），两棵树都还在盘上，回滚不需要重编，
 > 构建时只读挂到容器 `/ggml`；判据在 `ci/ggml_home.py`（GGML_HOME 门）。
 
 ## 四层归属（一份文件只属一层，别混用）
 
 | 层 | 位置 | 是什么 | 谁读它 |
 |---|---|---|---|
-| ① 实建钉 | `ci/lcpp_picks/PIN.toml` 的 `build_pin`（`sha`/`alias`/`tree`） | 引擎**实际被编译时**用的 ggml 提交（主线 b13085 / `aa16847d` / tree `94863d4d`；**在产件仍是 b13032** / `845648f8` / tree `7ad522c7`，两者在替换生产件前并存） | `ci/build_image.sh`、镜像 tag 的 pin 段、`ci/deploy_gate.py` D8 |
-| ② 实建树 | `/home/albus/w1322/ggml13085`（主线，b13085）；`/home/albus/w1303/ggml13032`（在产件，b13032）（**仓库外**，只读挂 `/ggml`） | ①对应的工作树 | 构建（`-DSTRATA_GGML_DIR=/ggml`） |
+| ① 实建钉 | `ci/lcpp_picks/PIN.toml` 的 `build_pin`（`sha`/`alias`/`tree`） | 引擎**实际被编译时**用的 ggml 提交（**b13085 / `aa16847d` / tree `94863d4d`**，与在产件一致；回滚目标 `b13032` 记在同一文件的 `build_pin_previous`（RETIRED）） | `ci/build_image.sh`、镜像 tag 的 pin 段、`ci/deploy_gate.py` D8 |
+| ② 实建树 | `/home/albus/w1322/ggml13085`（在产件，b13085）；`/home/albus/w1303/ggml13032`（回滚件，b13032）（**仓库外**，只读挂 `/ggml`） | ①对应的工作树 | 构建（`-DSTRATA_GGML_DIR=/ggml`） |
 | ③ vendored | `engine/third_party/strata-ggml/`（本目录，**64 文件**） | **与上游逐字节相同**，pin b11062，只服务 **CPU 构建与测试 oracle** | 没传 `-DSTRATA_GGML_DIR` 的 CPU/测试构建 |
 | ④ 上游标记 | `engine/third_party/ggml/VERSION.txt` + `ggml-common*.h`（4 文件） | 上游 own-stack 之后留下的版本标记 | 人读 |
 

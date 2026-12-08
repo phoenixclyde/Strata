@@ -159,10 +159,10 @@ def status():
     _src = os.environ.get("STRATA_REPO") or str(ROOT)
     _ledger_root = os.environ.get("STRATA_LEDGER_REPO", "")
     gh = run([PY, str(HERE / "ggml_home.py"), "--repo", _src,
-              "--build", os.environ.get("STRATA_GGML_BUILD", "/home/albus/w1303/build_13032"),
-              "--ggml-host", os.environ.get("STRATA_GGML_HOST", "/home/albus/w1303/ggml13032"),
+              "--build", os.environ.get("STRATA_GGML_BUILD", "/home/albus/w1322/build_13085"),
+              "--ggml-host", os.environ.get("STRATA_GGML_HOST", "/home/albus/w1322/ggml13085"),
               "--engine", os.environ.get("STRATA_PROD_ENGINE",
-                                         "/home/albus/strata166/data/bin/strata-0.1.75.2-w1303-c4dfbecd")])
+                                         "/home/albus/strata166/data/bin/strata-0.1.77-w1322-1eecfa29")])
     if gh.returncode != 0:
         fails.append("ggml_home: " + (gh.stdout + gh.stderr).strip().replace("\n", " | "))
     else:

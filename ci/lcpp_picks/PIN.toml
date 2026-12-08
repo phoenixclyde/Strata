@@ -32,24 +32,24 @@ note = "INERT is a performance verdict, not \"unused\": K10 carries it (J_best /
 
 [[pin]]
 role = "build_pin"
-sha = "845648f8a0a74c018feeb2209df046b16cb7522a"
-alias = "b13032"
-where = "host ggml checkout passed as -DSTRATA_GGML_DIR (b12830 -> b12977 -> b13032); the image does not carry it (W1303: /src/third_party does not exist in the in-production image), the image tag tail -b13032-101 is the only place it is recorded"
-status = "ADOPTED"
-k10_production = true
-tree = "7ad522c760fc4ab9c6d2e98902d54f1ecf166bbe"
-tree_recipe = "git rev-parse HEAD^{tree}. W1319 retired the older md5-of-md5s recipe (find . -type f | sort | xargs md5sum | md5sum) because it is not a function of the content alone: the same ggml13032 tree hashes 8eeea70fbe244b17c85cc4451e446f76 as a git worktree (its .git is a 62-byte pointer file naming a host path) and f8c46f7e84beea6245b12c8cb2455dc7 with that pointer excluded. A fingerprint that changes with how you obtained the tree cannot be compared across hosts, so images now carry the tree OID (40 hex) in LLAMA_CPP_TREE."
-note = "W1303: b12830 -> b13032 is 202 commits. b12977 -> b13032 was measured binary-identical (both c4dfbecd, 51,173,000 B, libggml-base.a 647aa093), so that step needed no numeric gate; b12830 -> b13032 was not (mmq.cuh aeb8b026 -> 4bdec7e7) and rode on the trunk swap. This row is the tree the SHIPPED engine was built from -- ggml_home G1 holds the two equal -- so it stays b13032 until the b13085 engine passes D3/D4 and the container is replaced; the b13085 evidence lives in build_pin_candidate."
-
-[[pin]]
-role = "build_pin_candidate"
 sha = "aa16847d7c49c1094d076dc8e1cdd2413b485a98"
 alias = "b13085"
-where = "W1322: the tree /home/albus/w1322/build_13085 (and build_13085 only) was compiled against; the engine it produced is not installed. An image built for it passes STRATA_PIN_ROLE=build_pin_candidate to ci/build_image.sh, and the swap flips this block and build_pin (both carry sha/alias/tree, so the flip is a role swap, not a rewrite)"
-status = "PROPOSED"
-k10_production = false
+where = "host ggml checkout passed as -DSTRATA_GGML_DIR (b12830 -> b12977 -> b13032 -> b13085); the image does not carry it (W1303: /src/third_party does not exist in the in-production image), the image tag tail -b13085-101 is the only place it would be recorded -- and the image in production still says -b13032- because the engine was swapped inside it, not the image (W1323, see build_pin_previous)"
+status = "ADOPTED"
+k10_production = true
 tree = "94863d4d94989a7f3b8bb040e5b3bbf9e2f6519b"
-note = "b13032 -> b13085 is 53 commits (aa16847d7, 2026-12-07) and moves nothing the engine compiles: mmq.cuh (4bdec7e7), mmq-load-tiles.cuh (ce4729e0), vecdotq.cuh, mma.cuh, ggml.h (e03f6af9), ggml-backend.h, ggml-common.h and the whole ggml/src/ggml-cpu/ tree are byte-identical between the two tags (md5 of every file, both trees on 166). Three that do differ: common.cuh (30d49070 -> ca97d47a, 8e821c7 'HIP: implement a dpp path for warp_prefix_inclusive_sum'), quantize.cuh (9839a158 -> 44ceff4a, d270642 'skip the slots with id -1 in MUL_MAT_ID and ADD_ID') and mmid.cuh (65957692 -> 13d4a7b2, same commit); the two host functions whose signatures gained four parameters (ggml_cuda_launch_mm_ids_helper, quantize_mmq_few_id_q8_1_cuda) have no caller in this tree -- moe_mmq.cu fills the tile table itself -- and warp_prefix_inclusive_sum is a template nobody instantiates. NOT binary-neutral in the measured build: 702bd8d6 / 53,456,064 B (b13032) vs 1eecfa29 / 53,456,928 B (b13085), +864 B, same symbol census. P1479 tracks the numeric gate."
+tree_recipe = "git rev-parse HEAD^{tree}. W1319 retired the older md5-of-md5s recipe (find . -type f | sort | xargs md5sum | md5sum) because it is not a function of the content alone: the same ggml13032 tree hashes 8eeea70fbe244b17c85cc4451e446f76 as a git worktree (its .git is a 62-byte pointer file naming a host path) and f8c46f7e84beea6245b12c8cb2455dc7 with that pointer excluded. A fingerprint that changes with how you obtained the tree cannot be compared across hosts, so images now carry the tree OID (40 hex) in LLAMA_CPP_TREE."
+note = "W1323 (installed 2026-12-08 22:52 local, outage 54 s): build_pin now names the tree the SHIPPED engine was compiled from -- strata-0.1.77-w1322-1eecfa29 (md5 1eecfa29, 53,456,928 B) -- and ggml_home G1 holds the two equal again. b13032 -> b13085 is 53 commits (aa16847d7, 2026-12-07) and moves nothing the engine compiles: mmq.cuh (4bdec7e7), mmq-load-tiles.cuh (ce4729e0), vecdotq.cuh, mma.cuh, ggml.h (e03f6af9), ggml-backend.h, ggml-common.h and the whole ggml/src/ggml-cpu/ tree are byte-identical between the two tags. Three that do differ: common.cuh (8e821c7 HIP DPP), quantize.cuh + mmid.cuh (d270642 id=-1); the two host functions they changed have no caller here. It is NOT binary-neutral -- 702bd8d6/53,456,064 B vs 1eecfa29/53,456,928 B, +864 B -- and the 864 B is localised to ggml-alloc.c and ggml-backend.cpp, the only two compiled sources among the 70 files that differ (the rest are other backends and tests). D4 then measured the shipped pair: 20 full-vocabulary prompt points, max|dlogit| = 0, KL = 0, top-1 100%, floor arm also 0. Decode: ms/tok 12.6146 -> 12.6562 (+0.33%, band 14.27%, n=3 interleaved)."
+
+[[pin]]
+role = "build_pin_previous"
+sha = "845648f8a0a74c018feeb2209df046b16cb7522a"
+alias = "b13032"
+where = "the tree the previous engine (strata-0.1.75.2-w1303-c4dfbecd) and the current image's LLAMA_CPP_BUILD=b13032 were built from; /home/albus/w1303/ggml13032 is still on disk, so a rollback needs no rebuild. Not selectable by ci/build_image.sh (its STRATA_PIN_ROLE accepts build_pin and build_pin_candidate only) -- deliberately: rebuilding an image against it is the rollback path, not a parallel track"
+status = "RETIRED"
+k10_production = false
+tree = "7ad522c760fc4ab9c6d2e98902d54f1ecf166bbe"
+note = "W1303: b12977 -> b13032 was measured binary-identical (both c4dfbecd, 51,173,000 B); b12830 -> b13032 was not (mmq.cuh aeb8b026 -> 4bdec7e7). This row exists so the rollback target is named, not inferred."
 
 [[pin]]
 role = "upstream_latest_tag"
