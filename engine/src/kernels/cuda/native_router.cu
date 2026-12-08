@@ -37,6 +37,7 @@ std::atomic<bool> enabled{false};
 // gives; xor16 stays a shuffle (its scope on a 64-lane wavefront is not what the 32-lane hierarchy needs, and the
 // last level is not where the cost is).  v_mov_b32_dpp's encodings are the ones gfx906 has: quad_perm for xor1/xor2,
 // two half-row moves with complementary bank masks for xor4, row_ror:8 for xor8.  s_nop is the DPP hazard delay.
+#if defined(__HIPCC__)
 template <typename T>
 __device__ __forceinline__ T dpp_xor1(T v) {
     static_assert(sizeof(T) == 4, "32-bit lanes only");
@@ -71,6 +72,27 @@ __device__ __forceinline__ T dpp_xor8(T v) {
                  : "=v"(dst) : "v"(src) : "memory");
     return *reinterpret_cast<T*>(&dst);
 }
+#else
+// W1328/P1509: "v" is an AMD VALU register, and nvcc answers `unknown asm constraint letter 'v'`.
+// This file is compiled for every backend, but the DPP branch only ever runs on gfx906 (the `dpp`
+// argument), so CUDA gets the same lane exchange as one shuffle -- exactly what the four DPP
+// instructions replace on HIP.  Same operand pairs, same values, same order.
+template <typename T>
+__device__ __forceinline__ T dpp_shfl(T v, int mask) {
+    static_assert(sizeof(T) == 4, "32-bit lanes only");
+    int src = *reinterpret_cast<int*>(&v), dst;
+    dst = __shfl_xor_sync(0xffffffffu, src, mask, 32);
+    return *reinterpret_cast<T*>(&dst);
+}
+template <typename T>
+__device__ __forceinline__ T dpp_xor1(T v) { return dpp_shfl(v, 1); }
+template <typename T>
+__device__ __forceinline__ T dpp_xor2(T v) { return dpp_shfl(v, 2); }
+template <typename T>
+__device__ __forceinline__ T dpp_xor4(T v) { return dpp_shfl(v, 4); }
+template <typename T>
+__device__ __forceinline__ T dpp_xor8(T v) { return dpp_shfl(v, 8); }
+#endif
 template <typename T>
 __device__ __forceinline__ T dpp_xor(T v, int mask) {
     switch (mask) {

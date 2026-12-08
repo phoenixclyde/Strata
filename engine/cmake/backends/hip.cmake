@@ -56,7 +56,14 @@ macro(strata_hip_pf_own)
     add_compile_definitions(STRATA_PREFILL_MMQ=1 STRATA_MMQ_KQUANTS=1)
     add_library(strata_pf_own STATIC ${_strata_pf_own_sources} src/prefill/moe_mmq.cu src/prefill/moe_iq4_w4a8.cu src/prefill/ggml_cuda_host.cu src/prefill/mmq_kq_lib.cu src/prefill/mmq_kq_loader.cpp
       src/prefill/moe_fp4_tc_absent.cpp src/prefill/dense_fp4_tc_absent.cpp src/prefill/moe_fp8_mxf_tc_absent.cpp)
-    target_include_directories(strata_pf_own PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml" "${CMAKE_CURRENT_SOURCE_DIR}/third_party/strata-ggml/ggml/src" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    # W1328/P1509: moe_mmq.cu includes common.cuh, mmq.cuh and quantize.cuh from ggml-cuda, and the
+    # vendored third_party/strata-ggml carries no ggml-cuda at all (W1321 removed the dead files) --
+    # so the RESOLVED root has to supply them.  cuda.cmake has listed them since r63; this list did
+    # not, which is why the HIP job stopped at `moe_mmq.cu:6: 'common.cuh' file not found` while the
+    # CUDA jobs compiled the same file.  ${_strata_gg} is the same root strata_ggml_require_mmq_abi()
+    # already validated above.
+    target_include_directories(strata_pf_own PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml" "${CMAKE_CURRENT_SOURCE_DIR}/third_party/strata-ggml/ggml/src"
+      "${_strata_gg}/include" "${_strata_gg}/src" "${_strata_gg}/src/ggml-cuda" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
     target_link_libraries(strata_pf_own PUBLIC strata_quant hip::host roc::hipblas)
     target_link_libraries(strata_prefill PUBLIC strata_pf_own)
