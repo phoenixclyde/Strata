@@ -172,10 +172,14 @@ def status():
         fails.append("working tree has %d uncommitted path(s)" % len(tree.stdout.strip().splitlines()))
     lr = run(checks[1][0], cwd=ROOT)
     parts = lr.stdout.split()
+    # W1328: this said "origin" but compared @{u}, which on 166 is the gate repo.  A push to
+    # origin that skipped the gate therefore read as "ahead of origin" while origin already had
+    # it -- name the branch that was actually compared.
+    up = run(["git", "rev-parse", "--abbrev-ref", "@{u}"], cwd=ROOT).stdout.strip() or "@{u}"
     if len(parts) == 2 and parts[1] != "0":
-        fails.append("%s commit(s) ahead of origin -- CI has never seen them" % parts[1])
+        fails.append("%s commit(s) ahead of %s -- CI has never seen them" % (parts[1], up))
     if len(parts) == 2 and parts[0] != "0":
-        fails.append("%s commit(s) behind origin" % parts[0])
+        fails.append("%s commit(s) behind %s" % (parts[0], up))
     remote = run(["git", "ls-remote", "origin", "HEAD"], cwd=ROOT)
     head = run(["git", "rev-parse", "HEAD"], cwd=ROOT)
     if remote.returncode == 0 and remote.stdout.strip() and head.stdout.strip():
