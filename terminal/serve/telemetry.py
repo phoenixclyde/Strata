@@ -25,7 +25,6 @@ import threading
 import time
 
 HISTORY = 60
-BW_REFRESH_S = 5.0            # how often the AMD PCIe bandwidth is re-read (a `pcie_bw` read costs a second)
 # A GP100 (Pascal) reports PCIe traffic of just under 200 GiB/s now and then, even idle: 2^22 KB in NVML's 20 ms window,
 # which reads like the counter stepping back and wrapping.  No link carries it (PCIe 6.0 x16 is under 120 GiB/s).
 PCIE_KB_S_MAX = 150 << 20
@@ -185,7 +184,7 @@ class _Amd:
         # [ours] the FRU string can disagree with the memory that is fitted (a re-badged card, a FRU
         # left at the wrong SKU); the card's own configuration wins for the capacity in the name.
         m = re.search(r"\b(\d+)\s?GB\b", nm, re.I)
-        total = self._int(os.path.join(self.dev, "mem_info_vram_total"))
+        total = self._int(os.path.join(self.dev, "mem_info_vram_total")) if self.dev else None
         if not m or not total:
             return nm
         want = int(round(total / float(1 << 30)))
@@ -260,14 +259,13 @@ class _Amd:
         return {"pcie_gen": gen, "pcie_gen_max": gen, "pcie_own_gen": own_gen, "pcie_width": width,
                 "pcie_width_max": cap, "pcie_path": "%d/%d" % (read, len(hops))}
 
-    def bw(self):
-        """[ours] The card's PCIe bandwidth in MB/s over the driver's last counting second, or None.
 
-        amdgpu's `pcie_bw` is "<received msgs> <posted requests sent> <mps>"; the documented estimate is
-        `(received + sent) * mps`.  A read blocks for about a second, so the caller must not put it on the
-        1 Hz sampling path - see Telemetry._bw_loop.  None on APUs/older cards (no such file).
-        """
-        txt = _Amd._read(self.dev or "", "pcie_bw")
+    # [ours] The card's PCIe bandwidth in MB/s over the driver's last counting second, or None.
+    # amdgpu's `pcie_bw` is "<received msgs> <posted requests sent> <mps>"; the documented estimate is
+    # `(received + sent) * mps`.  A read blocks for about a second, so the caller must not put it on the
+    # 1 Hz sampling path -- see Telemetry._bw_loop.  None on APUs/older cards (no such file).
+    def bw(self):
+        txt = self._read(self.dev or "", "pcie_bw")
         if not txt:
             return None
         try:
@@ -275,55 +273,6 @@ class _Amd:
         except (ValueError, TypeError):
             return None
         return (c0 + c1) * mps / 1e6
-
-    def bw(self):
-        """[ours] The card's PCIe bandwidth in MB/s over the driver's last counting second, or None.
-
-        amdgpu's `pcie_bw` is "<received msgs> <posted requests sent> <mps>"; the documented estimate is
-        `(received + sent) * mps`.  A read blocks for about a second, so the caller must not put it on the
-        1 Hz sampling path - see Telemetry._bw_loop.  None on APUs/older cards (no such file).
-        """
-        txt = _Amd._read(self.dev or "", "pcie_bw")
-        if not txt:
-            return None
-        try:
-            c0, c1, mps = (int(x) for x in txt.split()[:3])
-        except (ValueError, TypeError):
-            return None
-        return (c0 + c1) * mps / 1e6
-
-    def bw(self):
-        """[ours] The card's PCIe bandwidth in MB/s over the driver's last counting second, or None.
-
-        amdgpu's `pcie_bw` is "<received msgs> <posted requests sent> <mps>"; the documented estimate is
-        `(received + sent) * mps`.  A read blocks for about a second, so the caller must not put it on the
-        1 Hz sampling path - see Telemetry._bw_loop.  None on APUs/older cards (no such file).
-        """
-        txt = _Amd._read(self.dev or "", "pcie_bw")
-        if not txt:
-            return None
-        try:
-            c0, c1, mps = (int(x) for x in txt.split()[:3])
-        except (ValueError, TypeError):
-            return None
-        return (c0 + c1) * mps / 1e6
-
-    def bw(self):
-        """[ours] The card's PCIe bandwidth in MB/s over the driver's last counting second, or None.
-
-        amdgpu's `pcie_bw` is "<received msgs> <posted requests sent> <mps>"; the documented estimate is
-        `(received + sent) * mps`.  A read blocks for about a second, so the caller must not put it on the
-        1 Hz sampling path - see Telemetry._bw_loop.  None on APUs/older cards (no such file).
-        """
-        txt = _Amd._read(self.dev or "", "pcie_bw")
-        if not txt:
-            return None
-        try:
-            c0, c1, mps = (int(x) for x in txt.split()[:3])
-        except (ValueError, TypeError):
-            return None
-        return (c0 + c1) * mps / 1e6
-
 
     def read(self):
         own = self.dev or ""      # (#4884) a box with no amdgpu sysfs device (Windows): None readings, never a TypeError
@@ -1774,14 +1723,16 @@ def pcie_bottleneck(reads) -> dict | None:
             "width_max": r.get("pcie_width_max")}
 
 
+BW_REFRESH_S = 5.0            # how often the AMD PCIe bandwidth is re-read (a `pcie_bw` read costs a second)
+
+
 class Telemetry:
     ACTIVE_INTERVAL_S = 1.0
+    # W1176: sample() may run on a __new__-built test double that never called __init__; the
+    # PCIe sampler's lock must not be an instance-only attribute.
+    _bw_lock = threading.Lock()
     IDLE_AFTER_S = 15.0
     IDLE_INTERVAL_S = 10.0
-    # W1176: sample() may run on a __new__-built test double that never called
-    # __init__; the PCIe sampler's lock must not be an instance-only attribute.
-    _bw_lock = threading.Lock()
-
     def __init__(self, extra=None, gpu_index=0, gpu_indices=None, amd=False):
         """`extra()` -> dict of more series to record each second (the server's tok/s).  `gpu_index`: the card the
         engine runs on, numbered as nvidia-smi and NVML number them (by PCI bus); `gpu_indices`: all of them when
@@ -1834,13 +1785,13 @@ class Telemetry:
             "psutil": self.ps is not None,
         }
         self._disk_prev = None
-        # [ours] AMD sysfs cards: `pcie_bw` costs a second per read, so it is read off the 1 Hz path.
-        self._bw_cards = [g for _, g in self.gpus if hasattr(g, "bw")]
-        self._bw = None                              # (time, [MB/s per card]), see _bw_loop
         self._stop = threading.Event()
         self._wake = threading.Condition()
         self._last_read = time.monotonic()
         self._idle_wait = False
+        # [ours] AMD sysfs cards: `pcie_bw` costs a second per read, so it is read off the 1 Hz path.
+        self._bw_cards = [g for _, g in self.gpus if hasattr(g, "bw")]
+        self._bw = None                              # (time, [MB/s per card]), see _bw_loop
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
         if self._bw_cards and len(self._bw_cards) == len(self.gpus):
@@ -1917,27 +1868,26 @@ class Telemetry:
     def close(self):
         """Ends the sampler threads (a server that stops, a test's service): they used to run for the life of the process."""
         self._stop.set()
+        with self._wake:
+            self._wake.notify_all()
         for t in (getattr(self, "_thread", None), getattr(self, "_bw_thread", None)):
             if t is not None and t is not threading.current_thread():
                 t.join(timeout=5.0)
 
-    def _bw_loop(self):
-        """[ours] The AMD cards' PCIe bandwidth, read away from the 1 Hz sampler: `pcie_bw` counts over a
-        one-second window and blocks for that second, so reading it in sample() would halve every series."""
-        while not self._stop.is_set():
-            vals = []
-            for g in self._bw_cards:
-                try:
-                    vals.append(g.bw())
-                except Exception:  # noqa: BLE001 - telemetry must never take the server down
-                    vals.append(None)
-            with self.lock:
-                self._bw = (time.time(), vals)
-            self._stop.wait(BW_REFRESH_S)
+    def _wait_next(self) -> None:
+        with self._wake:
+            if self._stop.is_set():
+                return
+            idle = (time.monotonic() - self._last_read) > self.IDLE_AFTER_S
+            self._idle_wait = idle
+            try:
+                self._wake.wait(self.IDLE_INTERVAL_S if idle else self.ACTIVE_INTERVAL_S)
+            finally:
+                self._idle_wait = False
 
+    # [ours] The AMD cards' PCIe bandwidth, read away from the 1 Hz sampler: `pcie_bw` counts over a
+    # one-second window and blocks for that second, so reading it in sample() would halve every series.
     def _bw_loop(self):
-        """[ours] The AMD cards' PCIe bandwidth, read away from the 1 Hz sampler: `pcie_bw` counts over a
-        one-second window and blocks for that second, so reading it in sample() would halve every series."""
         while not self._stop.is_set():
             vals = []
             for g in self._bw_cards:
