@@ -77,6 +77,56 @@ __global__ void kv_append_q8_kernel(int8_t* __restrict__ k_q, int8_t* __restrict
         if (t == 0) (is_v ? host.v_scale : host.k_scale)[row * groups + g] = sbits;
     }
 }
+
+// W1322c: the grouped launcher is compiled here too (gfx906 is hipcc but not STRATA_USE_HIP), so its kernel
+// has to exist.  Same arithmetic and the same order of operations as kv_append_q8_kernel above; only the
+// row's pointers come from its group (KvAppendQ8Groups) instead of blockIdx.z.
+__global__ void kv_append_q8_group_kernel(KvAppendQ8Groups groups, const int32_t* step, int step_stride,
+                                          const float* kcur, const float* vcur, int cur_stride,
+                                          int kv_heads, int head_dim, int page_size STRATA_KVF8_PARAM(fp8)) {
+    const int row = (int) blockIdx.z >> 1;
+    int i = 0;
+    while (i < groups.ng && row >= groups.group[i].first + groups.group[i].ntok) ++i;
+    if (i == groups.ng || row < groups.group[i].first) return;
+    const auto& gr = groups.group[i];
+    const int32_t* st = step + (size_t) row * step_stride;
+    const float* kc = kcur + (size_t) row * cur_stride;
+    const float* vc = vcur + (size_t) row * cur_stride;
+    const long long pos = (long long) __ldg(st + kStepPos);
+    const int h = blockIdx.x, g = blockIdx.y, t = threadIdx.x;
+    const bool is_v = (blockIdx.z & 1) == 1;
+    const int n_groups = head_dim / KV_Q8_GROUP;
+    const float x = (is_v ? vc : kc)[h * head_dim + g * KV_Q8_GROUP + t];
+    // max |x| over the 64 values: two warps, then combine through shared memory in a fixed order
+    float a = fabsf(x);
+    for (int o = 16; o > 0; o >>= 1) a = fmaxf(a, __shfl_xor_sync(0xffffffffu, a, o));
+    __shared__ float warp_max[2];
+    if ((t & 31) == 0) warp_max[t >> 5] = a;
+    __syncthreads();
+    const float amax = fmaxf(warp_max[0], warp_max[1]);
+    const uint16_t sbits = f16_from_f32(amax / (STRATA_KVF8_IS(fp8) ? kKvFp8Max : 127.0f));
+    const float sf = f32_from_f16(sbits);                          // quantize against the STORED scale
+    int q = 0;
+    if (STRATA_KVF8_IS(fp8)) {   // --kv fp8: E4M3 bytes in the int8 layout (kv_fp8.hpp)
+        if (sf > 0.0f) q = (int) (int8_t) kv_fp8_from_f32(x / sf);
+    } else if (sf > 0.0f) {
+        q = __float2int_rn(x / sf);
+        q = q < -127 ? -127 : (q > 127 ? 127 : q);
+    }
+    // KV streaming: the host copy (identity layout) always, the VRAM page only if the block is resident
+    const long long page = (long long) gr.page_table[pos / page_size];
+    if (page >= 0) {
+        const long long r = (page * kv_heads + h) * page_size + (pos % page_size);
+        (is_v ? gr.v_q : gr.k_q)[r * head_dim + g * KV_Q8_GROUP + t] = (int8_t) q;
+        if (t == 0) (is_v ? gr.v_scale : gr.k_scale)[r * n_groups + g] = sbits;
+    }
+    if (gr.host.k_q != nullptr) {
+        const long long r = ((pos / page_size) * kv_heads + h) * page_size + (pos % page_size);
+        (is_v ? gr.host.v_q : gr.host.k_q)[r * head_dim + g * KV_Q8_GROUP + t] = (int8_t) q;
+        if (t == 0) (is_v ? gr.host.v_scale : gr.host.k_scale)[r * n_groups + g] = sbits;
+    }
+}
+
 #else
 __device__ __forceinline__ void kv_append_q8_body(int8_t* __restrict__ k_q, int8_t* __restrict__ v_q,
                                     uint16_t* __restrict__ k_scale, uint16_t* __restrict__ v_scale,
