@@ -651,6 +651,7 @@ bool MtpDrafter::load(const std::string& rt_dir, const ModelGeometry& g, Session
     bool prio = false;
 #if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)   // (HIP, Metal: the default priority)
     static const bool hi_prio = [] { const char* v = std::getenv("STRATA_MTP_PRIORITY"); return v == nullptr || std::atoi(v) != 0; }();
+    int prio_hi = 0;
     int prio_lo = 0;
 #ifdef STRATA_Q4_OPT
     const bool want_hi_prio = (force_on_ || strata::core::q4_opt_enabled()) && hi_prio;

@@ -31,6 +31,7 @@
 #include "strata/core/gfx11_extra.hpp"
 #include "strata/core/kfd_quiet.hpp"   // LOAD: the first prompt's buffers at init (integrated gfx11, Linux HIP)
 #include "strata/core/rdna23_opt.hpp"
+#include "strata/core/tap_plan.hpp"   // W1322: the rebase dropped it, and stage_layers()/layer_of() are called below
 #if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
 #include <cuda_runtime.h>
 #include "strata/core/nv8211.hpp"
