@@ -27,12 +27,14 @@ engine/src/kernels/cuda/native_qsa_indexer.cu
 engine/src/kernels/cuda/native_qsa_score.cu
 engine/src/kernels/cuda/native_rope.cu
 engine/src/kernels/cuda/native_router.cu
+engine/src/kernels/cuda/qsa_decode_attn.cu
 engine/src/kernels/cuda/s_gemv.cu
 engine/src/kernels/cuda/sampler.cu
 engine/src/kernels/dequant_s2_parity.cpp
 engine/src/kernels/quantize_act_parity.cpp
 engine/src/kernels/rope_parity.cpp
 engine/src/prefill/kernels.cu
+engine/src/prefill/moe_mmq_tab.cuh
 engine/src/quant/act_ref.cpp
 engine/src/quant/arm/arm_dots.inc
 engine/src/quant/arm/arm_helpers.inc
