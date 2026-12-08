@@ -73,6 +73,11 @@ jobs:
           python3 -m py_compile ci/*.py ci/repack_ab/*.py && echo "ok   ci/*.py + ci/repack_ab/*.py"
       - name: Config-face checks
         run: python3 ci/gate.py --repo . --source-only
+      - name: Deploy gate self-test (pure verdicts, no docker)
+        # W1324: deploy_gate.py carries a self-test for every verdict the install gate uses
+        # (D3/D4/D8 ...), and until now nothing called it -- so a verdict could regress and the
+        # only place it would show is a refused install on 166.  48 cases, no docker, ~1 s.
+        run: python3 ci/deploy_gate.py --self-test
       - name: Round gate (evidence, report lint, port status)
         # Fails if the A/B artifacts are missing/stale, if report_lint stops rejecting
         # a broken four-section report, or if the CI wiring itself was removed.

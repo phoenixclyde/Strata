@@ -125,7 +125,11 @@ def status():
         hook_dir = ROOT / hook_dir
     for hook_name in ("pre-commit", "pre-push"):
         hook = hook_dir / hook_name
-        src = pathlib.Path(__file__).resolve().parent / "hooks" / hook_name
+        # W1324: compare against the SOURCE tree (ROOT), not against the directory this script
+        # happens to sit in.  The 166 deploy root carries a copy of ci/ next to albus/ and deploy/,
+        # and a --status run from there compared a fresh .githooks/pre-push with that stale copy
+        # and reported a drift that did not exist in either tree's git state.
+        src = pathlib.Path(ROOT) / "ci" / "hooks" / hook_name
         if not hook.is_file():
             fails.append("%s hook is not installed (run ci/install-hooks.sh)" % hook_name)
         elif "round_gate" not in hook.read_text(encoding="utf-8", errors="replace"):
@@ -136,6 +140,10 @@ def status():
         # older than ci/hooks/pre-push.  A copy that can drift silently is not a gate; compare.
         elif src.is_file() and hook.read_bytes() != src.read_bytes():
             fails.append("%s differs from ci/hooks/%s (copy it: ci/install-hooks.sh)" % (hook_name, hook_name))
+        elif os.name != "nt" and not os.access(str(hook), os.X_OK):
+            # git silently skips a hook it cannot execute, so "the file is there" is not enough.
+            # On Windows the bit does not exist (git runs the file anyway), hence the guard.
+            fails.append("%s is not executable (git skips it silently): chmod +x" % hook_name)
     checks = [
         (["git", "status", "--porcelain"], "working tree is dirty"),
         (["git", "rev-list", "--left-right", "--count", "@{u}...HEAD"], None),

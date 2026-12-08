@@ -268,7 +268,9 @@ echo "tag=$TAG label=$RTAG json=$BJSON rocm=$RROCM code=$RCODE tail=$TAIL upstre
 [ "$TAG" = "$RTAG" ] && [ "$TAG" = "$BJSON" ] && [ "$TAIL" = "$RCODE" ] \
   || { echo "SELF-CHECK FAILED: four-way disagreement" >&2; exit 4; }
 [ "$RUP" = "$UPSTREAM_BASE" ] \
-  || { echo "SELF-CHECK FAILED: label strata.upstream.base=$RUP but the commit is built on $UPSTREAM_BASE" >&2; exit 9; }
+  || { echo "SELF-CHECK FAILED: label strata.upstream.base=$RUP but the commit is built on $UPSTREAM_BASE" >&2; \
+       echo "  the tag $IMG exists and is wrong; remove it with 'docker rmi $IMG' before rebuilding" >&2; \
+       exit 9; }
 REP=$(docker inspect "$IMG" --format '{{json .Config.Entrypoint}}')
 RENV=$(docker inspect "$IMG" --format '{{json .Config.Env}}')
 RCMD=$(docker inspect "$IMG" --format '{{json .Config.Cmd}}')

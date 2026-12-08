@@ -34,7 +34,11 @@ python3 ci/round_gate.py --ci || {
 # a warning, never a refusal: staleness must not stop a real fix from landing, and the
 # gate is what reports it.
 if [ -f ci/mirror_refresh.py ] && command -v python3 >/dev/null 2>&1; then
-  python3 ci/mirror_refresh.py --apply --sha HEAD >/dev/null 2>&1 || {
+  # No --sha: the tool refreshes refs/heads/gfx906/mi50 to this clone's tip for that branch, which
+  # is what the runner checks out.  Passing HEAD was a bug (review, W1324): on `git push origin
+  # some-other-branch` HEAD is a different commit, so the containment check and the ref that moved
+  # were two different objects -- and a branch behind the mirror would have moved it backwards.
+  python3 ci/mirror_refresh.py --apply >/dev/null 2>&1 || {
     echo "pre-push: WARNING the runner mirror was not refreshed (ci/mirror_refresh.py --apply)." >&2
     echo "pre-push: gpu-gate will fail its canonical step until the mirror has this commit." >&2
   }
