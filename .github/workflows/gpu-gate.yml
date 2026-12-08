@@ -22,8 +22,12 @@ env:
   # b12830 llama.cpp tree -- a toolchain and a ggml the shipped engine has not used since W1323.
   # The rule written above ("moving the production image means updating COMPILE_IMAGE") is now
   # followed: both names below are the image in production and the tree its engine was built from.
+  # W1325/P1501: the tree used to live in albus's home directory, so the gate's life depended on one
+  # person's directory permissions; it is now a copy owned by ghrunner (270 MB, 5012 tracked paths,
+  # tree OID 94863d4d94989a7f3b8bb040e5b3bbf9e2f6519b -- recomputed in the copy with the same
+  # "git add -A -f && git write-tree" recipe ci/ggml_home.py G1 uses, and equal to PIN.toml's).
   COMPILE_IMAGE: strata-gfx906:mi50-u0.2.29-3d23de26-b13085-101
-  COMPILE_GGML: /home/albus/w1322/ggml13085
+  COMPILE_GGML: /home/ghrunner/llama-b13085
 
 on:
   workflow_dispatch:
@@ -84,6 +88,14 @@ jobs:
               ;;
           esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: the ggml tree the engine was built from is here
+        # W1325/P1501: say "the tree is missing" and "the code does not compile" in two different
+        # sentences.  Before this step both arrived as a failed compile several minutes in.
+        run: |
+          set -eu
+          test -d "$COMPILE_GGML/ggml/src" || { echo "MISSING TREE: $COMPILE_GGML/ggml/src does not exist (the ggml tree, not the code)"; exit 1; }
+          test -f "$COMPILE_GGML/ggml/src/ggml-cuda/mmq.cuh" || { echo "MISSING TREE: $COMPILE_GGML/ggml/src/ggml-cuda/mmq.cuh"; exit 1; }
+          echo "ggml tree present: $COMPILE_GGML ($(du -sh "$COMPILE_GGML" | cut -f1), $(find "$COMPILE_GGML" -type f | wc -l) files, owner $(stat -c %U "$COMPILE_GGML"))"
       - name: device + runner sanity
         run: |
           set -eux

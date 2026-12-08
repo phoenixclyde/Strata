@@ -49,6 +49,8 @@ DEFAULT_REGISTER = os.environ.get("STRATA_REGISTER",
 DEFAULT_TAGS = os.environ.get("STRATA_RELEASE_TAGS",
                               "/home/albus/strata166/deploy/RELEASE_TAGS.tsv")
 BASELINE = HERE / "ledger_check_baseline.tsv"
+# W1325/P1472: a copy of the deploy root says so in this file.  See run_checks.
+SNAPSHOT_MARKER = "ARCHIVE_SNAPSHOT.txt"
 
 ROUND_RE = re.compile(r"^\s*W(\d{3,4})\b", re.M)
 # W1320: engine/ was missing from this list, so a ref to engine/third_party/... was counted as
@@ -135,6 +137,16 @@ def check_tags(repo, tags_tsv, ledger_text, baseline):
     p = pathlib.Path(tags_tsv)
     if p.is_file():
         lines = p.read_text(encoding="utf-8-sig").splitlines()
+        # W1325/P1472: an EMPTY index is a shape that exists -- the governance archive carries a
+        # 0-byte RELEASE_TAGS.tsv -- and this used to be an IndexError, i.e. the gate died instead
+        # of reporting.  An empty file cannot index anything, so every tag is unindexed: say that,
+        # do not crash.  (Same class as the C1 crash W1321 fixed; the fixture never had an empty
+        # file, so the fixture could not catch it.)
+        if not lines or "tag" not in lines[0].split("\t"):
+            return [(("tagindex:empty") if not lines else ("tagindex:header"),
+                     "C2 cannot read RELEASE_TAGS.tsv at %s (%s): %s"
+                     % (tags_tsv, "empty file" if not lines else "no 'tag' column",
+                        "every tag is unindexed" if not lines else lines[0][:60]))]
         hdr = lines[0].split("\t")
         ti = hdr.index("tag")
         si = hdr.index("sha_full") if "sha_full" in hdr else hdr.index("sha")
@@ -251,6 +263,17 @@ def run_checks(a):
         "C2": check_tags(a.repo, a.tags_tsv, text, base),
         "C3": check_ids(a.register, rows, base),
     }
+    # W1325/P1472: an archive branch of the governance repo carries a 2026-11-29 copy of this very
+    # directory.  Read as a ledger it answers every question with that date's numbers; nothing in the
+    # file says so.  A copy declares itself with ARCHIVE_SNAPSHOT.txt; without --require-live it is
+    # still usable for history, with --require-live it cannot satisfy the live gate.
+    snap_file = ledger.parent / SNAPSHOT_MARKER
+    snapshot = ""
+    if snap_file.is_file():
+        snapshot = snap_file.read_text(encoding="utf-8", errors="replace").strip()
+    if snapshot and getattr(a, "require_live", False):
+        first = snapshot.splitlines()[0] if snapshot.splitlines() else SNAPSHOT_MARKER
+        raw["C0"] = [("live", "this ledger is an archived snapshot, not the live one (%s)" % first)]
     c4, nopath, nmiss = check_refs(ledger, rows, hdr, roots, a.archive, base)
     unseen = 0
     tp = pathlib.Path(a.tags_tsv)
@@ -268,7 +291,7 @@ def run_checks(a):
         res[name] = (kept, fresh)
         keys |= {k for k, _ in findings}
     return {"rows": len(rows), "res": res, "nopath": nopath, "refmiss": nmiss, "keys": keys,
-            "unseen": unseen}
+            "unseen": unseen, "snapshot": snapshot}
 
 
 def summarise_inputs(a):
@@ -289,12 +312,16 @@ def summarise_inputs(a):
 def report(r, quiet=False):
     fails = []
     for name, (kept, fresh) in sorted(r["res"].items()):
-        label = {"C1": "rounds", "C2": "tags", "C3": "id spaces", "C4": "ref pointers"}[name]
+        label = {"C0": "live copy", "C1": "rounds", "C2": "tags", "C3": "id spaces",
+                 "C4": "ref pointers"}[name]
         if fresh:
             fails += ["%s %s: %s" % (name, label, m) for m in fresh]
         if not quiet:
             state = "FAIL" if fresh else "ok"
             print("  %s %-12s %-4s  (%d grandfathered)" % (name, label, state, len(kept)))
+    if r.get("snapshot") and not quiet:
+        first = r["snapshot"].splitlines()[0]
+        print("  SNAPSHOT: %s -- numbers below describe that snapshot, not today" % first)
     if fails:
         print("LEDGER_CHECK: FAIL (%d new)" % len(fails))
         for f in fails:
@@ -405,7 +432,49 @@ def self_test():
     print("  %-52s %s" % (label2, "ok" if hit2 else "MISS"))
     ok = ok and hit2
 
-    print("LEDGER_CHECK SELF-TEST: %s" % ("PASS (6/6)" if ok else "FAIL"))
+    # W1325: a 0-byte RELEASE_TAGS.tsv is not hypothetical -- the governance archive carries one.
+    # It used to be an IndexError on lines[0], i.e. the gate died instead of reporting.
+    empty_tags = tmp / "empty_tags.tsv"
+    empty_tags.write_text("", encoding="utf-8")
+    a4 = argparse.Namespace(ledger=str(ledger), register=str(repo / "deploy/params/PARAM_REGISTER.tsv"),
+                            repo=str(repo), tags_tsv=str(empty_tags), baseline=str(base),
+                            archive=None, extras=None, rounds_dir=None, require_live=False)
+    try:
+        r4 = run_checks(a4)
+        flat4 = " ".join(m for _, fresh in r4["res"].values() for m in fresh)
+        hit4, label4 = "empty file" in flat4, "an empty RELEASE_TAGS.tsv is reported, not a crash"
+    except Exception as exc:                                    # noqa: BLE001 - the point of the case
+        hit4, label4 = False, "an empty RELEASE_TAGS.tsv crashes the gate (%r)" % (exc,)
+    print("  %-52s %s" % (label4, "ok" if hit4 else "MISS"))
+    ok = ok and hit4
+
+    # W1325/P1472: a copy of the deploy root declares itself, and --require-live refuses it.  Both
+    # directions are tested: without the flag the history stays readable, with it the copy cannot
+    # stand in for the live ledger.
+    snap = tmp / "snap"
+    (snap / "params").mkdir(parents=True)
+    (snap / "PROGRESS.tsv").write_text(SELF_LEDGER, encoding="utf-8")
+    (snap / "params" / "PARAM_REGISTER.tsv").write_text(SELF_REG, encoding="utf-8")
+    (snap / SNAPSHOT_MARKER).write_text(
+        "snapshot_taken=2026-11-29T19:14:58+08:00\n"
+        "superseded_by=/home/albus/strata166/deploy\n"
+        "note=this directory is a frozen copy; do not point STRATA_LEDGER_REPO here\n",
+        encoding="utf-8")
+    for want_live, expect_c0 in ((False, False), (True, True)):
+        a3 = argparse.Namespace(ledger=str(snap / "PROGRESS.tsv"),
+                                register=str(snap / "params/PARAM_REGISTER.tsv"),
+                                repo=str(repo), tags_tsv=str(repo / "deploy/RELEASE_TAGS.tsv"),
+                                baseline=str(base), archive=None, extras=None, rounds_dir=None,
+                                require_live=want_live)
+        r3 = run_checks(a3)
+        got = "C0" in r3["res"]
+        hit3 = got == expect_c0
+        print("  %-52s %s" % ("a snapshot %s --require-live" % ("fails under" if expect_c0 else "reads without"),
+                              "ok" if hit3 else "MISS"))
+        ok = ok and hit3
+        ok = ok and bool(r3.get("snapshot"))
+
+    print("LEDGER_CHECK SELF-TEST: %s" % ("PASS (9/9)" if ok else "FAIL"))
     return 0 if ok else 1
 
 
@@ -455,6 +524,8 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--require", action="store_true",
                     help="fail when the ledger is absent (166 / round close); default is a loud SKIP")
+    ap.add_argument("--require-live", action="store_true",
+                    help="fail when the ledger directory is an ARCHIVE_SNAPSHOT (a copy, not the live one)")
     a = ap.parse_args()
     if a.self_test:
         return self_test()

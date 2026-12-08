@@ -195,6 +195,7 @@ def status():
               "--tags-tsv", str(dep / "RELEASE_TAGS.tsv"),
               "--repo", _src,
               "--extras", os.pathsep.join(extras),
+              "--require-live",
               "--require"])
     if lr.returncode != 0:
         fails.append("ledger_check: " + (lr.stdout + lr.stderr).strip().replace("\n", " | "))
