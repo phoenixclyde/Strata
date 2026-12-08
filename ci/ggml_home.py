@@ -205,7 +205,29 @@ def main():
     if not gdir:
         add(False, "G1 实建树", "build.ninja 里读不到 ggml 根（%s/build.ninja）" % a.build)
     elif not head:
-        add(False, "G1 实建树", "STRATA_GGML_DIR=%s 在宿主上不是 git 树（读不到 HEAD）；用 --ggml-host 或 --recipe 给出宿主机路径" % (host or gdir))
+        # W1323: the build tree is a plain directory (a tar'd checkout) with no history, so there is no
+        # HEAD to compare -- but a git tree OID is a function of content *and* modes, and the tree can be
+        # made to answer for itself: `git add -A && git write-tree` inside it recomputes the OID that its
+        # content would have in git.  That must equal the pin's tree, or this is a FAIL exactly as before.
+        # Recomputed here rather than read from a marker file, because a file that only asserts an OID is
+        # not evidence.  The tree needs `.git` (an empty `git init` is enough) and one `git add -A`.
+        if not os.path.isdir(os.path.join(host or gdir, ".git")):
+            add(False, "G1 实建树", "STRATA_GGML_DIR=%s 在宿主上不是 git 树（读不到 HEAD，也没有 .git 可重算）；"
+                                    "用 --ggml-host 或 --recipe 给出宿主机路径" % (host or gdir))
+        else:
+            # -f: a tracked-but-ignored file (llama.cpp tracks run-*.log under benches/) is part of the
+            # tree, and `git add -A` alone drops it, which makes the OID wrong for a reason nobody would
+            # guess from the message.
+            rc1, _, _ = sh("git -C '%s' add -A -f" % (host or gdir))
+            rc2, oid, _ = sh("git -C '%s' write-tree" % (host or gdir))
+            oid = oid.strip()
+            if rc1 == 0 and rc2 == 0 and pin.get("tree") and oid == pin["tree"]:
+                add(True, "G1 实建树", "%s (宿主 %s) 是纯目录，重算的树 OID %s == PIN.toml build_pin.tree/%s"
+                                       "（内容+权限同一，比 ref 名更强）"
+                    % (gdir, host or gdir, oid[:12], pin.get("alias", "-")))
+            else:
+                add(False, "G1 实建树", "纯目录重算的树 OID %s != PIN.toml build_pin.tree %s"
+                    % ((oid or "?")[:12], str(pin.get("tree"))[:12]))
     elif not pin.get("sha"):
         add(False, "G1 实建树", "PIN.toml 读不到 build_pin.sha")
     elif head != pin["sha"]:

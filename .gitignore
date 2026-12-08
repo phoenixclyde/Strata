@@ -147,3 +147,7 @@ ci/state/
 .env
 .env.*
 credentials.json
+
+# W1323: scratch and evidence dir; mirrored to 166 (/home/albus/albus), referenced by ledger refs.
+# Never tracked: it holds bundles and logs (a 120 MB one made GitHub refuse the push).
+albus/
