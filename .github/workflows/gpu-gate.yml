@@ -17,8 +17,13 @@ name: GPU gate
 # error in src/prefill/prefill.cpp or src/program/generate.cpp (the two files W1176
 # replaced wholesale).  Moving the production image means updating COMPILE_IMAGE here.
 env:
-  COMPILE_IMAGE: strata-gfx906:mi50-u0.2.23-1854a8ca-b12830-101
-  COMPILE_GGML: /home/ghrunner/llama-b12830
+  # W1324: the production image moved twice on 2026-12-08 and this pin did not, so the job that
+  # exists to prove "the engine still compiles" was compiling against a 9-day-old image and a
+  # b12830 llama.cpp tree -- a toolchain and a ggml the shipped engine has not used since W1323.
+  # The rule written above ("moving the production image means updating COMPILE_IMAGE") is now
+  # followed: both names below are the image in production and the tree its engine was built from.
+  COMPILE_IMAGE: strata-gfx906:mi50-u0.2.29-3d23de26-b13085-101
+  COMPILE_GGML: /home/albus/w1322/ggml13085
 
 on:
   workflow_dispatch:
