@@ -81,12 +81,22 @@ jobs:
           path: .ccache
           key: ccache-cuda${{ matrix.cuda }}-${{ hashFiles('engine/CMakeLists.txt', 'engine/src/**', 'engine/include/**', 'engine/cmake/**') }}
           restore-keys: ccache-cuda${{ matrix.cuda }}-
+      - name: llama.cpp at the pin (the ggml-cuda sources the prompt kernels compile against)
+        # engine/third_party/strata-ggml is the CPU/test pin (b11062) and carries no ggml-cuda, so a CUDA/HIP
+        # configure stops at cmake/strata_ggml.cmake:85 asking for -DSTRATA_GGML_DIR. The tree is the one the
+        # shipped engine was built from: ci/lcpp_picks/PIN.toml role=build_pin, b13085 = aa16847d.
+        run: |
+          git init -q "$RUNNER_TEMP/llama.cpp"
+          git -C "$RUNNER_TEMP/llama.cpp" remote add origin https://github.com/ggml-org/llama.cpp
+          git -C "$RUNNER_TEMP/llama.cpp" fetch -q --depth 1 origin aa16847d7c49c1094d076dc8e1cdd2413b485a98
+          git -C "$RUNNER_TEMP/llama.cpp" checkout -q FETCH_HEAD
+          test -f "$RUNNER_TEMP/llama.cpp/ggml/src/ggml-cuda/mmq.cuh" && echo "ggml-cuda present"
       - name: Configure (preset cuda-compile)
         run: |
           nvcc --version | tail -2
           cmake -S engine --preset cuda-compile -B build \
             "-DCMAKE_CUDA_ARCHITECTURES=${{ matrix.archs }}" -DSTRATA_EXPERIMENTAL_SM60=${{ matrix.sm60 }} \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DSTRATA_GGML_DIR="$RUNNER_TEMP/llama.cpp" -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache
       - name: Build strata
         run: cmake --build build --target strata -j "$(nproc)"
       - name: Cache statistics
@@ -111,12 +121,22 @@ jobs:
           path: .ccache
           key: ccache-hip72-${{ hashFiles('engine/CMakeLists.txt', 'engine/src/**', 'engine/include/**', 'engine/cmake/**') }}
           restore-keys: ccache-hip72-
+      - name: llama.cpp at the pin (the ggml-cuda sources the prompt kernels compile against)
+        # engine/third_party/strata-ggml is the CPU/test pin (b11062) and carries no ggml-cuda, so a CUDA/HIP
+        # configure stops at cmake/strata_ggml.cmake:85 asking for -DSTRATA_GGML_DIR. The tree is the one the
+        # shipped engine was built from: ci/lcpp_picks/PIN.toml role=build_pin, b13085 = aa16847d.
+        run: |
+          git init -q "$RUNNER_TEMP/llama.cpp"
+          git -C "$RUNNER_TEMP/llama.cpp" remote add origin https://github.com/ggml-org/llama.cpp
+          git -C "$RUNNER_TEMP/llama.cpp" fetch -q --depth 1 origin aa16847d7c49c1094d076dc8e1cdd2413b485a98
+          git -C "$RUNNER_TEMP/llama.cpp" checkout -q FETCH_HEAD
+          test -f "$RUNNER_TEMP/llama.cpp/ggml/src/ggml-cuda/mmq.cuh" && echo "ggml-cuda present"
       - name: Configure (preset hip-compile)
         run: |
           /opt/rocm/llvm/bin/clang++ --version | head -1
           cmake -S engine --preset hip-compile -B build \
             -DCMAKE_HIP_COMPILER=/opt/rocm/llvm/bin/clang++ -DCMAKE_HIP_COMPILER_ROCM_ROOT=/opt/rocm -DCMAKE_PREFIX_PATH=/opt/rocm \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_HIP_COMPILER_LAUNCHER=ccache
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DSTRATA_GGML_DIR="$RUNNER_TEMP/llama.cpp" -DCMAKE_HIP_COMPILER_LAUNCHER=ccache
       - name: Build strata
         run: cmake --build build --target strata -j "$(nproc)"
       - name: Cache statistics
