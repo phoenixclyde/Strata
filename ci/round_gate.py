@@ -125,10 +125,17 @@ def status():
         hook_dir = ROOT / hook_dir
     for hook_name in ("pre-commit", "pre-push"):
         hook = hook_dir / hook_name
+        src = pathlib.Path(__file__).resolve().parent / "hooks" / hook_name
         if not hook.is_file():
             fails.append("%s hook is not installed (run ci/install-hooks.sh)" % hook_name)
         elif "round_gate" not in hook.read_text(encoding="utf-8", errors="replace"):
             fails.append("%s hook is installed but does not call round_gate" % hook_name)
+        # W1324: the hook lives in two places -- ci/hooks/ is the source, .githooks/ is what git
+        # runs once core.hooksPath points there -- and nothing compared them.  On 2026-12-08 this
+        # clone had hooksPath UNSET (so no hook ran at all) and a .githooks/pre-push two hours
+        # older than ci/hooks/pre-push.  A copy that can drift silently is not a gate; compare.
+        elif src.is_file() and hook.read_bytes() != src.read_bytes():
+            fails.append("%s differs from ci/hooks/%s (copy it: ci/install-hooks.sh)" % (hook_name, hook_name))
     checks = [
         (["git", "status", "--porcelain"], "working tree is dirty"),
         (["git", "rev-list", "--left-right", "--count", "@{u}...HEAD"], None),

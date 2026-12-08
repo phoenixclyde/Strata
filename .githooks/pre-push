@@ -25,4 +25,18 @@ python3 ci/round_gate.py --ci || {
   echo "pre-push: round gate failed, refusing to publish this state" >&2
   exit 1
 }
+
+# W1324/P1497: the GPU runner reads a LOCAL MIRROR, not GitHub (no egress), and
+# .github/workflows/gpu-gate.yml fails after 300 s if that mirror does not contain the
+# commit the run builds.  Refreshing it by hand after the push is a race nobody wins;
+# refreshing it here, BEFORE the objects reach GitHub, cannot be lost -- by the time a
+# run can start, the mirror already has the commit.  A mirror that cannot be reached is
+# a warning, never a refusal: staleness must not stop a real fix from landing, and the
+# gate is what reports it.
+if [ -f ci/mirror_refresh.py ] && command -v python3 >/dev/null 2>&1; then
+  python3 ci/mirror_refresh.py --apply --sha HEAD >/dev/null 2>&1 || {
+    echo "pre-push: WARNING the runner mirror was not refreshed (ci/mirror_refresh.py --apply)." >&2
+    echo "pre-push: gpu-gate will fail its canonical step until the mirror has this commit." >&2
+  }
+fi
 exit 0

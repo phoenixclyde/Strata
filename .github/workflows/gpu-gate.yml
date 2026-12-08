@@ -70,6 +70,10 @@ jobs:
               done
               if [ "$ok" != 1 ]; then
                 echo "mirror does not contain $GITHUB_SHA after 300 s" >&2
+                echo "W1324: refresh it from a clone that has this commit --" >&2
+                echo "  python3 ci/mirror_refresh.py --apply --sha $GITHUB_SHA" >&2
+                echo "The pre-push hook now does this before the push; a failure here means" >&2
+                echo "the hook could not reach 166 (or the push bypassed it with --no-verify)." >&2
                 exit 1
               fi
               ;;
