@@ -291,8 +291,10 @@ def ms_meta(repo: str, path: str):
 
 
 HF = hf("ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF")
+# W1321: the download URL is gone with setup's llama.cpp fetch (0.2.16); the commit stays because the
+# pack tools still name the gguf-py revision they were built from.  tools/test_no_llama_download.py
+# asserts that no LLAMA_CPP_ZIP exists -- the variable outlived its download by three releases.
 LLAMA_CPP_COMMIT = "951d465f5c7c16fb486ff45bb14d99984e68c6db"
-LLAMA_CPP_ZIP = f"https://github.com/ggml-org/llama.cpp/archive/{LLAMA_CPP_COMMIT}.zip"
 
 # The ready-made engine: <PREBUILT_URL><asset>, a zip with strata(.exe), strata-vision(.exe) and BUILD.json, built
 # by tools/make_release.py.  Set this to the GitHub release download folder when publishing, e.g.

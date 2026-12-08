@@ -16,10 +16,15 @@ What it checks (all read-only; the docker engine count is optional):
   G1  the tree the build cache points at has the commit PIN.toml declares (build_pin)
   G2  the two markers in engine/third_party/ agree with each other (they describe one tree)
   G3  the engine binary really carries ggml (ggml_* symbols, MMQ instantiations present)
-  G4  layout: is the build tree inside the repository?  (R101 target; today it is not)
+  G4  the vendored tree stays upstream's CPU/test pin: no second copy of ggml-cuda under
+      engine/third_party/strata-ggml, and no path upstream does not have
 
-G4 is reported, not failed: it is known debt with a manifest (REFRESH_MANIFEST.tsv), and a
-gate that is red forever is a gate that gets bypassed.  G1/G2/G3 fail.
+G4 used to ask "is the build tree inside the repository?" (R101).  W1321 retired that target: upstream
+keeps engine/third_party/strata-ggml at b11062 as the CPU/test pin and a CUDA/HIP build must name its
+tree (`strata_ggml_require_mmq_abi()` refuses to guess), so pushing the vendored copy to the build pin
+would only diverge from upstream.  What was actually wrong was 68 files r63 added back -- a parallel,
+unreferenced copy of ggml-cuda and ggml-cuda-tq, 1768 commits behind the tree that compiles.  They are
+gone; G4 now fails if they come back.
 
 Usage:
   python ci/ggml_home.py --build /home/albus/w1303/build_13032 \
@@ -115,6 +120,35 @@ def marker_pins(repo):
         "upstream_md_sha": (m_up.group(1) if m_up else ""),
         "upstream_md_alias": (m_up.group(2) if m_up and m_up.group(2) else ""),
     }
+
+
+def tree_files(root):
+    """Every file under `root`, as paths relative to it (forward slashes)."""
+    out = []
+    for dp, dns, fns in os.walk(root):
+        dns[:] = [d for d in dns if d != ".git"]
+        for f in fns:
+            out.append(os.path.relpath(os.path.join(dp, f), root).replace("\\", "/"))
+    return sorted(out)
+
+
+def upstream_vendored_files(repo):
+    """The path set upstream keeps in engine/third_party/strata-ggml, or None when the ref is absent.
+
+    W1321: the reference is upstream's own tree, not llama.cpp's -- the two questions ("is this file in
+    llama.cpp b13032?" and "is this file in Strata upstream?") gave different answers for ggml-cpu/iqp.*
+    and produced a 35-file "downstream additions" list that was wrong for two of them.
+    """
+    pre = "engine/third_party/strata-ggml/"
+    try:
+        r = subprocess.run(["git", "ls-tree", "-r", "upstream/main", "--name-only", "--", pre],
+                           cwd=repo, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=120)
+    except OSError:
+        return None
+    if r.returncode != 0 or not (r.stdout or "").strip():
+        return None
+    return sorted(l[len(pre):] for l in r.stdout.splitlines() if l.startswith(pre))
 
 
 def engine_symbols(engine):
@@ -233,11 +267,41 @@ def main():
         add(True, "G3 引擎里的 ggml", "%d 个 ggml_* 符号 / %d 个 mul_mat_q|mmq / %d 处 mm_id_tile_spec"
             % (sym["ggml_symbols"], sym["mmq_symbols"], sym["mm_id_tile_spec"]))
 
-    # G4 layout: is the build tree inside the repo?  (R101 / P1463 -- reported, not fatal)
-    inside = bool(probe) and os.path.abspath(probe).startswith(os.path.abspath(a.repo) + os.sep)
-    add(inside, "G4 布局", ("实建树在仓库内：%s" % gdir) if inside else
-        ("实建树在仓库外：%s —— vendored 目录（engine/third_party/strata-ggml）不参与生产构建；"
-         "刷新清单见 REFRESH_MANIFEST.tsv" % (probe or "(未设)")), fatal=False)
+    # G4 the vendored tree must stay upstream's CPU/test pin (W1321; replaces the old "build tree inside
+    # the repo" target, withdrawn with R101).  Two things are checked, and the first one is the one that
+    # was actually wrong: a parallel copy of ggml-cuda/ggml-cuda-tq under the vendored root.  Those 68
+    # files were 0-reference (the build graph's -I list never enters third_party/), 1768 commits behind
+    # the tree that compiles, and one of them (strata-quant-common.h) a stale second copy of a generated
+    # header whose canonical copy lives in engine/include/strata/quant.
+    vend = os.path.join(a.repo, "engine", "third_party", "strata-ggml")
+    if not os.path.isdir(vend):
+        add(False, "G4 vendored 纯净", "缺 engine/third_party/strata-ggml")
+    else:
+        mine = tree_files(vend)
+        para = [p for p in mine if p.startswith("ggml/src/ggml-cuda/")
+                or p.startswith("ggml/src/ggml-cuda-tq/")]
+        if para:
+            add(False, "G4 vendored 纯净",
+                "vendored 里又出现 mmq 平行副本（%d 个，首个 %s）：GPU 构建的头来自 -DSTRATA_GGML_DIR，"
+                "这份没人编、且比实建树旧" % (len(para), para[0]))
+        else:
+            up = upstream_vendored_files(a.repo)
+            if up is None:
+                add(True, "G4 vendored 纯净",
+                    "%d 文件，无 ggml-cuda* 平行副本；本仓库没有 upstream ref，路径集未比对（SKIP）"
+                    % len(mine), fatal=False)
+            else:
+                extra = sorted(set(mine) - set(up))
+                missing = sorted(set(up) - set(mine))
+                if extra or missing:
+                    add(False, "G4 vendored 纯净",
+                        "与上游路径集不一致：多 %d 个（%s）、少 %d 个（%s）"
+                        % (len(extra), extra[0] if extra else "-",
+                           len(missing), missing[0] if missing else "-"))
+                else:
+                    add(True, "G4 vendored 纯净",
+                        "%d 文件，路径集与 upstream/main 相同（多 0 / 少 0），无 ggml-cuda* 平行副本"
+                        % len(mine))
 
     if a.json:
         print(json.dumps({"rows": rows, "fails": fails, "pin": pin,
