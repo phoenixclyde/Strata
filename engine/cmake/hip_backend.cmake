@@ -110,7 +110,13 @@ target_compile_definitions(strata_hip_runtime INTERFACE STRATA_USE_HIP=1 STRATA_
 # W1268: same as the gfx906 backend - the family header comes in on the command line, so every TU that links this
 # interface can ask STRATA_BUILD_HIP / STRATA_BUILD_WAVE32 without an #include that someone may forget.
 if(NOT MSVC)
-  target_compile_options(strata_hip_runtime INTERFACE -include "${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp")
+  # W1326: ONE option, not two.  `-include` and its path passed as two arguments are two entries in
+  # INTERFACE_COMPILE_OPTIONS, and cmake removes duplicates -- so the second `-include` further down (the
+  # hip_compat shim) was dropped and its path stayed behind as a bare argument, which the compiler reads
+  # as a second input file: "cannot specify '-o' with '-c' ... with multiple files".  SHELL: keeps the
+  # pair together, so nothing inside it can be de-duplicated against another option.
+  target_compile_options(strata_hip_runtime INTERFACE
+    "SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp\"")
 endif()
 option(STRATA_GFX1012_PORTABLE_DOT "Use the portable signed-byte dot control on gfx1012" OFF)
 if(STRATA_GFX1012_PORTABLE_DOT)
