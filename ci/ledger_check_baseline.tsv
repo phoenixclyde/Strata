@@ -500,3 +500,6 @@ ref:R89
 ref:R95
 ref:W4A4_HOTSPOT
 nopath:602
+# W1320: P1405's ref points at engine/src/core/tap_plan.hpp, which was planned and never written;
+# the verdict (--draft-tap refused by source) needs a new pointer, not this one.
+ref:P1405
