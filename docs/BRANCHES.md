@@ -475,10 +475,11 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 
 | 问题 | 答案（机械证据） |
 |---|---|
-| **rebase 到哪** | `Niko1221/Strata` main 由 `209be8e61`（0.2.28 后）前进到 `3f72fa28`（0.2.29）。主线 `gfx906/mi50` 的 **824 个** fork 提交 replay 到其上（窗口 `209be8e61..3f72fa28` = **364 个上游提交**；`ahead 824 / behind 0`），`git merge-base --is-ancestor upstream/main HEAD` = YES。 |
+| **rebase 到哪** | `Niko1221/Strata` main 由 `209be8e61`（0.2.28 后）前进到 `3f72fa28`（0.2.29）。主线 `gfx906/mi50` 的 fork 提交 replay 到其上（窗口 `209be8e61..3f72fa28` = **364 个上游提交**）。重放前那份历史是 **1038 个**提交，重放后留下 **815 个**（223 个变空被丢——上游已含同样改动），再加本轮 11 个修复提交 = `ahead 826 / behind 0`；`git merge-base --is-ancestor upstream/main HEAD` = YES。 |
 | **冲突规模** | 双侧都改过的文件 **31 个**；逐提交 replay 在 30 个文件里留过 `<<<<<<<`。一次性三方合并则只在 **6 个**文件冲突。 |
 | **replay 的规则错在哪** | 解冲突的规则是「哪一侧活到了旧 tip」，对绝大多数文件成立，但**六个文件它给了一个两边都没出现过的混合体**：`generate.cpp` 缺 262 行合并结果、`prefill.cpp` 缺 101 行（`share_rows_max` 整条 row-sharing 路径）、`mtp.cpp` 把 `prio_hi` 的声明挪进了 HIP 不编译的分支、`CMakeLists.txt` 把 `if` 直接拼在 `elseif` 后面、`verify.cpp`/`pf_wmma_parity.cpp` 各取错一侧。 |
 | **正确做法** | `git merge-tree --write-tree backup/pre-w1322 upstream/main`：一次性三方合并，**恰好只在这 6 个文件冲突**（1/1/1/1/9/2 个 hunk）。用它重写这 6 个文件，每个 hunk 一条决策；`qsa_decode_attn.cu` 的 9 个 hunk 整份取我们（fork 自己重写过的文件，上游在窗口里给它长了 697 行，`ci/rebase_oracle.py` 把它报成 reverted whole file，属已知）。 |
+| **replay 有没有丢东西** | 拿 `git merge-tree` 的合并结果当基准：`M..HEAD` 只差 **20 个文件**，全部落在本轮 11 个提交的显式改动里（6 个冲突文件的决策 + 4 类编译修复 + pin/docs/ci），其余 **9474 个文件**（仓库共 9494）逐字节同合并结果。 |
 | **rebase 后编译面** | 修完 4 类问题才绿：重复定义（`fused_gr.cu` 同一 kernel 三份，112 行 ×3 逐字节同）、丢声明（`sp16`、`prio_hi`、`cudaMemset2DAsync`、`tap_plan.hpp`）、上游 0.2.29 新代码的 `!__HIPCC__` 守卫（4 个符号的定义被删、调用点还在）、HIP 分支缺 group kernel。**终态 `NINJA_RC=0`，`strata 0.1.77`，md5 `702bd8d6`，51,3xx,xxx B**。 |
 | **所有分支** | 旧分支 `attic-w1303` / `attic/negative-results` / `ci/w1303-probe` / `ci/w1303-smoke` / `rebase-w1302-local` / `trunk` / `w1303-smoke-main` 全部 `branch -f` 到主线，旧 tip 各存 `archive/<name>-pre-w1322` tag（`trunk` 的 worktree `/d/workbuddy_space/w1303-rebase` 已 prune，否则 `branch -f` 拒绝）。 |
 | **llama.cpp** | 最新 b 号 **b13085**（`aa16847d7c49c1094d076dc8e1cdd2413b485a98`，2026-12-07T22:27Z），b13032→b13085 = **53 提交**（compare API `ahead_by=53`，两次独立 clone `rev-list --count` 也是 53）。b13032 之后 master 还有 11 个未打 tag 的提交（`5f44d5c8`）。 |
