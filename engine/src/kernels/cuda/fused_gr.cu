@@ -2428,25 +2428,6 @@ __global__ void __launch_bounds__(THREADS) gr_down_q8_dp4a_kernel(GrMulti m, flo
     }
 }
 
-// W1046 / R103-B3: opt-in symmetric INT8 activation x INT8 weight DP4A down projection.
-// The original gr_down_q8_kernel remains byte-for-byte the off arm. The candidate changes
-// arithmetic (not bit-identical): Q8_0 weight scale x per-32 activation scale is applied after
-// the integer dot. No zero-point is needed because both operands are symmetric signed INT8.
-// Inject rows keep the original BF16 x FP32 path. Gate: build floor, gr_parity/fused_gr_bench,
-// prompt logits + anchored KL/top-1, task grid, then paired production A/B. Default OFF.
-template <int T>
-// W1046 / R103-B3: opt-in symmetric INT8 activation x INT8 weight DP4A down projection.
-// The original gr_down_q8_kernel remains byte-for-byte the off arm. The candidate changes
-// arithmetic (not bit-identical): Q8_0 weight scale x per-32 activation scale is applied after
-// the integer dot. No zero-point is needed because both operands are symmetric signed INT8.
-// Inject rows keep the original BF16 x FP32 path. Gate: build floor, gr_parity/fused_gr_bench,
-// prompt logits + anchored KL/top-1, task grid, then paired production A/B. Default OFF.
-template <int T>
-// W1046 / R103-B3: opt-in symmetric INT8 activation x INT8 weight DP4A down projection.
-// The original gr_down_q8_kernel remains byte-for-byte the off arm. The candidate changes
-// arithmetic (not bit-identical): Q8_0 weight scale x per-32 activation scale is applied after
-
-
 template <int T>
 __global__ void __launch_bounds__(THREADS) gr_up_q8_kernel(GrMulti m, const float* __restrict__ part,
                                                            const float* __restrict__ ssg) {
