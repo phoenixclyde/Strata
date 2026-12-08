@@ -3387,8 +3387,13 @@ void native_mmvq_set_multi_exact(bool exact) { g_multi_exact = exact; }
 bool native_mmvq_multi_exact() { return g_multi_exact; }
 void native_mmvq_set_b6_rows(int mode) { g_b6_rows = mode; }
 // W862 wave rows: 0 = the table above, 1 = the old one-row-per-wavefront behaviour.
+// W1326: the state and the table live in the gfx906 block above (wave64 layout), so the accessors do too --
+// an unguarded definition here was the CUDA build's first real error after the configure fixes
+// ("identifier g_wave_rows is undefined", native_mmvq.cu:3390).  Nothing outside the HIP build calls them.
+#if defined(STRATA_HIP_GFX906)
 void native_mmvq_set_wave_rows(int n) { g_wave_rows = n; }
 int native_mmvq_wave_rows() { return g_wave_rows; }
+#endif
 int native_mmvq_b6_rows() { return b6_rows_mode(); }
 
 std::size_t native_q8_1_bytes(int n_in, int ncols) {
