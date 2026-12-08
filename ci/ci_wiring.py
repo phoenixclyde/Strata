@@ -249,6 +249,19 @@ def main():
         branch = (os.environ.get("GITHUB_REF_NAME") or os.environ.get("GITHUB_HEAD_REF")
                   or os.environ.get("GITHUB_BASE_REF") or "")
     if not branch or branch == "HEAD":
+        # The pre-receive gate unpacks a pushed commit into a temp dir with no .git at all.  There is
+        # no branch to discover, but the register already says which branch the tree must be wired
+        # for, and that is the question being asked -- so ask it of the declared branch.
+        rows0, err0 = read_register(a.register)
+        declared = sorted({r["must_fire_on"] for r in rows0 if r["kind"] == "required"}) if rows0 else []
+        if len(declared) == 1:
+            branch = declared[0]
+            print("CI_WIRING: no git here; checking the register's declared branch %s" % branch)
+        else:
+            print("CI_WIRING: FAIL cannot tell which branch this is and the register declares %s "
+                  "(pass --branch)" % (declared or "nothing"))
+            return 2
+    if not branch or branch == "HEAD":
         print("CI_WIRING: FAIL cannot tell which branch this is (pass --branch)")
         return 2
     rows, err = read_register(a.register)
