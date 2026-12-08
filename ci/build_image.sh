@@ -85,18 +85,27 @@ SHA=$(git -C "$REPO" rev-parse --verify "$HEAD^{commit}" 2>/dev/null) || fail "n
 # W1318/W1319: the pin block is the only record of the ggml tree -- the image does not carry it
 # (ci/lcpp_picks/PIN.toml says so in as many words).  Read alias/sha/tree from the commit and
 # write all three into the image ENV, so the declaration cannot be inherited from the base.
-PIN_TRIO=$(git -C "$REPO" show "$SHA:ci/lcpp_picks/PIN.toml" 2>/dev/null | awk '
+# W1322: which pin block describes the tree this image is built on.  `build_pin` is the tree the
+# SHIPPED engine was compiled from (the gate ggml_home G1 holds the two equal), so a candidate that has
+# been built but not installed must not overwrite it.  A swap passes STRATA_PIN_ROLE=build_pin_candidate
+# for the image it builds, then flips the two roles in PIN.toml when the container is replaced.
+PIN_ROLE=${STRATA_PIN_ROLE:-build_pin}
+case "$PIN_ROLE" in
+  build_pin|build_pin_candidate) ;;
+  *) fail "STRATA_PIN_ROLE must be build_pin or build_pin_candidate (got '$PIN_ROLE')" ;;
+esac
+PIN_TRIO=$(git -C "$REPO" show "$SHA:ci/lcpp_picks/PIN.toml" 2>/dev/null | awk -v role="$PIN_ROLE" '
   /^\[\[pin\]\]/ { blk++ }
-  /^role[ ]*=[ ]*"build_pin"/ { want = blk }
+  /^role[ ]*=/ { r = $0; sub(/^role[ ]*=[ ]*"/, "", r); sub(/".*/, "", r); if (r == role) want = blk }
   want == blk && /^alias[ ]*=/ { al = $3 }
   want == blk && /^sha[ ]*=/ { sh = $3 }
   want == blk && /^tree[ ]*=/ { tr = $3 }
   END { gsub(/["\r]/,"",al); gsub(/["\r]/,"",sh); gsub(/["\r]/,"",tr); print al "|" sh "|" tr }')
-[ -n "$PIN_TRIO" ] || fail "cannot read the build_pin block from ci/lcpp_picks/PIN.toml at $SHA"
+[ -n "$PIN_TRIO" ] || fail "cannot read the $PIN_ROLE block from ci/lcpp_picks/PIN.toml at $SHA"
 
 printf '%s\n' "$PIN_TRIO" > "$TMP/pin.trio"
 IFS='|' read -r DECLARED_PIN PIN_SHA PIN_TREE < "$TMP/pin.trio"
-[ -n "$DECLARED_PIN" ] || fail "cannot read the build_pin alias from ci/lcpp_picks/PIN.toml at $SHA"
+[ -n "$DECLARED_PIN" ] || fail "cannot read the $PIN_ROLE alias from ci/lcpp_picks/PIN.toml at $SHA"
 # the tree must be the git tree OID: 40 hex.  A 32-hex md5 here means the retired recipe crept back.
 case "$PIN_SHA" in
   *[!0-9a-f]*|"") fail "build_pin sha '$PIN_SHA' is not lowercase hex" ;;

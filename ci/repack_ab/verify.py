@@ -6,12 +6,16 @@ performance (that needs the GPU); it verifies that the evidence is present,
 internally consistent, and that the two known W999 mistakes cannot silently
 come back.
 """
+import os
 import pathlib
 import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+# ROOT is the checkout ci/ belongs to.  On 166 the deploy root keeps its own copy of ci/ (that is where
+# round_gate lives), so HERE.parents[1] is /home/albus/strata166 there and the .github/ checks below report
+# 'downstream-gate.yml missing' for a workflow the repo has.  STRATA_REPO names the source checkout.
+ROOT = pathlib.Path(os.environ.get("STRATA_REPO") or HERE.parents[1]).resolve()
 FAILS = []
 
 
