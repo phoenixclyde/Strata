@@ -38,9 +38,21 @@ if [ -f ci/mirror_refresh.py ] && command -v python3 >/dev/null 2>&1; then
   # is what the runner checks out.  Passing HEAD was a bug (review, W1324): on `git push origin
   # some-other-branch` HEAD is a different commit, so the containment check and the ref that moved
   # were two different objects -- and a branch behind the mirror would have moved it backwards.
-  python3 ci/mirror_refresh.py --apply >/dev/null 2>&1 || {
-    echo "pre-push: WARNING the runner mirror was not refreshed (ci/mirror_refresh.py --apply)." >&2
-    echo "pre-push: gpu-gate will fail its canonical step until the mirror has this commit." >&2
-  }
+  #
+  # W1328c: ask FIRST, move second.  This used to run --apply unconditionally and turn its failure
+  # into "the mirror was not refreshed" -- on 166 (no ghrunner key) that printed a scary warning
+  # while the mirror was already at the pushed commit, and a false alarm is how a real one gets
+  # ignored.  Now: current -> silent; stale -> apply; unreadable -> say exactly that.
+  python3 ci/mirror_refresh.py --check >/dev/null 2>&1
+  st=$?
+  if [ "$st" -eq 1 ]; then
+    if ! python3 ci/mirror_refresh.py --apply >/dev/null 2>&1; then
+      echo "pre-push: WARNING the runner mirror is STALE and could not be refreshed." >&2
+      echo "pre-push: run 'python3 ci/mirror_refresh.py --apply' from the box that holds the ghrunner key." >&2
+      echo "pre-push: gpu-gate will fail its canonical step until the mirror has this commit." >&2
+    fi
+  elif [ "$st" -ne 0 ]; then
+    echo "pre-push: note: the runner mirror is not checkable from this host (rc=$st); check it from the main box." >&2
+  fi
 fi
 exit 0
