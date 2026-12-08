@@ -237,6 +237,8 @@ docker commit \
   --change "LABEL strata.ggml.pin=\"$PIN\"" \
   --change "LABEL strata.stack=\"$STACK\"" \
   --change "LABEL strata.rocm.version=\"$ROCM_VER\"" \
+  --change "LABEL strata.upstream.base=\"$UPSTREAM_BASE\"" \
+  --change "LABEL strata.rocm.hip=\"$HIP_VER\"" \
   "$C" "$IMG.tmp" >/dev/null
 docker rm -f "$C" >/dev/null; C=""
 
@@ -258,9 +260,15 @@ BJSON=$(docker run --rm --entrypoint cat "$IMG" /src/BUILD-IMAGE.json | python3 
 RROCM=$(docker run --rm --entrypoint cat "$IMG" /opt/rocm/.info/version | tr -d '\r\n')
 RCODE=$(printf '%s' "$RROCM" | awk -F. '{print $1 $2}')
 TAIL=$(printf '%s' "$TAG" | sed 's/.*-//')
-echo "tag=$TAG label=$RTAG json=$BJSON rocm=$RROCM code=$RCODE tail=$TAIL"
+# W1324: strata.upstream.base was NOT in the label list above, so it rode in from the base image
+# by inheritance -- every image built by this script claimed u0.2.23 (the r69 base) no matter which
+# upstream release its tree came from.  A label is a claim about content; read it back like one.
+RUP=$(docker inspect "$IMG" --format '{{index .Config.Labels "strata.upstream.base"}}')
+echo "tag=$TAG label=$RTAG json=$BJSON rocm=$RROCM code=$RCODE tail=$TAIL upstream_base=$RUP"
 [ "$TAG" = "$RTAG" ] && [ "$TAG" = "$BJSON" ] && [ "$TAIL" = "$RCODE" ] \
   || { echo "SELF-CHECK FAILED: four-way disagreement" >&2; exit 4; }
+[ "$RUP" = "$UPSTREAM_BASE" ] \
+  || { echo "SELF-CHECK FAILED: label strata.upstream.base=$RUP but the commit is built on $UPSTREAM_BASE" >&2; exit 9; }
 REP=$(docker inspect "$IMG" --format '{{json .Config.Entrypoint}}')
 RENV=$(docker inspect "$IMG" --format '{{json .Config.Env}}')
 RCMD=$(docker inspect "$IMG" --format '{{json .Config.Cmd}}')

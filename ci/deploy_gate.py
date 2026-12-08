@@ -360,6 +360,25 @@ def pin_block(pintoml):
     return {}
 
 
+def upstream_verdict(tag_u, label_u, json_u):
+    """D8: the tag's u segment, the label and BUILD-IMAGE.json must name the same upstream release.
+
+    W1324: three surfaces carry this claim and nothing compared them.  The image built on
+    2026-12-08 said u0.2.29 in its tag, u0.2.29 in its JSON and u0.2.23 in its label -- the label
+    was inherited from the r69 base because ci/build_image.sh never overwrote it.  Only a
+    comparison can catch an inherited value, so the comparison is the gate.
+    """
+    label_u = label_u or ""
+    json_u = json_u or ""
+    if not tag_u:
+        return False, "tag 里没有 u<上游> 段，无从对照（label=%s json=%s）" % (label_u or "缺失", json_u or "缺失")
+    if label_u == tag_u and json_u == tag_u:
+        return True, "tag == label == json == %s" % tag_u
+    return False, ("tag 写 %s，label 写 %s，BUILD-IMAGE.json 写 %s —— 三者必须同一"
+                   "（label 会被 docker commit 从 base 继承，build_image.sh W1324 起覆盖它）"
+                   % (tag_u, label_u or "缺失", json_u or "缺失"))
+
+
 def env_pin_verdict(env_list, pin):
     """D8: the image ENV triplet must equal PIN.toml's build_pin, field by field.
 
@@ -517,6 +536,15 @@ def check_d8(image, add, add_na):
         else:
             add(vok, "D8 镜像身份", vdet + "；ROCm 码 %s == 镜像 %s；pin %s == 镜像内 PIN.toml"
                 % (mtail.group(1), rocmv.strip(), tag_pin))
+            # W1324: the tag's u segment (mi50-u<上游>-...) is the fourth claim about content, and
+            # it was the one nothing read.  The image in production on 2026-12-08 said u0.2.29 in
+            # its tag, u0.2.29 in BUILD-IMAGE.json, and u0.2.23 in label strata.upstream.base --
+            # inherited from the r69 base because build_image.sh never overwrote that label.  A
+            # label nobody compares is decoration; compare it to the two surfaces that carry it.
+            tag_up = seg[1] if len(seg) >= 3 else ""
+            ok_u, det_u = upstream_verdict(tag_up, labels.get("strata.upstream.base"),
+                                           bi_obj.get("upstream_base"))
+            add(ok_u, "D8 上游基线", det_u)
             ok_e, det_e = env_pin_verdict(_json(envjson) if rc6 == 0 else None, pin_block(pintoml))
             add(ok_e, "D8 pin 声明面", det_e)
             ok_c, det_c = cmd_serves(_json(cmdjson) if rc7 == 0 else None,
@@ -624,6 +652,12 @@ def self_test():
     cases += [
         ("D8 三方一致", lambda: image_verdict(["img:std-103"], "img:std-103", "std-103", "std-103")[0], True),
         ("D8 tag 与 json 不符", lambda: image_verdict(["img:std-103"], "img:std-103", "std-103", "std-102")[0], False),
+        # W1324: the u segment, read from three surfaces.  The positive is the honest image; the
+        # negative is the exact image this round found in production (label said u0.2.23).
+        ("D8 上游基线三方一致", lambda: upstream_verdict("u0.2.29", "u0.2.29", "u0.2.29")[0], True),
+        ("D8 label 从 base 继承（u0.2.23）", lambda: upstream_verdict("u0.2.29", "u0.2.23", "u0.2.29")[0], False),
+        ("D8 json 与 tag 不符", lambda: upstream_verdict("u0.2.29", "u0.2.29", "u0.2.28")[0], False),
+        ("D8 label 缺失", lambda: upstream_verdict("u0.2.29", None, "u0.2.29")[0], False),
         # W1319: ENV and CMD are inherited by docker commit and were wrong in every image built
         # before this round, so both get a positive and a negative of their own.
         ("D8 ENV 三字段一致", lambda: env_pin_verdict(
