@@ -141,8 +141,7 @@ if(STRATA_ENABLE_HIP OR STRATA_ENABLE_CUDA)
   if(STRATA_WINDOW_MAX_T STREQUAL "auto")
     if(STRATA_BW_Q4_BUILD)
       set(_strata_window_max_t 64)
-    elseif(STRATA_ENABLE_HIP)
-    if(STRATA_HIP_FAMILY)
+    elseif(STRATA_HIP_FAMILY)
       # W1263: this branch used to read STRATA_ENABLE_HIP, so the gfx906 build took CUDA's 8 although the comment
       # above says 16 is what a HIP engine wants (a HIP code object loads on first use, so the wide instantiations
       # cost nothing until a wide window forms).  Same bug shape as C86.
