@@ -130,8 +130,13 @@ file(TO_CMAKE_PATH "${STRATA_HIP_COMPAT_INCLUDE_DIR}/cuda_runtime.h" _strata_hip
 if(MSVC)
   target_compile_options(strata_hip_runtime INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:/FI${_strata_hip_force}>")
 else()
+  # W1326: ONE option, not two.  cmake removes duplicate items from INTERFACE_COMPILE_OPTIONS, and this target
+  # already force-includes build_arch.hpp above -- so a second, separate "-include" collapsed to the first and the
+  # shim path stayed behind as a bare argument, which the compiler reads as a second input file:
+  #   c++: fatal error: cannot specify '-o' with '-c', '-S' or '-E' with multiple files
+  # SHELL: keeps the whole force-include list as one option, so nothing is de-duplicated inside it.
   target_compile_options(strata_hip_runtime INTERFACE
-    "$<$<COMPILE_LANGUAGE:CXX>:-include>" "$<$<COMPILE_LANGUAGE:CXX>:${_strata_hip_force}>")
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp\" -include \"${_strata_hip_force}\">")
 endif()
 target_compile_options(strata_hip_runtime INTERFACE
   "$<$<COMPILE_LANGUAGE:HIP>:-include>" "$<$<COMPILE_LANGUAGE:HIP>:${_strata_hip_force}>")
