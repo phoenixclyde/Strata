@@ -246,6 +246,15 @@ sleep 6
 HEALTH_JSON=$(curl -s --max-time 6 "$HEALTH")
 echo "health after ${OK}s: $HEALTH_JSON"
 
+# ---------------------------------------------------------------- 6.5/8 runtime face
+# W1328 / P1518: 「config 的 args」不是引擎跑的命令行。drafting:auto 在启动时把 --mtp 摘掉、
+# 把 --draft dflash2 --draft-model … --draft-fallback none --mtp-draft-vocab … 加进去，
+# 报告只写 config 的 args 就会让人以为 MTP 层在跑。这道门在容器里跑容器自己的
+# serve.server.engine_args()，与 /proc/<pid>/cmdline 逐 token 比；不相等就不许说装好了。
+say "6.5/8 runtime face (argv == config args + user_args + drafter)"
+python3 "$HERE/argface.py" --live "$CONTAINER" --json "$STATE/argface.json" \
+  || fail "runtime face: the running argv is not what the config + drafting decide (see above)"
+
 # ---------------------------------------------------------------- 7 verify
 say "7/7 verify + ledger"
 W_AFTER=$(grep -a "native projection matrices" "$ELOG" 2>/dev/null | tail -1 | grep -o '[0-9]* native projection matrices, [0-9.]* MiB' || true)

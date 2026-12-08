@@ -30,7 +30,7 @@ PY = sys.executable
 GOOD = """## 一、生产容器（8 字段）
 | 1 | 容器 / 镜像 | 4f387a12e84b / strata-gfx906:0.2.10-101 image 5267df6dbdeb |
 | 2 | 运行中引擎 | eea5ea3749ad54b124330386605a18bc, 44,908,992 B, strata 0.1.56 |
-| 3 | config | md5 eea5ea3749ad54b124330386605a18bc exe=/data/bin/strata-0.1.56-090 args 37 env 9 |
+| 3 | config | md5 eea5ea3749ad54b124330386605a18bc exe=/data/bin/strata-0.1.56-090 args 37 env 9；argv 43（差集：−--mtp，+--draft dflash2） |
 | 4 | 健康 | /health ok, restarts=0, StartedAt 2026-11-05T11:58:52Z |
 | 5 | 资源隔离 | ulimit -l unlimited, VmLck: 0 kB |
 | 6 | 显存布局 | expert cache 7463 slots / 21.79 GiB, borrows 2606 (7.62 GiB), 882 MiB of VRAM free |
@@ -124,6 +124,13 @@ def ci():
             fails.append("report_lint %s self-test did not behave as expected (%s)" % (label, last))
         else:
             print("  report_lint %-8s self-test ok" % label)
+    # W1328: the runtime-face gate has to be gated itself, or the next editing round can
+    # weaken the token comparison and nothing says so.
+    af = run([PY, str(HERE / "argface.py"), "--selftest"])
+    if af.returncode != 0:
+        fails.append("argface --selftest: " + (af.stdout + af.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + af.stdout.strip().splitlines()[-1])
     return fails
 
 

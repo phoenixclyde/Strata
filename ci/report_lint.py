@@ -41,6 +41,12 @@ LINE_REQ = [
      [r"\b\d+\.\d+\.\d+(?:-\d+)?\b", r"HIP|hipconfig|\.info/version"]),
     ("F10 llama.cpp 版本（容器内）", r"llama\.cpp",
      [r"b\d{4,5}", r"\b[0-9a-f]{40}\b"]),
+    # W1328 / P1518: F3 used to stop at "config args N". The engine never runs that list:
+    # drafting:auto strips --mtp and appends the DFlash2 block at start, so a reader of
+    # "args 36" believed the MTP layer was loaded while the drafter was DFlash2. The field
+    # must now carry the number the engine actually got and name the difference.
+    ("F3b 运行面（argv + 差集）", r"config",
+     [r"argv\s*\*{0,2}\s*\d+", r"差集[^|\n]{0,140}--[a-z]"]),
 ]
 
 
