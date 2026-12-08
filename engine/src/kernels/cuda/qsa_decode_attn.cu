@@ -6,7 +6,9 @@
 #include "strata/kernels/kv_q8.hpp"
 #include "strata/kernels/kv_q4.hpp"
 #include "strata/kernels/dp4a.hpp"
-#include <hip/hip_fp16.h>   // W1039: __half2 for the v_dot2_f32_f16 score path
+#if defined(__HIPCC__)
+#include <hip/hip_fp16.h>   // W1039: __half2 for the v_dot2_f32_f16 score path (an AMD header: nvcc has no hip/)
+#endif
 #if defined(STRATA_HIP_GFX906)
 #include "strata/kernels/gfx_arch.hpp"
 #endif

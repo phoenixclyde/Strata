@@ -63,7 +63,7 @@ macro(strata_hip_pf_own)
     # CUDA jobs compiled the same file.  ${_strata_gg} is the same root strata_ggml_require_mmq_abi()
     # already validated above.
     target_include_directories(strata_pf_own PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml" "${CMAKE_CURRENT_SOURCE_DIR}/third_party/strata-ggml/ggml/src"
-      "${_strata_gg}/include" "${_strata_gg}/src" "${_strata_gg}/src/ggml-cuda" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+      "${_strata_gg}/include" "${_strata_gg}/src" "${_strata_gg}/src/ggml-cuda" "${STRATA_HIP_COMPAT_INCLUDE_DIR}" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
     target_link_libraries(strata_pf_own PUBLIC strata_quant hip::host roc::hipblas)
     target_link_libraries(strata_prefill PUBLIC strata_pf_own)
