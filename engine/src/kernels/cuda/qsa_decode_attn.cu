@@ -21,6 +21,19 @@
 #include <cstdlib>
 #include <cstring>
 
+// W1329/P1509: `__builtin_amdgcn_fdot2` is an AMD builtin, and nvcc parses the branch even when
+// `if constexpr (F16D)` is false for every instantiation -- `identifier "__builtin_amdgcn_fdot2" is
+// undefined`.  CUDA gets the same arithmetic (acc + a.x*b.x + a.y*b.y, fp32) as one fma pair; the HIP
+// path keeps the instruction it had.
+__device__ __forceinline__ float fdot2(__half2 a, __half2 b, float c) {
+#if defined(__HIPCC__)
+    return __builtin_amdgcn_fdot2(a, b, c, false);
+#else
+    const float2 af = __half22float2(a), bf = __half22float2(b);
+    return __fmaf_rn(af.x, bf.x, __fmaf_rn(af.y, bf.y, c));
+#endif
+}
+
 namespace strata::kernels {
 namespace {
 
@@ -394,7 +407,7 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
                 float acc = 0.0f;
 #pragma unroll
                 for (int j = 0; j < 4; ++j)
-                    acc = __builtin_amdgcn_fdot2(*reinterpret_cast<const __half2*>(&sqh[h][lane * 8 + 2 * j]), kh[j], acc, false);
+                    acc = fdot2(*reinterpret_cast<const __half2*>(&sqh[h][lane * 8 + 2 * j]), kh[j], acc);
                 part[h] = acc * ks;
             }
         } else if constexpr (OPT & 16) {
@@ -470,7 +483,7 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
                 float acc = 0.0f;
 #pragma unroll
                 for (int j = 0; j < 4; ++j)
-                    acc = __builtin_amdgcn_fdot2(*reinterpret_cast<const __half2*>(&sqh[h][lane * 8 + 2 * j]), kh[j], acc, false);
+                    acc = fdot2(*reinterpret_cast<const __half2*>(&sqh[h][lane * 8 + 2 * j]), kh[j], acc);
                 float s = acc * ks;
                 s = warp_sum(s, (OPT & 1) != 0);
                 if (lane == 0) sp[h][c] = s * scale;
@@ -553,7 +566,7 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
 #pragma unroll
             for (int h = 0; h < G; ++h) {
                 const __half2 p2 = *reinterpret_cast<const __half2*>(&sp16[h][c]);
-                acc[h] = __builtin_amdgcn_fdot2(p2, v2, acc[h], false);
+                acc[h] = fdot2(p2, v2, acc[h]);
             }
         }
         for (; c < n_here; ++c) {   // odd tail: the last cell of an odd chunk
@@ -1791,6 +1804,19 @@ void qsa_decode_attn_merge_only(const int32_t* steps, int64_t cap, const QsaShap
         std::fprintf(stderr, "qsa_decode_attn_merge_only: %s\n", cudaGetErrorString(e));
         std::exit(1);
     }
+}
+
+// W1329/P1509: qsa_prompt_attn.cu has called this on every HIP build since the W1042 port
+// (5763796ff), and the port took the call site but not the implementation -- upstream keeps it in
+// this file behind `__HIPCC__ && !STRATA_HIP_GFX906` (two RDNA2 prompt kernels plus `rdna23_exact`).
+// The gfx906 build never noticed because that guard compiles the call site out; the gfx1100/1201
+// build of the same source does not, so the executable stopped at `undefined symbol`.  Until the
+// RDNA2 kernels are ported and measured on a card we have, answer false: the caller falls through
+// to the generic prompt attention, which is the path every non-RDNA2 card takes today.
+bool qsa_prompt_attn_rx6700_batch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
+                                  int64_t cap, const QsaShapes& s, float* attn, int64_t n_q, void* stream) {
+    (void) q; (void) pools; (void) ids; (void) steps; (void) cap; (void) s; (void) attn; (void) n_q; (void) stream;
+    return false;
 }
 
 }  // namespace strata::kernels

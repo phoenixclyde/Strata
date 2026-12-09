@@ -66,6 +66,24 @@ macro(strata_hip_pf_own)
       "${_strata_gg}/include" "${_strata_gg}/src" "${_strata_gg}/src/ggml-cuda" "${STRATA_HIP_COMPAT_INCLUDE_DIR}" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
     target_link_libraries(strata_pf_own PUBLIC strata_quant hip::host roc::hipblas)
+    # W1329/P1509: the A1b MMQ bridge (r63, c15345ce1) was wired into cuda.cmake only -- the 13
+    # a1b_inst TUs that instantiate mul_mat_q_case, a1b_quantize.cu's quantize_mmq_q8_1_cuda, and
+    # ggml-base for ggml_blck_size/type_size/type_name.  This macro is the other door to the same
+    # backend (STRATA_ENABLE_HIP=ON, ENABLE_CUDA=OFF): it compiled moe_mmq.cu and linked neither,
+    # so the executable stopped at thirteen undefined `mul_mat_q_case<...>`.  Same three pieces as
+    # cuda.cmake, same order; the production image goes through cuda.cmake with hipcc and already
+    # has them (nm shows the 13 weak instantiations), which is why only the gate was red.
+    target_sources(strata_pf_own PRIVATE src/prefill/a1b_quantize.cu)
+    set(_a1b_types q2_0 iq2_xxs iq2_xs iq2_s iq3_xxs iq3_s iq4_nl iq4_xs q8_0 q4_k q5_k q5_1 q6_k)
+    foreach(_t IN LISTS _a1b_types)
+      target_sources(strata_pf_own PRIVATE src/prefill/a1b_inst_${_t}.cu)
+    endforeach()
+    if(NOT TARGET ggml-base AND COMMAND strata_ggml_configure_root)
+      strata_ggml_configure_root()   # r63: ggml-base for quantize.cu's ggml_blck_size/type_size symbols
+    endif()
+    if(TARGET ggml-base)
+      target_link_libraries(strata_pf_own PUBLIC ggml-base)
+    endif()
     target_link_libraries(strata_prefill PUBLIC strata_pf_own)
     target_compile_definitions(strata_prefill PUBLIC STRATA_PREFILL_FUSED=1)
     set(_strata_pf_tests_lib strata_pf_own)
