@@ -876,4 +876,35 @@ void set_bounds(int32_t* dst, int32_t rows, void* stream) {
 }
 #endif
 
+// P1526: the W4A4 unit (mmq_nvfp4_w4a4.cu) is not built.  It is the one translation unit that has to be compiled
+// for sm_120a / sm_121a, and the target that did that (strata_mmq_w4a4) went away with the 0.2.16 MMQ tree exit,
+// so a CUDA 12.3+ link failed on these three symbols (the linker sees them from fp4_activations above and the
+// W4A4 branch of run_nvfp4).  Rebuilding it needs more than a source list: the unit references ggml_cuda_error, which
+// lives in ggml_cuda_host.cu inside strata_pf_own, so a 120a sibling archive would come *before* the archive that
+// defines it on the link line and the symbol would stay undefined.  Restoring it therefore means an own target plus a
+// bridge for the host symbols - owed as P1529, and it needs Blackwell hardware to validate.  Until then the
+// definitions below keep the W4A8 fallback the only reachable path (that is what the call site already says: "needs
+// an sm_12x card in a 12x build").  A build that does restore the unit defines STRATA_MMQ_W4A4_REAL and these three
+// must be deleted with it - they are declarations and definitions in one translation unit, so a second definition
+// anywhere else is a link error, not a silent wrong kernel.
+#if !defined(STRATA_MMQ_W4A4_REAL)
+bool w4a4_available() {
+    static const int once = (std::fprintf(stderr, "prefill mmq: this build has no W4A4 unit (P1526/P1529); "
+                                                  "STRATA_PREFILL_NVFP4=w4a4 falls back to W4A8\n"), 0);
+    (void) once;
+    return false;
+}
+
+void run_nvfp4_w4a4(ggml_backend_cuda_context&, const mmq_args&, cudaStream_t) {
+    std::fprintf(stderr, "prefill mmq: run_nvfp4_w4a4 called in a build without the W4A4 unit\n");
+    std::abort();
+}
+
+void quantize_nvfp4_w4a4(const float*, const int32_t*, void*, float*, bool, int64_t, int64_t, int64_t, int64_t,
+                         cudaStream_t) {
+    std::fprintf(stderr, "prefill mmq: quantize_nvfp4_w4a4 called in a build without the W4A4 unit\n");
+    std::abort();
+}
+#endif  // !defined(STRATA_MMQ_W4A4_REAL)
+
 }  // namespace strata::prefill::mmq

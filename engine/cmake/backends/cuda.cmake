@@ -34,10 +34,14 @@ macro(strata_cuda_toolchain)
                     "89 (RTX 40), or a list like \"86;120\".")
   endif()
   set(_strata_cuda_below75 OFF)   # an architecture below sm_75 in the list (only with STRATA_EXPERIMENTAL_SM60): tests of sm_75+ device code are not built
+  set(_strata_cuda_below70 OFF)   # below Volta: a kernel's parameter block is capped at 4096 B (CUDA 12.1 raises it to 32764 B on Volta and newer only)
   foreach(_a IN LISTS CMAKE_CUDA_ARCHITECTURES)
     string(REGEX REPLACE "(a|-.*$)" "" _base "${_a}")     # 120-real / 120a-real / 120-virtual are still 120
     if(_base MATCHES "^[0-9]+$" AND _base LESS 75)
       set(_strata_cuda_below75 ON)
+    endif()
+    if(_base MATCHES "^[0-9]+$" AND _base LESS 70)
+      set(_strata_cuda_below70 ON)
     endif()
     # Turing port: developed and measured on sm_120 (RTX 50); the tf32 mma in the QSA scorer has a
     # portable fp32-FMA fallback, so RTX 20 (75), 30 (86), RTX 40 (89) and RTX 50 (120) build too.
@@ -78,6 +82,15 @@ macro(strata_cuda_toolchain)
     # every target sees it: the Pascal / Volta code paths (the Volta prompt attention, PR #600) are compiled into this
     # build only, so the ready-made engine (sm_75+) keeps exactly the code it had
     add_compile_definitions(STRATA_EXPERIMENTAL_SM60=1)
+  endif()
+  if(_strata_cuda_below70)
+    # P1528: one image per listed architecture, so a sub-Volta arch in the list caps *every* kernel at 4096 bytes of
+    # parameters.  QsaAttnSlotPools (64 pools) is 4684 B, and the batched-slots attention kernel takes it by value;
+    # the kernels that would overflow are not instantiated in this build and qsa_decode_attn_slots() returns false,
+    # which is the same fallback the per-query path already provides ("unsupported combinations return false").
+    add_compile_definitions(STRATA_CUDA_BELOW_SM70=1)
+    message(STATUS "Strata: an arch below sm_70 is in the list, so kernels take at most 4096 B of parameters "
+                   "(STRATA_CUDA_BELOW_SM70=1: the 64-slot attention batch is off and falls back per query)")
   endif()
   if(STRATA_BW_Q4_BUILD)
     add_compile_definitions(STRATA_BW_Q4_BUILD=1)

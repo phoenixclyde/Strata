@@ -1530,6 +1530,19 @@ void qsa_decode_attn_batch(const float* q, const QsaAttnPools& pools, const int3
 
 bool qsa_decode_attn_slots(const float* q, const QsaAttnSlotPools& pools, const int32_t* ids, const int32_t* steps,
                            int64_t cap, const QsaShapes& s, float* scratch, float* attn, int64_t n_q, void* stream) {
+#if defined(STRATA_CUDA_BELOW_SM70)
+    // P1528: below Volta a kernel takes at most 4096 B of parameters (CUDA 12.1 raises that to 32764 B on Volta and
+    // newer only), and both slots kernels below take QsaAttnSlotPools by value: 64 x sizeof(QsaAttnPools) = 4684 B.
+    // nvcc builds one image per architecture in the list, so a single sub-Volta arch caps the kernel for the whole
+    // build.  The alternatives are a 4.7 KB copy to __constant__ or to a device buffer per step - the first is
+    // undefined when two streams launch with different pools, the second adds a copy to a path whose point is one
+    // launch instead of n.  So this build answers what the header already promises, "unsupported combinations return
+    // false for caller fallback", and the caller runs the per-query kernel.  The two slots kernels are templates
+    // instantiated only in this function, so they get no image here and cannot overflow.
+    (void) q; (void) pools; (void) ids; (void) steps; (void) cap; (void) s; (void) scratch; (void) attn;
+    (void) n_q; (void) stream;
+    return false;
+#else
     if (n_q <= 0) return true;
     if (n_q > kQsaAttnMaxSlots) return false;
     if (s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch || !ids || !steps) {
@@ -1603,6 +1616,7 @@ bool qsa_decode_attn_slots(const float* q, const QsaAttnSlotPools& pools, const 
         std::exit(1);
     }
     return true;
+#endif  // defined(STRATA_CUDA_BELOW_SM70)
 }
 
 void qsa_decode_attn_batch_rows(const float* q, const QsaAttnPoolsRows& rows, const int32_t* ids, const int32_t* steps,

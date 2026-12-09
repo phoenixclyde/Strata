@@ -4,10 +4,12 @@
 #include "common.cuh"
 #include "graph.cuh"   // ggml_cuda_stream_context: the context owns one by unique_ptr
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 [[noreturn]] void ggml_cuda_error(const char * stmt, const char * func, const char * file, int line, const char * msg) {
@@ -20,6 +22,73 @@ int ggml_cuda_get_device() {
     CUDA_CHECK(cudaGetDevice(&id));
     return id;
 }
+
+// P1527: common.cuh declares this and defines GGML_CUDA_USE_PDL by itself for CUDART >= 12.3 (its own comment says
+// "defined in ggml-cuda.cu", which this build does not compile - only MMQ and quantize are taken from the pin), so
+// every launch through ggml_cuda_kernel_launch in a 12.3+ CUDA build referenced a symbol nothing defined.  This is
+// the pin's implementation (llama.cpp b13085 ggml-cuda.cu:930-991) kept whole rather than a "return false" stub,
+// because PDL is a real launch-latency win on Hopper and newer and the guard it applies - a kernel's PTX version
+// must be >= 90, so a pre-Hopper image forward-JIT'ed onto a Hopper card does not opt in - is exactly the one the
+// device-side cudaGridDependencySynchronize() calls in mmq.cuh assume.
+#if defined(GGML_CUDA_USE_PDL)
+bool ggml_cuda_kernel_can_use_pdl(const void * kernel) {
+    static const bool env_pdl_enabled = []() {
+        const char * env = getenv("GGML_CUDA_PDL");
+        return env == nullptr || std::atoi(env) != 0;
+    }();
+    if (!env_pdl_enabled) {
+        return false;
+    }
+
+    const int device = ggml_cuda_get_device();
+
+    struct cache_key {
+        int          device;
+        const void * kernel;
+
+        bool operator==(const cache_key & other) const { return device == other.device && kernel == other.kernel; }
+    };
+
+    struct cache_key_hash {
+        static size_t hash_mix(size_t x) {
+            std::uint64_t       y = x;
+            const std::uint64_t m = 0xe9846af9b1a615d;
+
+            y ^= y >> 32;
+            y *= m;
+            y ^= y >> 32;
+            y *= m;
+            y ^= y >> 28;
+
+            return static_cast<size_t>(y);
+        }
+
+        size_t operator()(const cache_key & key) const {
+            size_t h = 42;
+            h        = hash_mix(h + key.device);
+            h        = hash_mix(h + reinterpret_cast<size_t>(key.kernel));
+            return h;
+        }
+    };
+
+    static std::mutex                                          cache_mutex;
+    static std::unordered_map<cache_key, bool, cache_key_hash> cache;
+
+    const cache_key             key = { device, kernel };
+    std::lock_guard<std::mutex> lock(cache_mutex);
+    const auto                  it = cache.find(key);
+    if (it != cache.end()) {
+        return it->second;
+    }
+
+    cudaFuncAttributes attr = {};
+    CUDA_CHECK(cudaFuncGetAttributes(&attr, kernel));
+
+    const bool can_use_pdl = attr.ptxVersion >= 90;
+    cache.emplace(key, can_use_pdl);
+    return can_use_pdl;
+}
+#endif  // defined(GGML_CUDA_USE_PDL)
 
 #if defined(GGML_USE_HIP)
 namespace {
