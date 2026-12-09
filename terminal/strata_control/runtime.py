@@ -953,6 +953,27 @@ def plan_restart(name: str, *, allow_source_switch: bool = False,
                         "allow_source_migration": allow_source_migration})
 
 
+def _port_is_free(host: str, port: int) -> bool:
+    """True when nothing holds `host:port`: a bind of our own succeeds.
+
+    SO_EXCLUSIVEADDRUSE on Windows, SO_REUSEADDR elsewhere -- in both cases an *active* listener still
+    refuses the bind, while a socket that was closed (even one whose accept queue still traps SYNs)
+    does not."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    s = socket.socket(family, socket.SOCK_STREAM)
+    try:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind((host, port))
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
 class Host:
     def __init__(self, name: str, shutdown_timeout: float, startup_wait: float = 300,
                  expected_profile_revision: str | None = None,
@@ -1260,8 +1281,14 @@ class Host:
             try:
                 with socket.create_connection((host, port), timeout=1.0):
                     pass
-            except TimeoutError:                             # something holds the port but does not answer (a full backlog): it is not let go
-                pass
+            except TimeoutError:
+                # Something holds the port but does not answer: a full backlog, or -- on Windows -- a
+                # listening socket that was closed with a connection still queued, which drops SYNs
+                # instead of refusing them (W1329: it made a stopped server read as "still up" for the
+                # whole settle window).  Ask the port directly: a live listener refuses the bind, a
+                # closed one does not.
+                if _port_is_free(host, port):
+                    return True
             except OSError:
                 return True
             if time.monotonic() >= end:

@@ -692,7 +692,11 @@ class DeviceAccess(unittest.TestCase):
         guard = src[src.rindex("#if", 0, i):i]
         self.assertIn("cudaGetDeviceCount", guard)
         self.assertIn('access("/dev/kfd", R_OK | W_OK)', guard)
-        self.assertIn("STRATA_USE_HIP", guard)               # CUDA builds keep the "another program" text
+        # the HIP branch only: CUDA builds keep the "another program" text.  Read the guard's meaning,
+        # not its spelling -- the rebase renamed the tree's macro (STRATA_USE_HIP -> STRATA_BUILD_HIP,
+        # the family answer build_arch.hpp derives) and this line went red with the guard still right.
+        self.assertTrue(any(m in guard for m in ("STRATA_USE_HIP", "STRATA_BUILD_HIP", "STRATA_HIP_GFX906")),
+                        "the kfd branch must be a HIP-only guard: %r" % guard)
         self.assertIn("another program (or an engine that is still exiting)", src)
 
 
