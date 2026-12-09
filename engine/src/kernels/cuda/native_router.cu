@@ -21,6 +21,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 #include "strata/kernels/native_router.hpp"
+#include "strata/kernels/lane_permute.hpp"
 #include <cuda_runtime.h>
 #include <atomic>
 #include <cfloat>
@@ -32,77 +33,6 @@
 namespace strata::kernels {
 namespace {
 std::atomic<bool> enabled{false};
-// W1036/A1: the router's exchanges on gfx906 move to DPP (VALU) instead of ds_bpermute (LDS).  DPP permutes inside
-// a 16-lane row, so xor1/2/4/8 are pure lane permutations and give the same operand every lane's `__shfl_xor_sync`
-// gives; xor16 stays a shuffle (its scope on a 64-lane wavefront is not what the 32-lane hierarchy needs, and the
-// last level is not where the cost is).  v_mov_b32_dpp's encodings are the ones gfx906 has: quad_perm for xor1/xor2,
-// two half-row moves with complementary bank masks for xor4, row_ror:8 for xor8.  s_nop is the DPP hazard delay.
-#if defined(__HIPCC__)
-template <typename T>
-__device__ __forceinline__ T dpp_xor1(T v) {
-    static_assert(sizeof(T) == 4, "32-bit lanes only");
-    int src = *reinterpret_cast<int*>(&v), dst;
-    asm volatile("s_nop 4\n\tv_mov_b32_dpp %0, %1 quad_perm:[1,0,3,2] row_mask:0xf bank_mask:0xf"
-                 : "=v"(dst) : "v"(src) : "memory");
-    return *reinterpret_cast<T*>(&dst);
-}
-template <typename T>
-__device__ __forceinline__ T dpp_xor2(T v) {
-    static_assert(sizeof(T) == 4, "32-bit lanes only");
-    int src = *reinterpret_cast<int*>(&v), dst;
-    asm volatile("s_nop 1\n\tv_mov_b32_dpp %0, %1 quad_perm:[2,3,0,1] row_mask:0xf bank_mask:0xf"
-                 : "=v"(dst) : "v"(src) : "memory");
-    return *reinterpret_cast<T*>(&dst);
-}
-template <typename T>
-__device__ __forceinline__ T dpp_xor4(T v) {
-    static_assert(sizeof(T) == 4, "32-bit lanes only");
-    int src = *reinterpret_cast<int*>(&v), dst;
-    asm volatile("v_mov_b32 %0, %1\n\ts_nop 1\n\t"
-                 "v_mov_b32_dpp %0, %1 row_shl:4 row_mask:0xf bank_mask:0x5\n\t"
-                 "v_mov_b32_dpp %0, %1 row_shr:4 row_mask:0xf bank_mask:0xa"
-                 : "=v"(dst) : "v"(src) : "memory");
-    return *reinterpret_cast<T*>(&dst);
-}
-template <typename T>
-__device__ __forceinline__ T dpp_xor8(T v) {
-    static_assert(sizeof(T) == 4, "32-bit lanes only");
-    int src = *reinterpret_cast<int*>(&v), dst;
-    asm volatile("s_nop 1\n\tv_mov_b32_dpp %0, %1 row_ror:8 row_mask:0xf bank_mask:0xf"
-                 : "=v"(dst) : "v"(src) : "memory");
-    return *reinterpret_cast<T*>(&dst);
-}
-#else
-// W1328/P1509: "v" is an AMD VALU register, and nvcc answers `unknown asm constraint letter 'v'`.
-// This file is compiled for every backend, but the DPP branch only ever runs on gfx906 (the `dpp`
-// argument), so CUDA gets the same lane exchange as one shuffle -- exactly what the four DPP
-// instructions replace on HIP.  Same operand pairs, same values, same order.
-template <typename T>
-__device__ __forceinline__ T dpp_shfl(T v, int mask) {
-    static_assert(sizeof(T) == 4, "32-bit lanes only");
-    int src = *reinterpret_cast<int*>(&v), dst;
-    dst = __shfl_xor_sync(0xffffffffu, src, mask, 32);
-    return *reinterpret_cast<T*>(&dst);
-}
-template <typename T>
-__device__ __forceinline__ T dpp_xor1(T v) { return dpp_shfl(v, 1); }
-template <typename T>
-__device__ __forceinline__ T dpp_xor2(T v) { return dpp_shfl(v, 2); }
-template <typename T>
-__device__ __forceinline__ T dpp_xor4(T v) { return dpp_shfl(v, 4); }
-template <typename T>
-__device__ __forceinline__ T dpp_xor8(T v) { return dpp_shfl(v, 8); }
-#endif
-template <typename T>
-__device__ __forceinline__ T dpp_xor(T v, int mask) {
-    switch (mask) {
-        case 1: return dpp_xor1(v);
-        case 2: return dpp_xor2(v);
-        case 4: return dpp_xor4(v);
-        case 8: return dpp_xor8(v);
-        default: return v;
-    }
-}
 // Same operand pairs and the same order as the shuffle loop it replaces (16, 8, 4, 2, 1), so the sums are bit-identical.
 __device__ __forceinline__ float warp_sum_sel(float value, bool dpp) {
     value += __shfl_xor_sync(0xffffffffu, value, 16, 32);

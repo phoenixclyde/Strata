@@ -6,6 +6,7 @@
 #include "strata/kernels/kv_q8.hpp"
 #include "strata/kernels/kv_q4.hpp"
 #include "strata/kernels/dp4a.hpp"
+#include "strata/kernels/lane_permute.hpp"
 #if defined(__HIPCC__)
 #include <hip/hip_fp16.h>   // W1039: __half2 for the v_dot2_f32_f16 score path (an AMD header: nvcc has no hip/)
 #endif
@@ -45,43 +46,6 @@ constexpr int CHUNK = 64;        // cells per block
 constexpr int THREADS = 256;
 constexpr int WARPS = THREADS / 32;
 
-// W1036/A3: DPP instead of ds_bpermute for the 32-lane reductions.  DPP permutes inside a 16-lane row, so xor1/2/4/8
-// are pure lane permutations; xor16 stays a shuffle (on a 64-lane wavefront its scope is not the 32-lane hierarchy's).
-// Same operand pairs, same order (16, 8, 4, 2, 1) => bit-identical sums and maxima.
-template <typename T>
-__device__ __forceinline__ T dpp_xor1(T v) {
-    static_assert(sizeof(T) == 4, "32-bit lanes only");
-    int src = *reinterpret_cast<int*>(&v), dst;
-    asm volatile("s_nop 4\n\tv_mov_b32_dpp %0, %1 quad_perm:[1,0,3,2] row_mask:0xf bank_mask:0xf"
-                 : "=v"(dst) : "v"(src) : "memory");
-    return *reinterpret_cast<T*>(&dst);
-}
-template <typename T>
-__device__ __forceinline__ T dpp_xor2(T v) {
-    static_assert(sizeof(T) == 4, "32-bit lanes only");
-    int src = *reinterpret_cast<int*>(&v), dst;
-    asm volatile("s_nop 1\n\tv_mov_b32_dpp %0, %1 quad_perm:[2,3,0,1] row_mask:0xf bank_mask:0xf"
-                 : "=v"(dst) : "v"(src) : "memory");
-    return *reinterpret_cast<T*>(&dst);
-}
-template <typename T>
-__device__ __forceinline__ T dpp_xor4(T v) {
-    static_assert(sizeof(T) == 4, "32-bit lanes only");
-    int src = *reinterpret_cast<int*>(&v), dst;
-    asm volatile("v_mov_b32 %0, %1\n\ts_nop 1\n\t"
-                 "v_mov_b32_dpp %0, %1 row_shl:4 row_mask:0xf bank_mask:0x5\n\t"
-                 "v_mov_b32_dpp %0, %1 row_shr:4 row_mask:0xf bank_mask:0xa"
-                 : "=v"(dst) : "v"(src) : "memory");
-    return *reinterpret_cast<T*>(&dst);
-}
-template <typename T>
-__device__ __forceinline__ T dpp_xor8(T v) {
-    static_assert(sizeof(T) == 4, "32-bit lanes only");
-    int src = *reinterpret_cast<int*>(&v), dst;
-    asm volatile("s_nop 1\n\tv_mov_b32_dpp %0, %1 row_ror:8 row_mask:0xf bank_mask:0xf"
-                 : "=v"(dst) : "v"(src) : "memory");
-    return *reinterpret_cast<T*>(&dst);
-}
 __device__ __forceinline__ float warp_sum(float v, bool dpp = false) {
     v += __shfl_xor_sync(0xffffffffu, v, 16);
     if (dpp) { v += dpp_xor8(v); v += dpp_xor4(v); v += dpp_xor2(v); v += dpp_xor1(v); }
@@ -331,7 +295,9 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
 #pragma unroll
             for (int j = 0; j < QPG; ++j) amax = fmaxf(amax, fabsf(v[j]));
 #pragma unroll
-            for (int off = 16; off > 0; off >>= 1) amax = fmaxf(amax, __shfl_xor(amax, off));
+            // W1330/P1509: __shfl_xor is the pre-Volta spelling nvcc dropped in CUDA 13; the _sync form is
+            // what HIP maps it to as well, so one spelling serves both.
+            for (int off = 16; off > 0; off >>= 1) amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, off));
             const float d = amax > 0.0f ? amax / 127.0f : 1.0f;
             if (lane == 0) sq8s[h][g] = d;
 #pragma unroll
