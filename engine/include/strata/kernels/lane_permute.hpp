@@ -18,6 +18,11 @@
 // The HIP block is gated on __HIPCC__ and not on "not __CUDACC__": hipcc defines both.
 #pragma once
 
+// <cuda_runtime.h> defines __forceinline__ (hip_runtime.h under HIP) and __shfl_xor_sync.  A header
+// that uses them has to bring them: this one is included from a .cu before its own include of
+// <cuda_runtime.h> (W1330: HIP's host pass answered `unknown type name '__forceinline__'`).
+#include <cuda_runtime.h>
+
 #if defined(__CUDACC__) || defined(__HIPCC__)
 
 namespace strata::kernels {
