@@ -4338,10 +4338,18 @@ void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64
     // block_topk_kernel by its own header) is plain CUDA C++ and compiles for HIP, but its dispatch used to sit
     // inside the #if !defined(__HIPCC__) block below with the cluster / register-512 kernels that really are
     // CUDA-only -- so on gfx906 STRATA_TOPK_WIDE_V2 was a dead switch.  Measured on the MI50 with
-    // qsa_select_bench (20,289 blocks, tiled scorer, 5 reps): 256 queries 0.838 -> 0.457 ms (-45% on the top-k,
-    // -24% on scores+top-k together), selections identical 256/256, cells differing 0.0000%; at 32 queries it is
-    // 11% SLOWER (0.141 -> 0.156), and the prompt path calls this with sel_batch = 256 (prefill.cpp:1667), hence
-    // the nq gate.  Opt-in: unset, every line here is skipped and the path is the one 0.1.77 shipped.
+    // qsa_select_bench (20,289 blocks, tiled scorer, 7 reps, one binary, the switch the only difference):
+    //
+    //     queries   32      64     128     256
+    //     default  0.131  0.293  0.482   0.828  ms
+    //     v2       0.140  0.293  0.289   0.457  ms
+    //     delta    +6.9%    0%   -40%    -45%   (selections identical, cells differing 0.0000% at every width)
+    //
+    // So the width, not the kernel, decides, and 128 is where the two lines cross: the prompt path asks for
+    // nb = min(sel_batch, T - t0) with sel_batch 256 and a 16,384-token chunk (the log's "prompt chunk auto:
+    // 16384 tokens"), i.e. nq = 256 and a real ~0.87% of that request; a caller that asks for 32 rows gets a
+    // 6.9% slower top-k.  Hence the nq gate rather than "HIP is slow at this" or "HIP is fast at this".
+    // Opt-in: unset, every line here is skipped and the path is the one 0.1.77 shipped.
     {
         static const int v2_from = [] {
             const char* v = std::getenv("STRATA_TOPK_WIDE_V2");
