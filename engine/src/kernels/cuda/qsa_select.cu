@@ -4349,6 +4349,17 @@ void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64
     // nb = min(sel_batch, T - t0) with sel_batch 256 and a 16,384-token chunk (the log's "prompt chunk auto:
     // 16384 tokens"), i.e. nq = 256 and a real ~0.87% of that request; a caller that asks for 32 rows gets a
     // 6.9% slower top-k.  Hence the nq gate rather than "HIP is slow at this" or "HIP is fast at this".
+    //
+    // Which half of the v2 kernel those numbers come from: at the production selection width the SMEM candidate
+    // resolve and its bitonic sort do NOT run.  `width` is step[kStepWidth] = qsa_selection_width(n_kv, s) =
+    // min(n_kv, idx_top_k + idx_block - 1), which for this geometry is 2,051, and the fast path is gated on
+    // `width <= 2048` (line ~1481).  So what the bench timed -- and what a production A/B would compare -- is
+    // v2's streaming fallback against the register kernel, and the "-45% from the 2-pass wide kernel" story is
+    // really "-45% from v2's fallback at width 2,051".  The comment claiming 100% bit-exactness describes the
+    // fast path; it is not exercised here and would need a width of 2,048 or less to be.
+    //
+    // `counted` is true on this path because the prompt path passes active_blocks (prefill.cpp:5903); the decode
+    // callers omit it (the default -1) and nq is small there anyway, so the gate closes on its own.
     // Opt-in: unset, every line here is skipped and the path is the one 0.1.77 shipped.
     {
         static const int v2_from = [] {
