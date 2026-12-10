@@ -122,6 +122,23 @@ class Ranges(FetchCase):
                     contextlib.redirect_stderr(io.StringIO()), self.assertRaisesRegex(IOError, "not honoured"):
                 M.get(M.REPO + "model-1.safetensors", 8, 15)
 
+    def test_a_fetch_leaves_no_watchdog_that_could_end_the_process(self):
+        """W1339/P1538: the watchdog ends the process with SLOW five minutes after the last byte, which is right for
+        `python mtp_fetch.py fetch` and wrong for a caller that keeps running.  These tests call fetch() in the test
+        process, so a watchdog that outlived the call killed `tools/check`'s py-tools run: exit 6, no junit, no
+        summary, six minutes in and always at the same distance from the last byte."""
+        started = []
+        real = M.Watchdog
+
+        def spy(*a, **k):
+            started.append(real(*a, **k))
+            return started[-1]
+
+        with mock.patch.object(M, "Watchdog", spy):
+            self.fetch(Mirror())
+        self.assertTrue(started, "the fetch never started a watchdog")
+        self.assertTrue(started[0].stop.is_set(), "the watchdog was left running after fetch() returned")
+
     def test_fetch_from_an_honest_mirror(self):
         self.fetch(Mirror())
         self.assertEqual((self.tensor("mtp.a"), self.tensor("mtp.b")), (A, B))
