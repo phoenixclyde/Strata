@@ -3,10 +3,15 @@ so themselves by patching the platform or the CPU). On a Mac every one of them r
 the Metal installer (`sys.platform == "darwin"`), strata_mcp takes the unified-memory path, and an Apple CPU reads as ARM64.
 
 On macOS only, for each test:
-* setup.py and tools/strata_mcp.py see sys.platform "linux" (their module-level `sys` is a view of the real one with another
-  platform; the rest of the process, and the tests' own skip decisions, still see darwin);
+* setup.py, tools/strata_mcp.py and strata_control/drafter_source.py see sys.platform "linux" (their module-level `sys` is a
+  view of the real one with another platform; the rest of the process, and the tests' own skip decisions, still see darwin);
 * the CPU reads as x86_64 (platform.machine and strata_control.sysinfo.machine), as on GitHub's Linux runner.
-Linux and Windows are not touched. A test that wants darwin or arm64 patches it on top, as before (setup.sys.platform, is_arm64)."""
+Linux and Windows are not touched. A test that wants darwin or arm64 patches it on top, as before (setup.sys.platform, is_arm64).
+
+drafter_source.py is the third module that reads sys.platform at module level, in `refresh_needed` (line 160: "a Mac ... not ours
+to rebuild" returns False).  Without it in this list every test that builds a PC config and asks whether the draft layer needs a
+refresh got False on a Mac and failed -- nine of the eleven macOS failures, job 148435460842 (W1339).  The Mac rule itself stays
+tested: it patches DS.sys.platform to "darwin" on purpose (test_setup_switch_rules.py:365)."""
 import platform
 import sys
 from contextlib import ExitStack
@@ -14,7 +19,7 @@ from unittest import mock
 
 import pytest
 
-LINUX_VIEW = ("setup", "strata_mcp")
+LINUX_VIEW = ("setup", "strata_mcp", "strata_control.drafter_source")
 
 
 class _SysView:

@@ -105,6 +105,9 @@ class Setting(unittest.TestCase):
                 shutil.rmtree(control)
                 self.assertEqual(setup.source_setting()[0], "modelscope")
 
+    @unittest.skipIf(sys.platform == "darwin",
+                     "a subprocess of setup.py: on a Mac setup.py hands over to metal/setup_mac.py, which asks its own "
+                     "questions and has no --set-source (macOS job 148435460842, W1339)")
     def test_the_terminal_and_docker_keep_it_in_the_users_config_folder(self):
         with tempfile.TemporaryDirectory() as d:
             self.run_set_source("huggingface", APPDATA=d, XDG_CONFIG_HOME=d, HOME=d, USERPROFILE=d)
@@ -177,8 +180,12 @@ class Measure(unittest.TestCase):
 
         fast_start = DS.measure("http://h/x", None, opener_with(0.05), conns=4, per=1_572_864, cap=5.0)
         late_start = DS.measure("http://h/x", None, opener_with(1.5), conns=4, per=1_572_864, cap=5.0)
-        self.assertGreater(fast_start, 15 * MB)                                              # 4 x 6.5 MB/s once going
-        self.assertGreater(late_start, 15 * MB)                                              # the same pace although every answer came 1.5 s late
+        # The floor is the fake server's own pace under the GIL, and that pace is not the same on every runner: 4 connections x
+        # 128 KiB per time.sleep(0.02) is 25.6 MB/s on a Linux/Windows runner, but GitHub's macOS arm64 runner (3 vCPU) measured
+        # 8.56 MB/s -- the sleeps take ~60 ms there, not 20. The claim under test is the comparison below (a 1.5 s wait for the
+        # first byte costs no throughput), so the floor only has to catch a broken measurement, not to rate the machine.
+        self.assertGreater(fast_start, 5 * MB)                                               # 4 x 6.5 MB/s once going
+        self.assertGreater(late_start, 5 * MB)                                               # the same pace although every answer came 1.5 s late
         self.assertLess(abs(late_start - fast_start) / fast_start, 0.5)
 
     def test_a_dead_server_gives_none_and_the_cap_ends_a_crawl(self):
