@@ -116,23 +116,40 @@ int main(int argc, char** argv) {
         }
         ck(cudaMemcpy(sc_old, h.data(), h.size() * 4, cudaMemcpyHostToDevice), "upload");
         ck(cudaMemcpy(sc_new, h.data(), h.size() * 4, cudaMemcpyHostToDevice), "upload");
-        k::qsa_block_topk_ref(sc_old, d_steps, nq, max_blocks, cap, s, ids_old, nullptr);
+        k::qsa_block_topk_ref(sc_old, d_steps, nq, max_blocks, cap, s, ids_old, nullptr);   // the selection under test
+        int32_t* ids_floor = nullptr;
+        ck(cudaMalloc(&ids_floor, (size_t) (nq * cap) * 4), "malloc");
+        k::qsa_block_topk_ref(sc_old, d_steps, nq, max_blocks, cap, s, ids_floor, nullptr);  // the same call again: the floor
+        // The floor the comparison needs: the reference against itself, on the same buffer, in the same process.
+        // "the two paths agree" is worthless if one of them does not agree with itself -- and a tie arm is exactly
+        // where that shows up: four identical runs of this arm printed four different tie-pair counts (523623,
+        // 523443, 524003, 524012), i.e. the selection moved between runs on input that never changed.  A reference
+        // that moves cannot judge anything, so this count is part of the gate and not a diagnostic.
         k::qsa_block_topk(sc_new, d_steps, nq, max_blocks, cap, s, ids_new, nullptr, active);
         ck(cudaDeviceSynchronize(), "sync");
-        std::vector<int32_t> ia2((size_t) (nq * cap)), ib2(ia2.size());
+        std::vector<int32_t> ia2((size_t) (nq * cap)), ib2(ia2.size()), ifl(ia2.size());
         ck(cudaMemcpy(ia2.data(), ids_old, ia2.size() * 4, cudaMemcpyDeviceToHost), "down");
         ck(cudaMemcpy(ib2.data(), ids_new, ib2.size() * 4, cudaMemcpyDeviceToHost), "down");
-        int64_t score_same = 0, set_same = 0, order_same = 0, tie_pairs = 0, bad_q = -1, bad_pos = -1;
+        ck(cudaMemcpy(ifl.data(), ids_floor, ifl.size() * 4, cudaMemcpyDeviceToHost), "down");
+        ck(cudaFree(ids_floor), "free");
+        int64_t floor_same = 0;
+        for (int64_t i = 0; i < nq; ++i) {
+            const int64_t w = steps[(size_t) (i * k::kStepCount + k::kStepWidth)];
+            floor_same += (bool) std::equal(ia2.begin() + i * cap, ia2.begin() + i * cap + w, ifl.begin() + i * cap);
+        }
+        int64_t score_same = 0, set_same = 0, order_same = 0, tie_pairs = 0, bad_q = -1, bad_pos = -1, id_out = 0;
         int32_t bad_x = 0, bad_y = 0;
         float bad_sx = 0, bad_sy = 0;
         for (int64_t i = 0; i < nq; ++i) {
             const int64_t w = steps[(size_t) (i * k::kStepCount + k::kStepWidth)];
+            const int64_t nbid = steps[(size_t) (i * k::kStepCount + k::kStepNBid)];
             const int32_t* x = ia2.data() + i * cap;
             const int32_t* y = ib2.data() + i * cap;
             bool seq = true;
             std::vector<float> ss;
             ss.reserve((size_t) w);
             for (int64_t k = 0; k < w; ++k) {
+                if (x[k] < 0 || x[k] > nbid || y[k] < 0 || y[k] > nbid) { ++id_out; seq = false; continue; }   // a selection outside the blocks that exist: reading it as a score would be reading past the array
                 const float sx = h[(size_t) (i * max_blocks + x[k])], sy = h[(size_t) (i * max_blocks + y[k])];
                 if (sx != sy && seq) { seq = false; if (bad_q < 0) { bad_q = i; bad_pos = k; bad_x = x[k]; bad_y = y[k]; bad_sx = sx; bad_sy = sy; } }
                 ss.push_back(sx);
@@ -146,14 +163,15 @@ int main(int argc, char** argv) {
             set_same += (xs == ys);
             order_same += (bool) std::equal(x, x + w, y);
         }
-        std::printf("tie arm: %d levels, %lld queries: selected scores identical %lld/%lld, id multisets identical %lld/%lld, "
-                    "id order also identical %lld/%lld, %lld adjacent equal pairs\n", levels, (long long) nq,
+        std::printf("tie arm: %d levels, %lld queries: reference against itself %lld/%lld, selected scores identical %lld/%lld, "
+                    "id multisets identical %lld/%lld, id order also identical %lld/%lld, %lld adjacent equal pairs, %lld selections outside the blocks that exist\n",
+                    levels, (long long) nq, (long long) floor_same, (long long) nq,
                     (long long) score_same, (long long) nq, (long long) set_same, (long long) nq,
-                    (long long) order_same, (long long) nq, (long long) tie_pairs);
+                    (long long) order_same, (long long) nq, (long long) tie_pairs, (long long) id_out);
         if (bad_q >= 0)
             std::printf("  first differing position: query %lld position %lld: block %d scored %.1f, block %d scored %.1f\n",
                         (long long) bad_q, (long long) bad_pos, bad_x, bad_sx, bad_y, bad_sy);
-        return score_same == nq && set_same == nq ? 0 : 1;
+        return score_same == nq && set_same == nq && floor_same == nq && id_out == 0 ? 0 : 1;
     }
     auto run_old = [&] { k::qsa_block_scores(d_pooled, d_dead, d_q, d_steps, nq, max_blocks, s, sc_old, nullptr, active); };
     // a device without the tensor-core scorer (HIP other than gfx12): time the warp scorer and the top-k only
