@@ -39,6 +39,10 @@ const IDLE_TTL_MS = 5 * 60 * 1000;
 /** The first navigation of a browser that was just started also starts its renderer helper for the first time. On a cold machine (a new Chrome the system has not
  *  verified yet, a CI virtual machine with two busy cores) that takes far longer than any later navigation, so it gets a longer wait than the 20 s of an ordinary command. */
 export const FIRST_NAVIGATE_TIMEOUT_MS = 75_000;
+/** How long a just-spawned browser gets to say where its DevTools port is. A start on a warm machine takes about a second; the same launch on a cold one (a
+ *  Chrome the system has not verified yet, a CI virtual machine with two busy cores) takes tens of seconds for the same reason the first navigation gets 75 s.
+ *  15 s was too short for GitHub's Windows runner, which ended host-test with "did not open its DevTools port in time" and nothing else to go on (W1341/P1543). */
+export const DEVTOOLS_WAIT_MS = 60_000;
 
 /** The browser's DevTools address from the `DevToolsActivePort` file in its profile folder (line 1 the port, line 2 the path), or null while it is not there. */
 export function readDevToolsPortFile(profileDir) {
@@ -444,9 +448,15 @@ export function createVisualBrowserManager({
     proc.stderr.on('data', chunk => { sess.browserLog = (sess.browserLog + chunk.toString('utf8')).slice(-2000); });
 
     const browserWsUrl = await new Promise((resolvePromise, rejectPromise) => {
-      let stderr = '', settled = false;
+      let stderr = '', settled = false, exitCode = null;
       const finish = (fn, value) => { if (settled) return; settled = true; clearTimeout(timer); clearInterval(poll); proc.stderr.off('data', onData); fn(value); };
-      const timer = setTimeout(() => finish(rejectPromise, new Error(`${found.name} did not open its DevTools port in time.`)), 15_000);
+      /* Running out of time is a fact about the machine, so the message says what the machine did: the program that was started, whether it was still
+       * there or had already gone, and what it printed. Before this it said only "did not open its DevTools port in time", which on the Windows runner
+       * was the whole of the evidence (W1341/P1543). */
+      const timer = setTimeout(() => finish(rejectPromise, new Error(
+        `${found.name} (${found.path}) did not open its DevTools port in ${DEVTOOLS_WAIT_MS / 1000} s`
+        + (exitCode === null ? ', and was still running' : `, after exiting with code ${exitCode}`)
+        + `.  It printed: ${stderr.trim().slice(-500) || 'nothing.'}`)), DEVTOOLS_WAIT_MS);
       const onData = chunk => {
         stderr += chunk.toString('utf8');
         const m = stderr.match(/DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\r\n]+)/i);
@@ -458,6 +468,7 @@ export function createVisualBrowserManager({
       proc.stderr.on('data', onData);
       proc.once('error', err => finish(rejectPromise, err));
       proc.once('exit', code => {
+        exitCode = code;                                 /* kept for the timeout message: "still running" and "gone with 0" are different faults */
         if (code === 0) return;                          /* a hand-over, not a failure: the port file or the timeout decides */
         finish(rejectPromise, new Error(`${found.name} exited early (code ${code}).`));
       });
