@@ -137,20 +137,24 @@ int main(int argc, char** argv) {
             const int64_t w = steps[(size_t) (i * k::kStepCount + k::kStepWidth)];
             floor_same += (bool) std::equal(ia2.begin() + i * cap, ia2.begin() + i * cap + w, ifl.begin() + i * cap);
         }
+        /* An id is a CELL (`out[wpos++] = b * R + c` in block_topk_kernel), not a block, and a block's R cells share
+         * its score -- which is where the ties in this arm come from as much as from the integer grid.  Indexing the
+         * score buffer by the id itself would compare the wrong rows and call it agreement. */
+        const int64_t R = s.idx_block;
         int64_t score_same = 0, set_same = 0, order_same = 0, tie_pairs = 0, bad_q = -1, bad_pos = -1, id_out = 0;
         int32_t bad_x = 0, bad_y = 0;
         float bad_sx = 0, bad_sy = 0;
         for (int64_t i = 0; i < nq; ++i) {
             const int64_t w = steps[(size_t) (i * k::kStepCount + k::kStepWidth)];
-            const int64_t nbid = steps[(size_t) (i * k::kStepCount + k::kStepNBid)];
+            const int64_t n_kv = steps[(size_t) (i * k::kStepCount + k::kStepNKv)];
             const int32_t* x = ia2.data() + i * cap;
             const int32_t* y = ib2.data() + i * cap;
             bool seq = true;
             std::vector<float> ss;
             ss.reserve((size_t) w);
             for (int64_t k = 0; k < w; ++k) {
-                if (x[k] < 0 || x[k] > nbid || y[k] < 0 || y[k] > nbid) { ++id_out; seq = false; continue; }   // a selection outside the blocks that exist: reading it as a score would be reading past the array
-                const float sx = h[(size_t) (i * max_blocks + x[k])], sy = h[(size_t) (i * max_blocks + y[k])];
+                if (x[k] < 0 || x[k] >= n_kv || y[k] < 0 || y[k] >= n_kv) { ++id_out; seq = false; continue; }   // a cell that does not exist: reading its score would be reading past the array
+                const float sx = h[(size_t) (i * max_blocks + x[k] / R)], sy = h[(size_t) (i * max_blocks + y[k] / R)];
                 if (sx != sy && seq) { seq = false; if (bad_q < 0) { bad_q = i; bad_pos = k; bad_x = x[k]; bad_y = y[k]; bad_sx = sx; bad_sy = sy; } }
                 ss.push_back(sx);
             }
@@ -164,7 +168,7 @@ int main(int argc, char** argv) {
             order_same += (bool) std::equal(x, x + w, y);
         }
         std::printf("tie arm: %d levels, %lld queries: reference against itself %lld/%lld, selected scores identical %lld/%lld, "
-                    "id multisets identical %lld/%lld, id order also identical %lld/%lld, %lld adjacent equal pairs, %lld selections outside the blocks that exist\n",
+                    "id multisets identical %lld/%lld, id order also identical %lld/%lld, %lld adjacent equal pairs, %lld selections outside the cells that exist\n",
                     levels, (long long) nq, (long long) floor_same, (long long) nq,
                     (long long) score_same, (long long) nq, (long long) set_same, (long long) nq,
                     (long long) order_same, (long long) nq, (long long) tie_pairs, (long long) id_out);
