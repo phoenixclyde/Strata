@@ -45,6 +45,25 @@ def fake_tools(ran: list, fail: str | None = None):
     return run
 
 
+def stamps(*paths) -> str:
+    """The mtimes a freshness decision is made of.  `qwen4_fresh` is arithmetic on those numbers, so a step
+    that ran when it should have been skipped (or the other way round) is only explainable with them --
+    W1341/P1542: this test failed once on a CI runner and reported nothing but which assertion broke.
+    A file system that stores whole seconds can make an output and an input look equally old; with the
+    numbers in the message that is visible instead of guessable."""
+    out = []
+    for p in paths:
+        p = Path(p)
+        try:
+            s = p.stat()
+            out.append("%s mtime=%.3f size=%d" % (p.name, s.st_mtime, s.st_size))
+        except FileNotFoundError:
+            out.append("%s absent" % p.name)
+        except OSError as e:
+            out.append("%s %s" % (p.name, e))
+    return "\n".join(out)
+
+
 def tok_files(root: Path) -> dict:
     d = root / "tok"
     d.mkdir(parents=True, exist_ok=True)
@@ -139,11 +158,13 @@ class Chain(unittest.TestCase):
                 setup.qwen4_metal_prepare(paths, strata, ple, tok_files(root), mtp)
                 first = len(ran)
                 self.assertEqual(setup.qwen4_metal_prepare(paths, strata, ple, tok_files(root), mtp), True)
-            self.assertEqual((first, len(ran)), (4, 4))                                               # nothing ran the second time
+            self.assertEqual((first, len(ran)), (4, 4),                                             # nothing ran the second time
+                             stamps(strata, paths["gguf"], ple, mtp))
             with mock.patch.multiple(setup, run=fake_tools(ran), qwen4_ensure_zstd=lambda: None, say=lambda *x, **y: None):
                 os.utime(strata, None)                                                                # a newer .strata: the conversion and what depends on it run again, not the draft layer
                 setup.qwen4_metal_prepare(paths, strata, ple, tok_files(root), mtp)
-            self.assertEqual([Path(c[1]).name for c in ran[4:]], ["qwen4_strata_to_gguf.py", "iq_pack.py", "qwen4_strata_pack_fix.py"])
+            self.assertEqual([Path(c[1]).name for c in ran[4:]], ["qwen4_strata_to_gguf.py", "iq_pack.py", "qwen4_strata_pack_fix.py"],
+                             stamps(strata, paths["gguf"], paths["pack"] / ".strata-pack-fixed", paths["mtp_gguf"]))
 
     def test_a_failing_draft_layer_step_is_one_warning_and_mtp_off(self):
         with tempfile.TemporaryDirectory() as d:
