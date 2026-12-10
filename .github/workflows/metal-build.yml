@@ -4,10 +4,12 @@ name: Metal build
 # (engine/src/core/verify.cpp, engine/src/prefill, engine/src/program/generate.cpp) call kernel entry points that exist only for CUDA / HIP until Metal gets a
 # stub or an implementation; a missing one is a link error here, not on a user's Mac (owner round 9, G6).
 
-# W1342: this workflow was pull_request-only and had run **0 times ever** (API: total_count 0) while the
-# same job inside backends.yml ran on push -- so the file that was supposed to own the Metal links judgement
-# never judged anything, and the copy that did turned a macOS runner shortage into a red Backend run.
-# Metal now runs here on push as well; backends.yml no longer carries a Metal copy.
+# W1342: this workflow's state was **disabled_manually** since 2026-11-01 (API: state
+# disabled_manually, total_count 0), while a copy of the same job inside backends.yml ran on push.
+# So the file that was meant to own the Metal link's judgement never ran at all, and the copy that
+# did turned a macOS runner shortage into a red Backend run (48600918273: cancelled, zero steps).
+# It is enabled again (PUT /actions/workflows/metal-build.yml/enable), runs on push as well,
+# and backends.yml no longer carries a Metal copy.
 
 on:
   push:
