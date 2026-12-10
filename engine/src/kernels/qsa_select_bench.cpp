@@ -3,6 +3,8 @@
 // (the warp kernel and the fast one: tensor cores, or the FP32 tiled kernel on CUDA below sm_80) and top-k, for a batch of consecutive queries at a given context, and
 // the two scorers compared: score difference and how many selections differ (GPU, synthetic, no model).
 // Usage: qsa_select_bench [context=131072] [queries=256] [reps=10] [capacity_cells]
+// QSA_BENCH_TIE_LEVELS=<n> runs the tie arm instead (P1536): the two top-k paths on one score buffer built on n integer
+// levels, compared as "same selected scores, same id multiset", with "same id order" reported but not gated.
 // capacity_cells (the engine's --max-context): the score buffers and the top-k dispatch follow the CAPACITY
 // (max_blocks = capacity / 4 + 2), the work follows the context. Default: capacity = context (max_blocks = ctx / 4 + 1).
 #include "strata/kernels/qsa.hpp"
@@ -92,6 +94,66 @@ int main(int argc, char** argv) {
         std::printf("decode scores ctx %lld, %lld queries: %.1f us (%.0f GB/s of pooled keys), hash %016llx\n", (long long) ctx,
                     (long long) nq, 1e3 * ms / reps, gb / (ms / reps / 1e3), x);
         return 0;
+    }
+    /* P1536: tie pressure for the two top-k paths, and why this arm exists at all.
+     * The scores above come from a continuous normal, so two blocks almost never score the same and "selections
+     * identical" never exercises a tie-break.  Here both paths are handed the *same* score buffer, built on a grid of
+     * `levels` integers, so ties are everywhere.  Two questions are then asked separately, because a tie makes them
+     * different questions:
+     *   - the selected *scores*, position by position, must be equal -- the selection itself may not differ;
+     *   - the selected ids as a multiset must be equal.  Which of two equally scoring blocks comes first is genuinely
+     *     unspecified, so demanding the same id order there would assert a rule no one wrote down.
+     * The number of queries whose ids also came out in the same order is reported but not gated: it is the answer to
+     * "do the two paths agree on a tie-break", which is worth knowing and is not a correctness property. */
+    if (const char* tie = std::getenv("QSA_BENCH_TIE_LEVELS")) {
+        const int levels = std::max(1, std::atoi(tie));
+        std::mt19937 trng(17);
+        std::vector<float> h((size_t) (nq * max_blocks), 0.f);
+        for (int64_t i = 0; i < nq; ++i) {
+            const int32_t* st = steps.data() + i * k::kStepCount;
+            for (int64_t j = 0; j <= st[k::kStepNBid]; ++j)
+                h[(size_t) (i * max_blocks + j)] = (float) (uint32_t) (trng() % (uint32_t) levels);   // integers: exact in float, so equal is bit-equal
+        }
+        ck(cudaMemcpy(sc_old, h.data(), h.size() * 4, cudaMemcpyHostToDevice), "upload");
+        ck(cudaMemcpy(sc_new, h.data(), h.size() * 4, cudaMemcpyHostToDevice), "upload");
+        k::qsa_block_topk_ref(sc_old, d_steps, nq, max_blocks, cap, s, ids_old, nullptr);
+        k::qsa_block_topk(sc_new, d_steps, nq, max_blocks, cap, s, ids_new, nullptr, active);
+        ck(cudaDeviceSynchronize(), "sync");
+        std::vector<int32_t> ia2((size_t) (nq * cap)), ib2(ia2.size());
+        ck(cudaMemcpy(ia2.data(), ids_old, ia2.size() * 4, cudaMemcpyDeviceToHost), "down");
+        ck(cudaMemcpy(ib2.data(), ids_new, ib2.size() * 4, cudaMemcpyDeviceToHost), "down");
+        int64_t score_same = 0, set_same = 0, order_same = 0, tie_pairs = 0, bad_q = -1, bad_pos = -1;
+        int32_t bad_x = 0, bad_y = 0;
+        float bad_sx = 0, bad_sy = 0;
+        for (int64_t i = 0; i < nq; ++i) {
+            const int64_t w = steps[(size_t) (i * k::kStepCount + k::kStepWidth)];
+            const int32_t* x = ia2.data() + i * cap;
+            const int32_t* y = ib2.data() + i * cap;
+            bool seq = true;
+            std::vector<float> ss;
+            ss.reserve((size_t) w);
+            for (int64_t k = 0; k < w; ++k) {
+                const float sx = h[(size_t) (i * max_blocks + x[k])], sy = h[(size_t) (i * max_blocks + y[k])];
+                if (sx != sy && seq) { seq = false; if (bad_q < 0) { bad_q = i; bad_pos = k; bad_x = x[k]; bad_y = y[k]; bad_sx = sx; bad_sy = sy; } }
+                ss.push_back(sx);
+            }
+            std::vector<int32_t> xs(x, x + w), ys(y, y + w);
+            std::sort(xs.begin(), xs.end());
+            std::sort(ys.begin(), ys.end());
+            std::sort(ss.begin(), ss.end());
+            for (size_t k = 1; k < ss.size(); ++k) tie_pairs += (ss[k] == ss[k - 1]);   // how much tie structure this selection actually had
+            score_same += seq;
+            set_same += (xs == ys);
+            order_same += (bool) std::equal(x, x + w, y);
+        }
+        std::printf("tie arm: %d levels, %lld queries: selected scores identical %lld/%lld, id multisets identical %lld/%lld, "
+                    "id order also identical %lld/%lld, %lld adjacent equal pairs\n", levels, (long long) nq,
+                    (long long) score_same, (long long) nq, (long long) set_same, (long long) nq,
+                    (long long) order_same, (long long) nq, (long long) tie_pairs);
+        if (bad_q >= 0)
+            std::printf("  first differing position: query %lld position %lld: block %d scored %.1f, block %d scored %.1f\n",
+                        (long long) bad_q, (long long) bad_pos, bad_x, bad_sx, bad_y, bad_sy);
+        return score_same == nq && set_same == nq ? 0 : 1;
     }
     auto run_old = [&] { k::qsa_block_scores(d_pooled, d_dead, d_q, d_steps, nq, max_blocks, s, sc_old, nullptr, active); };
     // a device without the tensor-core scorer (HIP other than gfx12): time the warp scorer and the top-k only
