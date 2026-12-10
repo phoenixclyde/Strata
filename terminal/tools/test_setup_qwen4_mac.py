@@ -160,8 +160,17 @@ class Chain(unittest.TestCase):
                 self.assertEqual(setup.qwen4_metal_prepare(paths, strata, ple, tok_files(root), mtp), True)
             self.assertEqual((first, len(ran)), (4, 4),                                             # nothing ran the second time
                              stamps(strata, paths["gguf"], ple, mtp))
+            # W1341/P1542: this test used to say "a newer .strata" with os.utime(strata, None), i.e. "now", and that is not a
+            # guarantee: a clock whose tick is coarser than the test puts the touch, the gguf and the pack's mark in the *same*
+            # millisecond -- GitHub's Windows runner reported all four as 1796919788.956 -- and then qwen4_fresh's
+            # `input.mtime <= out.mtime` calls each output still fresh, so not one step ran.  Both sides are pinned explicitly
+            # instead: the mark into the past (so the conversion this run redoes is unambiguously newer than it), and the
+            # .strata one second newer than the gguf it must outdate.  Neither depends on the clock, only on the order.
+            old = time.time() - 1800
+            os.utime(paths["pack"] / ".strata-pack-fixed", (old, old))
+            newer = paths["gguf"].stat().st_mtime + 1
             with mock.patch.multiple(setup, run=fake_tools(ran), qwen4_ensure_zstd=lambda: None, say=lambda *x, **y: None):
-                os.utime(strata, None)                                                                # a newer .strata: the conversion and what depends on it run again, not the draft layer
+                os.utime(strata, (newer, newer))                                                      # a newer .strata: the conversion and what depends on it run again, not the draft layer
                 setup.qwen4_metal_prepare(paths, strata, ple, tok_files(root), mtp)
             self.assertEqual([Path(c[1]).name for c in ran[4:]], ["qwen4_strata_to_gguf.py", "iq_pack.py", "qwen4_strata_pack_fix.py"],
                              stamps(strata, paths["gguf"], paths["pack"] / ".strata-pack-fixed", paths["mtp_gguf"]))
