@@ -8,7 +8,7 @@ denominator and the only record.  A round that never gets written in does not ma
 grow, so the completion rate stays self-consistent and *nothing* fails.  That is why the gap
 could survive twelve rounds (W1303-W1314: every round tagged, none of the tags recorded).
 
-This gate makes the four statements checkable:
+This gate makes the five statements checkable:
 
   C1 rounds   every round that left a commit in this repo has a row of its own in the ledger
               ("own row" = the `source` column names that round, which is stricter than
@@ -19,6 +19,8 @@ This gate makes the four statements checkable:
   C3 ids      no id appears in the parameter register and in the ledger with two meanings
   C4 refs     every path in the `ref` column resolves under one of the known roots, and the
               number of rows carrying no path at all does not grow
+  C5 totals   the ledger's own arithmetic holds: a closed row counted everything it counted, and
+              no id is used by two rows
 
 Known debt is grandfathered in `ci/ledger_check_baseline.tsv` so the gate is red on *new*
 debt only.  A gate that is red from day one gets bypassed, and a bypassed gate is worse than
@@ -209,6 +211,44 @@ def check_ids(register, rows, baseline):
             for i in sorted(reg_ids & led_ids)]
 
 
+#: A row in one of these states says its own line is finished, so `done` must equal `count`: the two
+#: numbers are the completion rate's numerator and denominator, and a closed row that says 1 of 28
+#: understates the rate by 27 (W1339/P1539: 28 of those; W1341: four rows said CLOSED with done 0).
+#: Rows with count 0 are not part of the denominator and are left alone -- six DONE rows use that on
+#: purpose (P1504-P1509).  REJECTED and WITHDRAWN are *not* judged: whether a refused proposal counts
+#: as settled is the ledger owner's call, not this gate's, and WITHDRAWN already says done=count.
+CLOSED_STATES = {"DONE", "DONE_NEG", "NA", "CORRECTION", "CLOSED", "REFERENCE", "WITHDRAWN"}
+
+
+def check_totals(rows, hdr, baseline):
+    """C5: the ledger's own arithmetic.  Two failures used to be invisible here.
+
+    A closed row whose `done` is not its `count` (W1339/P1539: 28 of them, D28 saying 1 of 28), and an
+    id used twice -- which makes the completion rate count the same item twice, and makes every
+    "look it up by id" answer ambiguous.  Both are arithmetic on columns this file already reads, so
+    both are cheap to check and expensive to find by hand."""
+    ci, di, si = hdr.index("count"), hdr.index("done"), hdr.index("status")
+    problems, seen = [], {}
+    for n, r in enumerate(rows, start=2):
+        rid = r[1].strip()
+        if rid in seen:
+            problems.append(("dupid:%s" % rid, "id %s is on two rows (lines %d and %d), so it counts twice"
+                             % (rid, seen[rid], n)))
+        else:
+            seen[rid] = n
+        try:
+            count, done = int(r[ci].strip()), int(r[di].strip())
+        except ValueError:
+            problems.append(("num:%s" % rid, "row %s (line %d) has count %r and done %r, which are not numbers"
+                             % (rid, n, r[ci].strip(), r[di].strip())))
+            continue
+        state = r[si].strip()
+        if state in CLOSED_STATES and count > 0 and done != count:
+            problems.append(("total:%s" % rid, "row %s is %s but says done %d of %d, understating the rate by %d"
+                             % (rid, state, done, count, count - done)))
+    return problems
+
+
 def check_refs(ledger_path, rows, hdr, roots, archive, baseline):
     """C4: every path pointer opens somewhere; the number of pointer-less rows does not grow."""
     refs = [r[hdr.index("ref")] for r in rows]
@@ -253,6 +293,10 @@ def run_checks(a):
     ledger = pathlib.Path(a.ledger)
     if not ledger.is_file():
         return None
+    # W1341: a relative --ledger is a path a person types ("deploy/PROGRESS.tsv" from the deploy root).
+    # `.parent.parent` on that spells ".", so the deploy root silently became the working directory and
+    # every `deploy/albus/...` ref read as a dangling one.  Resolve first: the roots come from the file.
+    ledger = ledger.resolve()
     hdr, rows, text = read_ledger(ledger)
     roots = [a.repo, str(ledger.parent.parent)]
     if a.extras:
@@ -262,6 +306,7 @@ def run_checks(a):
         "C1": check_rounds(a.repo, a.rounds_dir, rows, hdr, base),
         "C2": check_tags(a.repo, a.tags_tsv, text, base),
         "C3": check_ids(a.register, rows, base),
+        "C5": check_totals(rows, hdr, base),
     }
     # W1325/P1472: an archive branch of the governance repo carries a 2026-11-29 copy of this very
     # directory.  Read as a ledger it answers every question with that date's numbers; nothing in the
@@ -313,7 +358,7 @@ def report(r, quiet=False):
     fails = []
     for name, (kept, fresh) in sorted(r["res"].items()):
         label = {"C0": "live copy", "C1": "rounds", "C2": "tags", "C3": "id spaces",
-                 "C4": "ref pointers"}[name]
+                 "C4": "ref pointers", "C5": "totals"}[name]
         if fresh:
             fails += ["%s %s: %s" % (name, label, m) for m in fresh]
         if not quiet:
@@ -340,6 +385,8 @@ SELF_LEDGER = "\n".join([
     "B8\tP1\tone\tW100\tcount\t1\t1\tDONE\tfine\tdeploy/PROGRESS.tsv",
     "B8\tP2\ttwo\tW101\tcount\t1\t0\tOPEN\tnodeploy\tdeploy/MISSING_FILE.md",
     "B8\tP3\tthree\tW102\tcount\t1\t0\tOPEN\tnoref\t",
+    "B8\tP4\tfour\tW102\tcount\t3\t1\tDONE\tclosed but still says one of three\tdeploy/PROGRESS.tsv",
+    "B8\tP3\tthree again\tW102\tcount\t1\t0\tOPEN\tthe same id twice\tdeploy/PROGRESS.tsv",
 ])
 
 SELF_REG = "\n".join([
@@ -380,6 +427,8 @@ def self_test():
         ("C2 catches a tag in neither place", "tags", "r11"),
         ("C3 catches an id with two meanings", "ids", "P1"),
         ("C4 catches a dangling ref", "refs", "MISSING_FILE"),
+        ("C5 catches a closed row that counts one of its three", "totals", "says done 1 of 3"),
+        ("C5 catches an id used by two rows", "totals", "id P3 is on two rows"),
     ]
     base = tmp / "empty_baseline.tsv"
     base.write_text("nopath:1\n", encoding="utf-8")
@@ -396,7 +445,7 @@ def self_test():
     # with everything grandfathered it must pass -- that is the only way the gate can be trusted
     grand = tmp / "grand.tsv"
     grand.write_text("\n".join(["round:W103", "tag:mi50-0.2.23-r11", "id:P1",
-                                "ref:P2", "nopath:1"]) + "\n", encoding="utf-8")
+                                "ref:P2", "nopath:1", "total:P4", "dupid:P3"]) + "\n", encoding="utf-8")
     a = argparse.Namespace(ledger=str(ledger), register=str(repo / "deploy/params/PARAM_REGISTER.tsv"),
                            repo=str(repo), tags_tsv=str(repo / "deploy/RELEASE_TAGS.tsv"),
                            baseline=str(grand), archive=None, extras=None, rounds_dir=None)
