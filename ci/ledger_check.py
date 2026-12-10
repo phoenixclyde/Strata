@@ -92,8 +92,23 @@ def read_baseline(path=BASELINE):
     return keep, why
 
 
+#: Git hands a hook a GIT_INDEX_FILE when it is using a temporary index (`git commit -a` does), and a fixture
+#: repository that inherits it reads the *caller's* index: the self-test died with "invalid object ... for
+#: '.githooks/pre-commit'" the first time this ran from a `commit -a` (W1341) -- it had passed from `add` + `commit`
+#: for years' worth of rounds before that.  Inside a fixture, git must see only its own repository.
+GIT_ENV_DROP = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX")
+
+
+def clean_git_env(base=None):
+    e = dict(os.environ if base is None else base)
+    for k in GIT_ENV_DROP:
+        e.pop(k, None)
+    return e
+
+
 def git(repo, *args):
-    r = subprocess.run(["git", "-C", str(repo)] + list(args),
+    r = subprocess.run(["git", "-C", str(repo)] + list(args), env=clean_git_env(),
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.returncode, r.stdout, r.stderr
 
@@ -402,8 +417,8 @@ def self_test():
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="lc_"))
     repo = tmp / "repo"
     repo.mkdir()
-    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
-               GIT_COMMITTER_EMAIL="t@t")
+    env = clean_git_env(dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                             GIT_COMMITTER_EMAIL="t@t"))
     subprocess.run(["git", "init", "-q", str(repo)], env=env, check=True)
     (repo / "deploy").mkdir()
     (repo / "deploy" / "PROGRESS.tsv").write_text(SELF_LEDGER, encoding="utf-8")
