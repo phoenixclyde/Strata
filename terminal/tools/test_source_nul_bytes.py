@@ -29,7 +29,14 @@ def source_files() -> list[Path]:
 
 
 def nul_lines(path: Path) -> list[int]:
-    data = path.read_bytes()
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return []                                      # gone since git ls-files listed it: a checkout moving under
+                                                       # the scan, not a NUL byte
+    except OSError as e:                               # Errno 9 EBADF is what a scanner that quarantines the file
+        raise OSError("could not read %s (%s): something is holding, rewriting or removing it while this scan runs "
+                      "(-an antivirus quarantining the file, a checkout moving under it)" % (path, e)) from e
     if b"\0" not in data:
         return []
     return [i + 1 for i, line in enumerate(data.split(b"\n")) if b"\0" in line]
