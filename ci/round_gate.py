@@ -126,6 +126,15 @@ def ci():
             print("  report_lint %-8s self-test ok" % label)
     # W1328: the runtime-face gate has to be gated itself, or the next editing round can
     # weaken the token comparison and nothing says so.
+    # W1342: pipeline_lint's FG-4 allow keys had been written the wrong way round since D22 (root is
+    # the repo root, the keys said "src/..."), so the exemption never fired and the real sources were
+    # reported as new findings.  --self-test pins that direction; a self-test nobody calls is the same
+    # bug this file exists to fix, so it is called here.
+    pl = run([PY, str(HERE / "pipeline_lint.py"), "--self-test"])
+    if pl.returncode != 0:
+        fails.append("pipeline_lint --self-test: " + (pl.stdout + pl.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + pl.stdout.strip().splitlines()[-1])
     af = run([PY, str(HERE / "argface.py"), "--selftest"])
     if af.returncode != 0:
         fails.append("argface --selftest: " + (af.stdout + af.stderr).strip().replace("\n", " | "))

@@ -41,12 +41,17 @@ FG4 = re.compile(
     r'if\s*\(\s*([A-Za-z_]\w*)\s*!=\s*nullptr\s*\)\s*'
     r'(?:std::)?(?:printf|fprintf)\s*\(\s*(?:stdout\s*,\s*)?[^;]*?'
     r'"([^"]*(?:dumped|saved|written)[^"]*)"')
-# 已登记豁免：(相对路径, 消息片段) -> 缺陷号。修掉后删行；新增命中一律 FAIL。
-FG4_ALLOW = {("src/program/generate.cpp", "logits dumped"): "D22",
-             ("sycl/src/program/generate.cpp", "logits dumped"): "D22"}
+# 已登记豁免：(相对 **仓库根** 的路径, 消息片段) -> 缺陷号。修掉后删行；新增命中一律 FAIL。
+# W1342：这两个键原先写成 "src/program/generate.cpp" / "sycl/..."，而 iter_sources 给出的 rel 是
+# "engine/src/..."（root 永远是仓库根，不是 engine/）⇒ 豁免从立起 **一次也没命中过**：真代码命中被
+# 当成新违规（5 条里 2 条是真代码、3 条是 albus/ 下的源码副本）。键写错方向的豁免 = 假豁免。
+FG4_ALLOW = {("engine/src/program/generate.cpp", "logits dumped"): "D22",
+             ("engine/sycl/src/program/generate.cpp", "logits dumped"): "D22"}
 
 # 白名单：本脚本自身、pipeline.yml（文本定义）、文档里的「禁令」描述
-SKIP_DIRS = {".git", "build-r28", "build-r29", "build-r29b", "build-w1093-fix5", "__pycache__"}
+# albus/ is the workspace for analysis output and backups (owner rule: deliverables live there), so it holds
+# copies of engine sources; scanning them turns every historical copy into a "new" finding (W1342: 3 of 5).
+SKIP_DIRS = {".git", "albus", "build-r28", "build-r29", "build-r29b", "build-w1093-fix5", "__pycache__"}
 SKIP_EXT = {".md", ".txt", ".tsv", ".json", ".yml", ".yaml", ".log", ".patch", ".diff", ".html"}
 
 
@@ -62,10 +67,59 @@ def iter_sources(root):
             yield os.path.join(dirpath, fn)
 
 
+def fg4_scan(root):
+    """Return (known, fresh) FG-4 hits; the keys are relative to `root`, which main() passes as the repo root."""
+    known, fresh = [], []
+    for p in iter_sources(root):
+        try:
+            txt = open(p, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        rel = os.path.relpath(p, root).replace("\\", "/")
+        for m in FG4.finditer(txt):
+            line = txt[:m.start()].count("\n") + 1
+            msg = m.group(2)
+            (known if (rel, msg) in FG4_ALLOW else fresh).append((rel, line, msg))
+    return known, fresh
+
+
+def self_test():
+    """W1342: the allow keys were dead for months, so the fixture pins the direction of the path."""
+    import tempfile
+    ok = True
+    body = 'if (f != nullptr) printf("logits dumped");\n'
+    with tempfile.TemporaryDirectory() as d:
+        for rel in ("engine/src/program/generate.cpp", "engine/src/program/other.cpp",
+                    "albus/w1342/copy/generate.cpp"):
+            p = os.path.join(d, rel.replace("/", os.sep))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "w", encoding="utf-8").write(body)
+        known, fresh = fg4_scan(d)
+        got_known = {k[0] for k in known}
+        got_fresh = {k[0] for k in fresh}
+        want_known = {"engine/src/program/generate.cpp"}
+        want_fresh = {"engine/src/program/other.cpp"}
+        for label, got, want in (("allow key hits the real file", got_known, want_known),
+                                 ("only the unregistered file fails", got_fresh, want_fresh)):
+            good = got == want
+            ok = ok and good
+            print("  %-40s %s (got %s)" % (label, "ok" if good else "MISS", sorted(got)))
+        if not any(k[0] == "albus/w1342/copy/generate.cpp" for k in known + fresh):
+            print("  %-40s ok (albus/ skipped)" % "albus/ is not scanned")
+        else:
+            ok = False
+            print("  %-40s MISS" % "albus/ is not scanned")
+    print("PIPELINE_LINT SELF-TEST: %s" % ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    ap.add_argument("--self-test", action="store_true", help="pins the FG-4 allow-key direction and the albus/ skip")
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
     root = a.root
     fails, checks = [], 0
 
@@ -90,21 +144,10 @@ def main():
 
     # ---- FG-4：stdout 报成功但产物 0 字节（第 4 种假绿形态）----
     checks += 1
-    fg4 = []
-    for p in iter_sources(root):
-        try:
-            txt = open(p, encoding="utf-8", errors="replace").read()
-        except OSError:
-            continue
-        rel = os.path.relpath(p, root).replace("\\", "/")
-        for m in FG4.finditer(txt):
-            line = txt[:m.start()].count("\n") + 1
-            msg = m.group(2)
-            if (rel, msg) in FG4_ALLOW:
-                print("  KNOWN FG-4 %s:%d %r -> %s（登记豁免，修掉后删行）"
-                      % (rel, line, msg, FG4_ALLOW[(rel, msg)]))
-                continue
-            fg4.append((rel, line, msg))
+    known, fg4 = fg4_scan(root)
+    for rel, line, msg in known:
+        print("  KNOWN FG-4 %s:%d %r -> %s（登记豁免，修掉后删行）"
+              % (rel, line, msg, FG4_ALLOW[(rel, msg)]))
     if fg4:
         fails.append("FG-4: %d unregistered success-print(s)" % len(fg4))
         for h in fg4[:10]:

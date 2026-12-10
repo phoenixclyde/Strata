@@ -4,7 +4,21 @@ name: Metal build
 # (engine/src/core/verify.cpp, engine/src/prefill, engine/src/program/generate.cpp) call kernel entry points that exist only for CUDA / HIP until Metal gets a
 # stub or an implementation; a missing one is a link error here, not on a user's Mac (owner round 9, G6).
 
+# W1342: this workflow was pull_request-only and had run **0 times ever** (API: total_count 0) while the
+# same job inside backends.yml ran on push -- so the file that was supposed to own the Metal links judgement
+# never judged anything, and the copy that did turned a macOS runner shortage into a red Backend run.
+# Metal now runs here on push as well; backends.yml no longer carries a Metal copy.
+
 on:
+  push:
+    branches: [main, gfx906/mi50, 'ci/**']
+    paths:
+      - 'engine/src/**'
+      - 'engine/include/**'
+      - 'engine/metal/**'
+      - 'engine/third_party/**'
+      - 'engine/CMakeLists.txt'
+      - '.github/workflows/metal-build.yml'
   pull_request:
     paths:
       - 'engine/src/**'
@@ -20,6 +34,12 @@ permissions:
 
 jobs:
   metal-link:
+    # A `cancelled` job with **zero steps** is GitHub failing to acquire a hosted macOS runner
+    # ("The job was not acquired by Runner of type hosted even after multiple attempts"), not a
+    # compile error: `timeout-minutes` does not cover queue time (github/docs#46930).  Re-run it.
+    # `continue-on-error` keeps that supply problem from deciding the workflow conclusion; the job
+    # itself still goes red, so a real link error stays visible.
+    continue-on-error: true
     # the macOS 26 SDK: engine/metal/src/mtl_rt.mm names MTLGPUFamilyMetal4 (and MTLCompileOptions.mathMode, macOS 15) behind @available,
     # which is a run-time check; the names must still be in the SDK the engine is compiled against
     runs-on: macos-26
