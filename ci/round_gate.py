@@ -222,13 +222,29 @@ def status():
     extras = [os.environ.get("STRATA_LEDGER_EXTRA", "/home/albus")]
     if _ledger_root:
         extras.append(_ledger_root)
+    # W1342/P1548: on 166 the ledger is here and the checkout is not, so C1/C2/C4 used to be red for
+    # a reason that has nothing to do with the ledger ("not a git repository" / refs that only exist
+    # in a tree this host does not have).  `ci/git_snapshot.py` writes the three facts next to the
+    # ledger; when they are there, pass them.  No environment variable to remember, and their absence
+    # degrades to the old behaviour instead of silently passing.
+    snap = []
+    for name, flag in (("gitlog.txt", "--git-log"),
+                       ("tags_from_git.tsv", "--tags-from-git"),
+                       ("tree.txt", "--tree-list")):
+        sp = dep / name
+        if sp.is_file():
+            snap += [flag, str(sp)]
+    if snap:
+        print("  ledger snapshots: " + ", ".join(n for n, _ in
+                                                 (("gitlog.txt", 0), ("tags_from_git.tsv", 0), ("tree.txt", 0))
+                                                 if (dep / n).is_file()))
     lr = run([PY, str(HERE / "ledger_check.py"), "--ledger", led,
               "--register", str(dep / "params" / "PARAM_REGISTER.tsv"),
               "--tags-tsv", str(dep / "RELEASE_TAGS.tsv"),
               "--repo", _src,
               "--extras", os.pathsep.join(extras),
               "--require-live",
-              "--require"])
+              "--require"] + snap)
     if lr.returncode != 0:
         fails.append("ledger_check: " + (lr.stdout + lr.stderr).strip().replace("\n", " | "))
     else:

@@ -115,9 +115,18 @@ def git(repo, *args):
 
 # ---------------------------------------------------------------- checks
 
-def check_rounds(repo, rounds_dir, rows, hdr, baseline):
-    """C1: a round with a commit here must have its own ledger row."""
-    rc, out, err = git(repo, "log", "--format=%s")
+def check_rounds(repo, rounds_dir, rows, hdr, baseline, git_log_text=None):
+    """C1: a round with a commit here must have its own ledger row.
+
+    W1342/P1548: the ledger lives on 166, which has no source checkout (`git log` there is
+    `fatal: not a git repository`), while the checkout lives on the Windows box, which has no
+    `deploy/`.  `--git-log FILE` takes `git log --format=%s` from the checkout so the deploy host
+    can still answer this question; without it the behaviour is unchanged.
+    """
+    if git_log_text is not None:
+        rc, out, err = 0, git_log_text, ""
+    else:
+        rc, out, err = git(repo, "log", "--format=%s")
     if rc != 0:
         # W1321: this branch used to return ([], [msg]) -- a 2-tuple where every other path returns a
         # list of (key, message).  run_checks unpacks `for k, _ in findings`, so the gate died with
@@ -135,21 +144,30 @@ def check_rounds(repo, rounds_dir, rows, hdr, baseline):
     for r in rows:
         for m in re.findall(r"W(\d{3,4})", r[si]):
             own[m].append(r[1])
+    # W1342/P1548: the ledger covers a period, and the repository is older than it.  On 166 the
+    # 12,084-subject history carries W7xx-W9xx commits from before the ledger existed, so judging
+    # every W number the checkout ever used reports history as debt (95 findings that no commit can
+    # close).  The check is "a round the ledger claims to cover must have its row", so the floor is
+    # the oldest round the ledger itself names; anything newer must still be there.
+    floor = min((int(w) for w in own), default=0)
     return sorted(("round:W%s" % w, "W%s has a commit but no ledger row" % w)
-                  for w in committed if w not in own)
+                  for w in committed if w not in own and int(w) >= floor)
 
 
-def check_tags(repo, tags_tsv, ledger_text, baseline):
+def check_tags(repo, tags_tsv, ledger_text, baseline, tags_from_git=None):
     """C2: every tag is indexed, and the index agrees with git.
 
     The index is the source of truth, not the ledger: a tag name in a note proves nothing about
     which commit a release binary came from. Whether a tag is *named* in the ledger is reported
     as a count (it is real debt, see P1443) but it is not what this check fails on.
     """
-    rc, out, err = git(repo, "tag", "-l", "mi50-*")
-    if rc != 0:
-        return [("git:tags", "C2 cannot list tags at %s: %s" % (repo, err.strip()[:120]))]
-    tags = {t.strip() for t in out.splitlines() if t.strip()}
+    if tags_from_git is not None:
+        tags = set(tags_from_git)
+    else:
+        rc, out, err = git(repo, "tag", "-l", "mi50-*")
+        if rc != 0:
+            return [("git:tags", "C2 cannot list tags at %s: %s" % (repo, err.strip()[:120]))]
+        tags = {t.strip() for t in out.splitlines() if t.strip()}
     index = {}
     p = pathlib.Path(tags_tsv)
     if p.is_file():
@@ -176,6 +194,13 @@ def check_tags(repo, tags_tsv, ledger_text, baseline):
         if t not in index:
             problems.append(("tag:%s" % t,
                              "tag %s is not in RELEASE_TAGS.tsv" % t))
+            continue
+        if tags_from_git is not None:
+            sha = tags_from_git[t]
+            if index[t] != sha.strip():
+                problems.append(("tag:%s" % t,
+                                 "RELEASE_TAGS.tsv has %s for %s but the git snapshot says %s"
+                                 % (index[t][:12], t, sha.strip()[:12])))
             continue
         rc2, sha, _ = git(repo, "rev-parse", "%s^{commit}" % t)
         if rc2 == 0 and index[t] != sha.strip():
@@ -264,7 +289,7 @@ def check_totals(rows, hdr, baseline):
     return problems
 
 
-def check_refs(ledger_path, rows, hdr, roots, archive, baseline):
+def check_refs(ledger_path, rows, hdr, roots, archive, baseline, tree_set=None):
     """C4: every path pointer opens somewhere; the number of pointer-less rows does not grow."""
     refs = [r[hdr.index("ref")] for r in rows]
     ids = [r[1] for r in rows]
@@ -295,6 +320,14 @@ def check_refs(ledger_path, rows, hdr, roots, archive, baseline):
                         break
                 if ok:
                     break
+            # W1342/P1548: the ledger lives where the source checkout is not.  `--tree-list`
+            # (`git ls-tree -r --name-only HEAD`) lets this host answer "is that path in the tree"
+            # without a working copy, which is the other half of the split evidence tree.
+            if not ok and tree_set is not None:
+                for c in cands:
+                    if c.replace("\\", "/") in tree_set:
+                        ok = True
+                        break
             if not ok and archive and os.path.exists(os.path.join(archive, path)):
                 ok = True
             if not ok:
@@ -302,6 +335,50 @@ def check_refs(ledger_path, rows, hdr, roots, archive, baseline):
                                 % (i, path)))
     problems += missing
     return problems, nopath, len(missing)
+
+
+def read_git_snapshot(a):
+    """W1342/P1548: the two facts C1 and C2 need from git, read from files exported by the checkout.
+
+    --git-log         `git log --format=%s` output (one subject per line)
+    --tags-from-git   `tag<TAB>full sha of tag^{commit}` per line
+    Neither is allowed to be silently half-present: asking for one without the other leaves that
+    check reading a repository this host does not have, which is the failure this flag exists to fix.
+    """
+    log_path = getattr(a, "git_log", None)
+    tags_path = getattr(a, "tags_from_git", None)
+    log_text = None
+    tags = None
+    if log_path:
+        p = pathlib.Path(log_path)
+        if not p.is_file():
+            raise SystemExit("--git-log %s does not exist" % log_path)
+        log_text = p.read_text(encoding="utf-8", errors="replace")
+    if tags_path:
+        p = pathlib.Path(tags_path)
+        if not p.is_file():
+            raise SystemExit("--tags-from-git %s does not exist" % tags_path)
+        tags = {}
+        for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not ln.strip():
+                continue
+            c = ln.split("\t")
+            if len(c) < 2:
+                raise SystemExit("--tags-from-git line has no tab: %r" % ln[:80])
+            tags[c[0].strip()] = c[1].strip()
+    return log_text, tags
+
+
+def read_tree_list(a):
+    """W1342/P1548: `git ls-tree -r --name-only HEAD`, so a host without a checkout can resolve C4."""
+    p = getattr(a, "tree_list", None)
+    if not p:
+        return None
+    fp = pathlib.Path(p)
+    if not fp.is_file():
+        raise SystemExit("--tree-list %s does not exist" % p)
+    return {ln.strip().replace("\\", "/") for ln in fp.read_text(encoding="utf-8", errors="replace").splitlines()
+            if ln.strip()}
 
 
 def run_checks(a):
@@ -317,9 +394,11 @@ def run_checks(a):
     if a.extras:
         roots += [x for x in a.extras.split(os.pathsep) if x]
     base, _ = read_baseline(a.baseline)
+    git_log_text, tags_from_git = read_git_snapshot(a)
+    rounds_dir = a.rounds_dir
     raw = {
-        "C1": check_rounds(a.repo, a.rounds_dir, rows, hdr, base),
-        "C2": check_tags(a.repo, a.tags_tsv, text, base),
+        "C1": check_rounds(a.repo, rounds_dir, rows, hdr, base, git_log_text),
+        "C2": check_tags(a.repo, a.tags_tsv, text, base, tags_from_git),
         "C3": check_ids(a.register, rows, base),
         "C5": check_totals(rows, hdr, base),
     }
@@ -334,14 +413,18 @@ def run_checks(a):
     if snapshot and getattr(a, "require_live", False):
         first = snapshot.splitlines()[0] if snapshot.splitlines() else SNAPSHOT_MARKER
         raw["C0"] = [("live", "this ledger is an archived snapshot, not the live one (%s)" % first)]
-    c4, nopath, nmiss = check_refs(ledger, rows, hdr, roots, a.archive, base)
+    tree_set = read_tree_list(a)
+    c4, nopath, nmiss = check_refs(ledger, rows, hdr, roots, a.archive, base, tree_set)
     unseen = 0
     tp = pathlib.Path(a.tags_tsv)
     if tp.is_file():
         tlines = tp.read_text(encoding="utf-8-sig").splitlines()
         tset = {l.split("\t")[0] for l in tlines[1:] if l.strip()}
-        rc, out, _ = git(a.repo, "tag", "-l", "mi50-*")
-        unseen = len(tset - {x.strip() for x in out.splitlines()}) if rc == 0 else 0
+        if tags_from_git is not None:
+            unseen = len(tset - set(tags_from_git))
+        else:
+            rc, out, _ = git(a.repo, "tag", "-l", "mi50-*")
+            unseen = len(tset - {x.strip() for x in out.splitlines()}) if rc == 0 else 0
     raw["C4"] = c4
     nopath_key = "nopath:%d" % nopath
     res, keys = {}, set()
@@ -496,6 +579,40 @@ def self_test():
     print("  %-52s %s" % (label2, "ok" if hit2 else "MISS"))
     ok = ok and hit2
 
+    # W1342/P1548: on the host that owns the ledger there is no checkout, so C1/C2 read exported
+    # snapshots instead.  The fixture proves both directions: the snapshot answers the same
+    # questions, and a snapshot that disagrees with the index is still caught.
+    glog = tmp / "gitlog.txt"
+    gsub = subprocess.run(["git", "-C", str(repo), "log", "--format=%s"], capture_output=True, text=True)
+    glog.write_text(gsub.stdout, encoding="utf-8")
+    sha10 = subprocess.run(["git", "-C", str(repo), "rev-parse", "mi50-0.2.23-r10"],
+                           capture_output=True, text=True).stdout.strip()
+    sha11 = subprocess.run(["git", "-C", str(repo), "rev-parse", "mi50-0.2.23-r11"],
+                           capture_output=True, text=True).stdout.strip()
+    gtags = tmp / "tags_from_git.tsv"
+    gtags.write_text("mi50-0.2.23-r10\t%s\nmi50-0.2.23-r11\t%s\n" % (sha10, sha11), encoding="utf-8")
+    a5 = argparse.Namespace(ledger=str(ledger), register=str(repo / "deploy/params/PARAM_REGISTER.tsv"),
+                            repo=str(notgit), tags_tsv=str(repo / "deploy/RELEASE_TAGS.tsv"),
+                            baseline=str(base), archive=None, extras=None, rounds_dir=None,
+                            git_log=str(glog), tags_from_git=str(gtags))
+    r5 = run_checks(a5)
+    flat5 = " ".join(m for _, fresh in r5["res"].values() for m in fresh)
+    hit5 = ("round:W103" in " ".join(k for _, fresh in r5["res"].values() for k in [])
+            or "W103 has a commit but no ledger row" in flat5) and "cannot read git history" not in flat5
+    print("  %-52s %s" % ("--git-log answers C1 on a host with no checkout", "ok" if hit5 else "MISS"))
+    ok = ok and hit5
+    bad = tmp / "tags_moved.tsv"
+    bad.write_text("mi50-0.2.23-r10\t%s\nmi50-0.2.23-r11\t%s\n" % ("0" * 40, sha11), encoding="utf-8")
+    a6 = argparse.Namespace(ledger=str(ledger), register=str(repo / "deploy/params/PARAM_REGISTER.tsv"),
+                            repo=str(notgit), tags_tsv=str(repo / "deploy/RELEASE_TAGS.tsv"),
+                            baseline=str(base), archive=None, extras=None, rounds_dir=None,
+                            git_log=str(glog), tags_from_git=str(bad))
+    r6 = run_checks(a6)
+    flat6 = " ".join(m for _, fresh in r6["res"].values() for m in fresh)
+    hit6 = "but the git snapshot says" in flat6
+    print("  %-52s %s" % ("a snapshot that disagrees with the index is caught", "ok" if hit6 else "MISS"))
+    ok = ok and hit6
+
     # W1325: a 0-byte RELEASE_TAGS.tsv is not hypothetical -- the governance archive carries one.
     # It used to be an IndexError on lines[0], i.e. the gate died instead of reporting.
     empty_tags = tmp / "empty_tags.tsv"
@@ -538,7 +655,7 @@ def self_test():
         ok = ok and hit3
         ok = ok and bool(r3.get("snapshot"))
 
-    print("LEDGER_CHECK SELF-TEST: %s" % ("PASS (9/9)" if ok else "FAIL"))
+    print("LEDGER_CHECK SELF-TEST: %s" % ("PASS (11/11)" if ok else "FAIL"))
     return 0 if ok else 1
 
 
@@ -578,10 +695,17 @@ def main():
     ap.add_argument("--register", default=DEFAULT_REGISTER)
     ap.add_argument("--tags-tsv", default=DEFAULT_TAGS)
     ap.add_argument("--repo", default=str(ROOT))
-    ap.add_argument("--rounds-dir", default=str(ROOT / "albus"))
+    ap.add_argument("--rounds-dir", default=None,
+                    help="per-round output directories to count as claimed rounds; default ROOT/albus "
+                         "unless --git-log is given (the snapshot is then the only source)")
     ap.add_argument("--archive")
     ap.add_argument("--extras", help="extra roots, separated by os.pathsep")
     ap.add_argument("--baseline", default=str(BASELINE))
+    ap.add_argument("--git-log", help="`git log --format=%%s` exported from the source checkout "
+                    "(for hosts that have the ledger but no checkout, e.g. 166)")
+    ap.add_argument("--tags-from-git", help="`tag<TAB>sha` for `git tag -l 'mi50-*'`, exported likewise")
+    ap.add_argument("--tree-list", help="`git ls-tree -r --name-only HEAD` exported from the checkout, "
+                    "so C4 can resolve source refs on a host that has no working copy")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--write-baseline", action="store_true")
     ap.add_argument("--emit-keys", help="write the current finding keys here (for merging hosts)")
@@ -591,6 +715,11 @@ def main():
     ap.add_argument("--require-live", action="store_true",
                     help="fail when the ledger directory is an ARCHIVE_SNAPSHOT (a copy, not the live one)")
     a = ap.parse_args()
+    # The snapshot already lists every round the checkout knows.  The deploy host's albus/ also holds
+    # per-round output directories for rounds older than the ledger (history, not missing rows), so
+    # with --git-log the directories are not consulted unless the caller names one.
+    if a.rounds_dir is None and not a.git_log:
+        a.rounds_dir = str(ROOT / "albus")
     if a.self_test:
         return self_test()
     if a.emit_keys:
