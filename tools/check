@@ -538,6 +538,13 @@ def main(argv=None):
                     print("  ... %d more (see %s)" % (len(r.failures) - 40, r.log))
                 if r.log:
                     print("  log: " + r.log)
+                    # W1341: a CI job log is often all anyone has, and "FAILED in py-tools (1): <test name>" plus a
+                    # path inside the runner's temp folder is not enough to act on -- P1542 cost a whole
+                    # rebuild-and-guess cycle that a traceback would have answered.  The end of the step's own log
+                    # carries the assertion, and it is short.
+                    for ln in tail(r.log, 25):
+                        if ln.strip():
+                            print("    " + ln.strip()[:400])
         skips = [(r.name, k, v) for r in results for k, v in sorted(r.skips.items(), key=lambda kv: -kv[1])]
         if skips:
             print("\nSKIPPED, with the reason:")
