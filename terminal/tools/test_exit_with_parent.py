@@ -14,7 +14,11 @@ HERE = Path(__file__).resolve().parent
 
 def _alive(pid: int) -> bool:
     if os.name == "nt":
-        return str(pid) in subprocess.run(["tasklist", "/FI", "PID eq %d" % pid], capture_output=True, text=True).stdout
+        # tasklist writes in the console's OEM code page: its table frame bytes are not valid UTF-8, so a plain
+        # text=True raised in the reader thread and left stdout None (#2331, same as serve/test_winjob.py)
+        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid], capture_output=True, text=True,
+                             encoding="oem", errors="replace").stdout or ""
+        return str(pid) in out
     try:
         os.kill(pid, 0)
     except OSError:
