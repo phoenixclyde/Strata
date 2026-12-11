@@ -12,15 +12,13 @@ name: Metal build
 # and backends.yml no longer carries a Metal copy.
 
 on:
-  push:
-    branches: [main, gfx906/mi50, 'ci/**']
-    paths:
-      - 'engine/src/**'
-      - 'engine/include/**'
-      - 'engine/metal/**'
-      - 'engine/third_party/**'
-      - 'engine/CMakeLists.txt'
-      - '.github/workflows/metal-build.yml'
+  # W1342 (measured): a job that GitHub never gave a runner to is **cancelled**, and a cancel
+  # cannot be reverted by continue-on-error ("there is no continue-on-error equivalent" -- GitHub
+  # Actions error handling).  Run 48605640487: job cancelled, runner NONE, 0 steps, run=failure,
+  # 15m02s after queueing.  So macOS does not run on push: it runs nightly and on a pull request,
+  # where a red night costs nothing, and metal stays a gate that does fire instead of a red push.
+  schedule:
+    - cron: '17 4 * * *'   # 04:17 UTC = 12:17 CST, away from the nightly release jobs
   pull_request:
     paths:
       - 'engine/src/**'
@@ -38,10 +36,10 @@ jobs:
   metal-link:
     # A `cancelled` job with **zero steps** is GitHub failing to acquire a hosted macOS runner
     # ("The job was not acquired by Runner of type hosted even after multiple attempts"), not a
-    # compile error: `timeout-minutes` does not cover queue time (github/docs#46930).  Re-run it.
-    # `continue-on-error` keeps that supply problem from deciding the workflow conclusion; the job
-    # itself still goes red, so a real link error stays visible.
-    continue-on-error: true
+    # compile error: `timeout-minutes` does not cover queue time (github/docs#46930).  Measured on
+    # run 48605640487: job=cancelled, runner=NONE, 0 steps, run=failure at 15m02s -- and a cancel
+    # cannot be turned green by continue-on-error, so none is set: a red night means "no runner"
+    # and a red step means "the link broke", which are different answers and must stay different.
     # the macOS 26 SDK: engine/metal/src/mtl_rt.mm names MTLGPUFamilyMetal4 (and MTLCompileOptions.mathMode, macOS 15) behind @available,
     # which is a run-time check; the names must still be in the SDK the engine is compiled against
     runs-on: macos-26

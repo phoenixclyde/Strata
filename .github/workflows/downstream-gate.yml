@@ -27,7 +27,9 @@ on:
       - 'third_party/**'
       - 'ci/**'
       - 'terminal/**'
-      - '.github/workflows/downstream-gate.yml'
+      # W1342: a workflow is code too.  Only this file was listed, so editing metal-build.yml or
+      # backends.yml got no run at all -- a changed gate was never checked by a gate.
+      - '.github/workflows/**'
   pull_request:
     branches: [main, gfx906/mi50]
     paths:
