@@ -138,6 +138,16 @@ def ci():
     # W1344/P1550: D9 (engine provenance) and its writer had no caller in this gate, which is
     # the same shape as D22's dead exemption and pipeline_lint's uncalled self-test: a rule that
     # only exists in the file that defines it.  Both directions are pinned here.
+    # W1345/P1557: gh_gate.py is deploy.sh step 0's judge ("is there a green run for this sha").
+    # It carries a 10-case self-test -- the case list includes "ci script" (must NOT count as an
+    # engine change) and "mixed" (must count) -- and nothing called it.  A judge whose self-test
+    # nobody runs is the D22 dead-exemption shape again: the rule exists only in the file that
+    # defines it.  Measured: it runs offline in 0.2 s, so there is no cost excuse.
+    gg = run([PY, str(HERE / "gh_gate.py"), "--self-test"])
+    if gg.returncode != 0:
+        fails.append("gh_gate --self-test: " + (gg.stdout + gg.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + gg.stdout.strip().splitlines()[-1])
     ep = run([PY, str(ROOT / "tools" / "packaging" / "engine_prov.py"), "--self-test"])
     if ep.returncode != 0:
         fails.append("engine_prov --self-test: " + (ep.stdout + ep.stderr).strip().replace("\n", " | "))

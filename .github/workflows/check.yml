@@ -61,12 +61,18 @@ on:
       - engine/metal/**
       - engine/sycl/**
   workflow_dispatch:
+  # W1345/P1556: macOS needs a nightly slot, because on push it cannot get a runner (below).
+  schedule:
+    - cron: '47 4 * * *'   # 04:47 UTC = 12:47 CST, after metal-build's 04:17
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
+  # W1345/P1556: a schedule run is always for the default branch, so a plain
+  # `checks-${{ github.ref }}` group would have the nightly run cancel the push run and vice
+  # versa.  The event name is part of the group so the two never see each other.
+  group: checks-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -182,10 +188,17 @@ jobs:
   macos:
     # Cheap and useful (the audit found the host and Python fixtures reading the Mac's own paths), but this job has not run on a
     # Mac runner yet: it reports and does not block until its first green run.
+    # W1345/P1556: measured on run 48808271821 (53d171607) -- both macOS jobs sat
+    # `queued` with runner=- for 40+ minutes while the other 15 jobs finished, so the run could
+    # never conclude.  `continue-on-error: true` does not help: a job GitHub never gave a runner
+    # to is CANCELLED, and a cancel cannot be made green (P1547, measured 2026-12-11).  macOS now
+    # runs nightly (04:47 UTC) and on demand: a night that cannot get a runner costs nothing,
+    # and the push run always concludes so its other 15 verdicts can be read.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: macOS / ${{ matrix.name }}
     runs-on: macos-15
     timeout-minutes: 60
-    continue-on-error: true
+    continue-on-error: true   # kept for a real failure; it cannot rescue a cancel
     strategy:
       fail-fast: false
       matrix:
