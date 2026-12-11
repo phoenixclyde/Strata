@@ -319,6 +319,22 @@ def rocm_code(version):
     return parts[0] + parts[1]
 
 
+def engine_prov_tool():
+    """Where the sidecar writer/judge lives, on either side of the split evidence tree.
+
+    The deploy host (166) carries a copy of ci/ next to the ledger and has no `tools/` tree,
+    while the checkout has the writer but no ledger.  One function, used by both the verdict and
+    its self-test: W1344 measured that when the self-test had its own copy of this path it passed
+    on the checkout and failed 51/52 on 166 -- the self-test was testing the wrong layout.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    for t in (os.path.join(ROOT, "tools", "packaging", "engine_prov.py"),
+              os.path.join(here, "engine_prov.py")):
+        if os.path.isfile(t):
+            return t
+    return ""
+
+
 def engine_prov_verdict(binary, based_on=None):
     """D9 (P1550): does this binary carry provenance the BUILD site wrote about itself?
 
@@ -330,19 +346,10 @@ def engine_prov_verdict(binary, based_on=None):
     deployed.  `--require-ancestry` additionally insists the build site checked that its
     HEAD and the baseline were on one line of history.
     """
-    # The deploy host (166) carries a copy of ci/ next to the ledger and has no `tools/` tree,
-    # while the checkout has the writer but no ledger.  Look in both, so the same judgement runs
-    # on either side; a tool found nowhere is a REFUSE, never an N/A (a missing judge is not
-    # evidence of nothing to judge).
-    here = os.path.dirname(os.path.abspath(__file__))
-    for tool in (os.path.join(ROOT, "tools", "packaging", "engine_prov.py"),
-                 os.path.join(here, "engine_prov.py")):
-        if os.path.isfile(tool):
-            break
-    else:
-        tool = os.path.join(ROOT, "tools", "packaging", "engine_prov.py")
+    tool = engine_prov_tool()
+    if not tool:
         return False, "找不到 engine_prov.py（找过 %s 与 %s；门缺失按不合格算，不按 N/A）" % (
-            os.path.join(ROOT, "tools", "packaging"), here)
+            os.path.join(ROOT, "tools", "packaging"), os.path.dirname(os.path.abspath(__file__)))
     if not os.path.isfile(binary):
         return False, "要装的二进制不存在：%s" % binary
     cmd = [sys.executable, tool, "--check", "--binary", binary, "--json", "--require-ancestry"]
@@ -741,7 +748,9 @@ def self_test():
         b = os.path.join(d, "strata-0.1.78-t")
         with open(b, "wb") as f:
             f.write(b"\x7fELF" + b"q" * 2000)
-        tool = os.path.join(ROOT, "tools", "packaging", "engine_prov.py")
+        tool = engine_prov_tool()
+        if not tool:
+            return False
         if kind == "absent":
             return engine_prov_verdict(b)[0]
         if kind == "nogit":

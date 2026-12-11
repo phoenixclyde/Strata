@@ -150,6 +150,32 @@ echo "md5=$NEW_MD5  size=$NEW_SIZE  wave_rows_symbols=$SYM  wave_rows_env_string
 [ "$SYM" -ge 1 ] || fail "the new binary has no wave_rows symbol -- the R table would be missing"
 [ "$ENVS" -ge 1 ] || fail "the new binary has no STRATA_MMVQ_WAVE_ROWS string -- no runtime rollback"
 "$NEW" --version 2>&1 | head -1
+# P1554: a build directory left over from an older round is not a candidate.  CANDIDATE_POINTER
+# sat at r63/build (engine 0.1.62, 2026-11-20) while production ran 0.1.77; step 2 refused that
+# only because 20 days of engine paths happen to differ.  Version monotonicity is the direct
+# check and does not depend on what was edited in between: an older `strata` must never be
+# installed, whatever the tag or diff says.
+VERCMP=$(python3 - "$NEW" "$CFG" <<'PY'
+import json, re, subprocess, sys
+new, cfg = sys.argv[1], sys.argv[2]
+out = subprocess.run([new, "--version"], capture_output=True, text=True).stdout
+nv = re.search(r"(\d+)\.(\d+)\.(\d+)", out)
+cv = re.search(r"strata-(\d+)\.(\d+)\.(\d+)", json.load(open(cfg)).get("exe", ""))
+if not nv or not cv:
+    print("unknown")
+else:
+    a = tuple(int(x) for x in nv.groups())
+    b = tuple(int(x) for x in cv.groups())
+    word = "newer" if a > b else ("same" if a == b else "older")
+    print("%s %s -> %s" % (word, ".".join(map(str, a)), ".".join(map(str, b))))
+PY
+)
+case "$VERCMP" in
+  newer*) echo "version: $VERCMP" ;;
+  same*)  echo "version: 与现役同号 $VERCMP（同一版重新构建，允许）" ;;
+  older*) fail "新件版本比现役老（$VERCMP）：这个 build 目录是旧轮的，不是本轮候选（P1554）" ;;
+  *)      fail "版本无法判定（$VERCMP）：读不到新件或现役的版本号，不许装" ;;
+esac
 
 # ---------------------------------------------------------------- 4 install
 if [ -z "$EXENAME" ]; then

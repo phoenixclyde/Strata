@@ -51,3 +51,21 @@ ALLOWED_WAVE_ROWS="1 2 4"
 TAG_PREFIX=mi50-
 
 mkdir -p "$STATE" "$BACKUPS" 2>/dev/null || true
+
+# --- staleness of the candidate pointer (W1344/P1554) ---------------------------
+# CANDIDATE_POINTER.tsv is "the candidate to install", not "what is running".  It sat at
+# r64/W1159 (strata-0.1.62, 2026-11-20) while production ran 0.1.77 (2026-12-08): 19 days and
+# 15 point releases.  Reading BUILD from it is still the right single source -- deploy.sh step 2
+# refuses a 20-day engine diff by itself -- but a stale pointer must be visible, or the next
+# person reads deploy.sh's refusal as a build problem.  This only warns; it changes nothing.
+_ptr_exe=$(awk -F'\t' '$1=="exe"{print $2; exit}' "$_POINTER" 2>/dev/null)
+_cur_exe=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("exe",""))' "$CFG" 2>/dev/null)
+if [ -n "$_ptr_exe" ] && [ -n "$_cur_exe" ] && [ "$_ptr_exe" != "$_cur_exe" ]; then
+  _oldest=$(printf '%s\n%s\n' "$_cur_exe" "$_ptr_exe" | sort -V | head -1)
+  [ "$_oldest" = "$_ptr_exe" ] && echo "WARN(config.sh): CANDIDATE_POINTER 的候选 $_ptr_exe 比生产 $_cur_exe 老 —— 它不是本轮的候选（P1554：指针停在 r64/W1159）" >&2
+fi
+# A build directory that is not there makes deploy.sh stop at step 3 with "no binary at
+# /…/strata", which reads like a broken build rather than "there is no candidate".  Say it here.
+if [ -n "${BUILD:-}" ] && [ ! -f "$BUILD/strata" ]; then
+  echo "WARN(config.sh): BUILD=$BUILD 下没有 strata —— 没有可装的候选；要么显式 BUILD=<这轮构建目录>，要么先走完一次构建（deploy.sh 会停在第 3 步）" >&2
+fi
