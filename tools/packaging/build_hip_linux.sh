@@ -130,6 +130,23 @@ if [ ${#KPDIRS[@]} -gt 0 ]; then
 fi
 cp "$OUT/b/strata" "$OUT/bv/bin/strata-vision" "$OUT/bh/bin/strata-vision-hip" "$STAGE/"
 [ -n "$q4lite_bin" ] && cp "$q4lite_bin" "$STAGE/strata-q4-lite"
+# P1550: write what this build knows about itself next to the binary.  A binary whose bytes
+# cannot be traced to a commit is unauditable later -- the production engine of W1342 could not
+# be traced at all.  D9 (ci/deploy_gate.py) refuses an install without this file, so a build
+# that cannot name its commit still produces one: with status=unreachable, which D9 refuses
+# with the reason instead of pretending the build was fine.
+ROCMV="unknown"; [ -f "$HP/.info/version" ] && ROCMV=$(cat "$HP/.info/version")
+if [ "$COMMIT" != unknown ]; then
+  python3 tools/packaging/engine_prov.py --write --binary "$STAGE/strata" --based-on "$COMMIT" --src "$SRC" \
+    --builder "build_hip_linux.sh variant=$V archs=$ARCHS commit_arg=$COMMIT" \
+    --rocm "$ROCMV" --ggml-pin "${GGML_PIN:-unknown}" --compiler "$($HP/llvm/bin/clang++ --version 2>/dev/null | head -n1)" >> "$S" 2>&1
+  chk $? "engine provenance written ($STAGE/strata.prov)"
+else
+  python3 tools/packaging/engine_prov.py --write --binary "$STAGE/strata" --based-on "$(printf '0%.0s' $(seq 40))" --src "$SRC" \
+    --builder "build_hip_linux.sh variant=$V archs=$ARCHS COMMIT unset" \
+    --rocm "$ROCMV" --ggml-pin "${GGML_PIN:-unknown}" >> "$S" 2>&1 || true
+  st "provenance: COMMIT unset -- sidecar written with status=$(sed -n 's/^status=//p' "$STAGE/strata.prov" 2>/dev/null); D9 will refuse this binary"
+fi
 # the all-cards split engines (tools/packaging/build_split_hip.sh: strata-split-2/3/4-amd, RUNPATH $ORIGIN) ride in the package when SPLIT_DIR names the folder holding them (--tree takes them)
 [ -n "${SPLIT_DIR:-}" ] && cp "$SPLIT_DIR"/strata-split-*-amd "$STAGE/"
 for f in "$STAGE"/*.so "$STAGE"/*.so.*; do [ -f "$f" ] && [ ! -L "$f" ] && patchelf --set-rpath '$ORIGIN' "$f"; done

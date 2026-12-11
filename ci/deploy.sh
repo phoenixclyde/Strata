@@ -184,9 +184,13 @@ json.dump(d, open(q, "w"), indent=1, ensure_ascii=False)
 print("cfg_next exe:", d["exe"])
 PY
 REPORT_FILE=${REPORT:-$STATE/last_report.md}
+# P1550 / D9: the binary must carry the sidecar its build wrote (`<binary>.prov`), and that
+# sidecar's based_on must be the baseline we are deploying.  A missing sidecar is a REFUSE, not
+# a warning: the whole point is that the engine bytes trace to a commit without asking anyone.
 python3 "$HERE/deploy_gate.py" --path "$NEW" --exe "$EXENAME" --ab "$EVID" --live \
   --cfg-base "$CFG" --cfg-new "$CFGW" --reg-ids "" --report "$REPORT_FILE" \
-  || fail "deploy gate REFUSE for $EXENAME: no A/B or numeric evidence (see above); expected at $EVID"
+  --based-on "$BASELINE" \
+  || fail "deploy gate REFUSE for $EXENAME: no A/B/numeric evidence, or no provenance sidecar (see above); expected at $EVID and $NEW.prov"
 say "4/7 install -> $TARGET"
 echo "from: $NEW"
 if [ -f "$TARGET" ]; then
@@ -195,10 +199,17 @@ if [ -f "$TARGET" ]; then
   [ "$T_MD5" = "$NEW_MD5" ] && echo "(same content -- install is a no-op)"
 fi
 if [ "$APPLY" = "1" ]; then
-  cp -f "$NEW" "$TARGET.new" && chmod 755 "$TARGET.new" && mv -f "$TARGET.new" "$TARGET"
+  # The sidecar lands beside the binary, through .new like the binary itself, so a half-written
+  # pair never sits at the live path.  `set -u` and && keep a failed copy from looking installed.
+  cp -f "$NEW" "$TARGET.new" && chmod 755 "$TARGET.new" \
+    && cp -f "$NEW.prov" "$TARGET.new.prov" \
+    && mv -f "$TARGET.new" "$TARGET" && mv -f "$TARGET.new.prov" "$TARGET.prov" \
+    || fail "install of $EXENAME (binary + .prov) failed"
   echo "installed: $(md5sum "$TARGET")"
+  echo "sidecar  : $TARGET.prov (head=$(sed -n 's/^head=//p' "$TARGET.prov"))"
 else
   echo "[dry-run] cp $NEW $TARGET.new && mv $TARGET.new $TARGET"
+  echo "[dry-run] cp $NEW.prov $TARGET.new.prov && mv $TARGET.new.prov $TARGET.prov"
 fi
 
 # ---------------------------------------------------------------- 5 config

@@ -80,5 +80,10 @@ sleep 3
 echo "=== container status: $(docker inspect "$CNAME" --format '{{.State.Status}} exit={{.State.ExitCode}}' 2>/dev/null) ==="
 docker logs "$CNAME" 2>&1 | tail -6
 echo "after:  $(md5sum "$BUILD/strata" 2>/dev/null | cut -d' ' -f1)  $(stat -c%s "$BUILD/strata" 2>/dev/null) bytes"
+# P1550: the bytes just produced must carry their own provenance.  Written here, at the only
+# place that knows the checkout's HEAD; D9 (deploy_gate) refuses a binary without it.
+. "$HERE/prov_write.sh"
+prov_write "$BUILD/strata" "ci/build.sh $FILE (archive $LIB) via $IMG"; _prc=$?
+echo "provenance: rc=$_prc $(sed -n 's/^head=//p;' "$BUILD/strata.prov" 2>/dev/null | head -1)"
 echo
 echo "poll:  docker inspect $CNAME --format '{{.State.Status}}'; docker logs $CNAME | tail"

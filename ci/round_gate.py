@@ -135,6 +135,19 @@ def ci():
         fails.append("pipeline_lint --self-test: " + (pl.stdout + pl.stderr).strip().replace("\n", " | "))
     else:
         print("  " + pl.stdout.strip().splitlines()[-1])
+    # W1344/P1550: D9 (engine provenance) and its writer had no caller in this gate, which is
+    # the same shape as D22's dead exemption and pipeline_lint's uncalled self-test: a rule that
+    # only exists in the file that defines it.  Both directions are pinned here.
+    ep = run([PY, str(ROOT / "tools" / "packaging" / "engine_prov.py"), "--self-test"])
+    if ep.returncode != 0:
+        fails.append("engine_prov --self-test: " + (ep.stdout + ep.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + ep.stdout.strip().splitlines()[-1])
+    dg = run([PY, str(HERE / "deploy_gate.py"), "--self-test"])
+    if dg.returncode != 0:
+        fails.append("deploy_gate --self-test: " + (dg.stdout + dg.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + dg.stdout.strip().splitlines()[-1])
     af = run([PY, str(HERE / "argface.py"), "--selftest"])
     if af.returncode != 0:
         fails.append("argface --selftest: " + (af.stdout + af.stderr).strip().replace("\n", " | "))

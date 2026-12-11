@@ -18,6 +18,8 @@
   D7 CI 证据    本 exe 的构建 sha 在 deploy/CI_RUNS.tsv 里有 Downstream gate run=success，
                或 status=exempt 的显式豁免行（W1048：历史 43 件 UNTRACKED 就是反例）
   D8 镜像身份  镜像 tag == /src/BUILD-IMAGE.json.image_tag_standard == label strata.image.standard
+  D9 引擎溯源  要装的二进制旁边有 .prov（构建现场写出），md5/size 与文件一致，status=ok，
+               且 based_on == 本次部署的 built_from（P1550：引擎字节必须能追到一个 commit）
                **且 tag 尾段 == 镜像 /opt/rocm/.info/version 去点码（10.1 -> 101）**（W1168 机主：
                101 是 ROCm 版本号，不是构建序号）。
                （P873 立：tag 自报与内容不符、CMD 指已删 config 都是这门要拦的）。
@@ -315,6 +317,52 @@ def rocm_code(version):
     if len(parts) < 2 or not parts[0].isdigit() or not parts[1].isdigit():
         return None
     return parts[0] + parts[1]
+
+
+def engine_prov_verdict(binary, based_on=None):
+    """D9 (P1550): does this binary carry provenance the BUILD site wrote about itself?
+
+    The question is deliberately not "does the report name a commit" -- a report naming a
+    commit is a claim, and W1342 measured that the production engine's short sha is not a
+    reachable commit at all while the image label named a different one.  So the fact has to
+    come from the build: a sidecar next to the binary, whose md5 matches the bytes, whose
+    status says the checkout could name its commit, and whose baseline == the one being
+    deployed.  `--require-ancestry` additionally insists the build site checked that its
+    HEAD and the baseline were on one line of history.
+    """
+    # The deploy host (166) carries a copy of ci/ next to the ledger and has no `tools/` tree,
+    # while the checkout has the writer but no ledger.  Look in both, so the same judgement runs
+    # on either side; a tool found nowhere is a REFUSE, never an N/A (a missing judge is not
+    # evidence of nothing to judge).
+    here = os.path.dirname(os.path.abspath(__file__))
+    for tool in (os.path.join(ROOT, "tools", "packaging", "engine_prov.py"),
+                 os.path.join(here, "engine_prov.py")):
+        if os.path.isfile(tool):
+            break
+    else:
+        tool = os.path.join(ROOT, "tools", "packaging", "engine_prov.py")
+        return False, "找不到 engine_prov.py（找过 %s 与 %s；门缺失按不合格算，不按 N/A）" % (
+            os.path.join(ROOT, "tools", "packaging"), here)
+    if not os.path.isfile(binary):
+        return False, "要装的二进制不存在：%s" % binary
+    cmd = [sys.executable, tool, "--check", "--binary", binary, "--json", "--require-ancestry"]
+    if based_on:
+        cmd += ["--expect-sha", based_on]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, "engine_prov 跑不起来：%r" % e
+    try:
+        r = json.loads(p.stdout)
+    except ValueError:
+        return False, ("engine_prov 没有给出 JSON（rc=%s）：%s"
+                       % (p.returncode, ((p.stderr or "") + (p.stdout or "")).strip()[:140]))
+    fl = r.get("fields") or {}
+    if r.get("ok"):
+        return True, ("%s  head=%s based_on=%s dirty=%s builder=%s"
+                      % (os.path.basename(binary) + ".prov", fl.get("head_short"),
+                         (fl.get("based_on") or "?")[:9], fl.get("dirty"), (fl.get("builder") or "?")[:28]))
+    return False, "；".join((r.get("problems") or ["未知"])[:3])
 
 
 def image_verdict(repo_tags, passed_image, label_std, bi_std):
@@ -684,6 +732,42 @@ def self_test():
         ("R 7.14.3 -> 714", lambda: rocm_code("7.14.3"), "714"),
         ("R 垃圾输入 -> None", lambda: rocm_code("abc"), None),
     ]
+    # D9 engine provenance (P1550).  The sidecar's own 25 cases live in engine_prov --self-test;
+    # what is tested here is the wiring: does D9 read that verdict, and does "absent" or
+    # "the build could not name its commit" actually stop an install.
+    def _d9(kind):
+        import tempfile
+        d = tempfile.mkdtemp()
+        b = os.path.join(d, "strata-0.1.78-t")
+        with open(b, "wb") as f:
+            f.write(b"\x7fELF" + b"q" * 2000)
+        tool = os.path.join(ROOT, "tools", "packaging", "engine_prov.py")
+        if kind == "absent":
+            return engine_prov_verdict(b)[0]
+        if kind == "nogit":
+            subprocess.run([sys.executable, tool, "--write", "--binary", b,
+                            "--based-on", "a" * 40, "--src", d], capture_output=True, text=True)
+            return engine_prov_verdict(b, "a" * 40)[0]
+        repo = os.path.join(d, "repo")
+        os.makedirs(repo)
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        subprocess.run(["git", "init", "-q", repo], capture_output=True, env=env)
+        subprocess.run(["git", "-C", repo, "commit", "-q", "--allow-empty", "-m", "m"],
+                       capture_output=True, env=env)
+        sha = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"],
+                             capture_output=True, text=True, env=env).stdout.strip()
+        subprocess.run([sys.executable, tool, "--write", "--binary", b, "--based-on", sha,
+                        "--src", repo], capture_output=True, text=True)
+        if kind == "ok":
+            return engine_prov_verdict(b, sha)[0]
+        return engine_prov_verdict(b, "b" * 40)[0]     # built from another baseline
+    cases += [
+        ("D9 sidecar 齐全", lambda: _d9("ok"), True),
+        ("D9 无 sidecar 拒绝", lambda: _d9("absent"), False),
+        ("D9 构建说不出 commit 拒绝", lambda: _d9("nogit"), False),
+        ("D9 based_on 与部署基线不符拒绝", lambda: _d9("other"), False),
+    ]
     bad = 0
     for name, obj, want in cases:
         got = numeric_verdict(obj)[0] if isinstance(obj, dict) else obj()
@@ -731,7 +815,9 @@ def main():
     ap.add_argument("--ab")
     ap.add_argument("--report")
     ap.add_argument("--live", action="store_true")
-    ap.add_argument("--path", help="要装的那份二进制（未安装时用它查身份 D1）")
+    ap.add_argument("--path", help="要装的那份二进制（未安装时用它查身份 D1、溯源 D9）")
+    ap.add_argument("--based-on", help="本次部署的 built_from（CANDIDATE_POINTER 的 built_from）；"
+                    "D9 要求 <path>.prov 的 based_on 与它相等")
     ap.add_argument("--cfg-base", help="上一份（在产）config")
     ap.add_argument("--cfg-new", help="要推上去的 config")
     ap.add_argument("--reg-ids", help="本轮改判/新增的 register 行 ID，逗号分隔（D5 的增量账）")
@@ -905,6 +991,13 @@ def main():
     # or a missing row is a REFUSE, not a SKIP -- "no evidence" is itself the refusal.
     verdict, detail = ci_run_ok(a.exe)
     add(verdict, "D7 CI 证据", detail)
+
+    # D9 engine provenance (P1550): the bytes must carry what the build said about itself.
+    if a.path:
+        v9, d9 = engine_prov_verdict(a.path, a.based_on)
+        add(v9, "D9 引擎溯源", d9)
+    else:
+        add_na("D9 引擎溯源", "N/A 没给 --path（不知道要装哪份字节，就不判它的出身）")
 
     # D8 image identity (W1167 P873): tag == /src/BUILD-IMAGE.json.image_tag_standard
     # == label strata.image.standard. Only for image installs (--image); otherwise N/A.

@@ -7,20 +7,32 @@ REPO=/home/albus/strata166/pr/strata-fork
 # r15: BUILD must be the directory the CANDIDATE_POINTER points at.  It said r34-2 while the
 # pointer said build-pipeline-r35, so deploy.sh hashed the WRONG binary (631b5c97 = r34-2) and
 # printed it as "new binary identity" -- a false identity check that happened to agree in size.
-BUILD=/home/albus/strata166/build-pipeline-r35  # cmake build dir (container sees it as /out)
 # 2026-11-14: 必须等于 deploy/CANDIDATE_POINTER.tsv 的 build_dir —— 否则 deploy.sh 会把
 # 陈旧 build-r28 的 5e63174d 当成 "new binary"，与候选指针 631b5c97 不一致（D21/D12 同类）。
 # build-r28 只作历史归档。
+# W1344/P1553: 上面那条规则一直是「人必须记得手工同步」，而它已经失配过一次（这一行
+# 曾钉在 build-pipeline-r35，生产引擎却在 w1322/build_13085 编）。所以 BUILD 现在默认
+# 从 CANDIDATE_POINTER.tsv 读：指针是 deploy.sh 与 D34 用的是同一份，读它就不会各自过期。
+_CONFIG_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+_POINTER=$(dirname "$_CONFIG_DIR")/deploy/CANDIDATE_POINTER.tsv
+BUILD=${BUILD:-$(awk -F'\t' '$1=="build_dir"{print $2; exit}' "$_POINTER" 2>/dev/null)}
+BUILD=${BUILD:-/home/albus/strata166/build-pipeline-r35}  # 兜底：指针缺失时才用
 SRC_MOUNT=/src                                    # container path of $REPO
 
 # --- runtime / production ------------------------------------------------------
 DATA=/home/albus/strata166/data
 BIN=$DATA/bin
-CFG=$DATA/strata-huihui-ud-iq4_xs.json
+# W1344/P1553: 这三项曾停在 iq4_xs / 0.2.10-101，而生产早已是 q4kxl-v2 / mi50-u0.2.29-…-101。
+# 照旧值走 deploy.sh 会读一份没人用的 config、在重启后拿旧 ELOG 判「权重没变」，并在装机时
+# 报一个不存在的镜像 tag。默认值改成生产实况；换代时改这里（deploy.sh 0 步会断言它们存在，
+# 不再静默走错）。
+CFG=$DATA/strata-qwen38flash-udq4kxl-v2.json
+ELOG=$DATA/strata-qwen38flash-udq4kxl-v2.log
 CONTAINER=strata166-407
-IMG=strata-gfx906:0.2.10-101
+# IMG 不写死：构建要用生产容器**现在**跑的那个镜像，写死的 tag 一定会过期。
+# 容器不可达时退回显式传入（IMG=…），为空则 build.sh 会在 docker run 处失败而不是编出别的镜像的东西。
+IMG=${IMG:-$(docker inspect -f '{{.Config.Image}}' "${CONTAINER:-strata166-407}" 2>/dev/null)}
 HEALTH=http://127.0.0.1:8090/health
-ELOG=$DATA/strata-huihui-ud-iq4_xs.log
 
 # --- pipeline state ------------------------------------------------------------
 CI=/home/albus/strata166/ci
