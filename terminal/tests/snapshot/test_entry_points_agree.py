@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tests.snapshot import allowlist  # noqa: E402
-from tests.snapshot.generate import GOLDEN  # noqa: E402
+from tests.snapshot.generate import GOLDEN, platform_tag, want_entry  # noqa: E402
 
 
 def flat(value, prefix=""):
@@ -42,7 +42,10 @@ class EntryPointsAgree(unittest.TestCase):
         seen = 0
         for cell, entries in self.cells():
             with self.subTest(cell=cell, entry=other):
-                want, got = comparable(entries["launch"], allowed), comparable(entries[other], allowed)
+                # W1346: the launch entry may be platform-specific (arc_a750 loses `--backend sycl`
+                # on Windows by design), so read it the same way the snapshot test does.
+                tag = platform_tag()
+                want, got = comparable(want_entry(entries, "launch", tag), allowed), comparable(entries[other], allowed)
                 self.assertEqual(want["argv"], got["argv"], f"{cell}: engine arguments")
                 self.assertEqual(want["env"], got["env"], f"{cell}: engine environment")
                 self.assertEqual(want["config"], got["config"], f"{cell}: run config")

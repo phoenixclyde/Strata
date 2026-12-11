@@ -88,4 +88,9 @@ No workflow is added in step 0 (step 2.5/2.7).  A job needs `actions/setup-pytho
 
 * The record is of a model that is installed and has **no drafter on disk yet**: the state a first Load / launch meets.  The state "drafter already downloaded" is not in the matrix.
 * `engine_args` and `child_env` are called as the server calls them, but the server's other start-time steps (component engine resolution, vision reader choice, effort end arguments) are not.
-* Host-OS code paths (a Windows-only branch) run on the host the test runs on; the golden files were checked to be identical when made on Windows and on Linux.
+* Host-OS code paths (a Windows-only branch) run on the host the test runs on.  Until W1346 the sentence here said the golden files
+  "were checked to be identical when made on Windows and on Linux" -- they were not, and nobody could see it: the Windows job in
+  `snapshot.yml` never reached those cells (it timed out at test 53 of 80 before the split).  One cell genuinely differs:/n  `arc_a750 / ud_q4_k_xl / launch` (and `ud_iq4_xs_v31`) hands setup.py `--backend sycl` on Linux, while on Windows the same
+  decision is gated by `intel_app.QWEN_SYCL_WINDOWS_PACKS` (only the packs QFN-B70 tested; UD-Q4_K_XL is not gated), so a
+  Windows person on that pack does not get the Arc route.  Both are intended, so the file may carry `<entry>@<tag>` (tag:/n  `win32` / `linux` / `darwin`) next to the plain entry, and a platform that differs must record it.  Nothing is normalized
+  away: an unrecorded difference still fails, which is how these two cells were found.

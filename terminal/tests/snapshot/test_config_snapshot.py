@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tests.snapshot.driver import drive  # noqa: E402
-from tests.snapshot.generate import GOLDEN, dump  # noqa: E402
+from tests.snapshot.generate import GOLDEN, dump, platform_tag, want_entry  # noqa: E402
 from tests.snapshot.matrix import ENTRY_POINTS, MACHINES, MODEL_SETS  # noqa: E402
 
 UPDATE = os.environ.get("STRATA_SNAPSHOT_UPDATE") == "1"
@@ -52,19 +52,35 @@ class ConfigSnapshot(unittest.TestCase):
             if entry in APP_ENTRIES and not shutil.which(os.environ.get("STRATA_SNAPSHOT_NODE") or "node"):
                 self.fail("node is not installed: the app entry points cannot be driven (install Node 24, or set STRATA_SNAPSHOT_SKIP_APP=1 to skip them by name)")
             got_entries[entry] = drive(machine_key, set_key, entry)
+        tag = platform_tag()
         if UPDATE:
+            # An entry that already has a variant for THIS platform is updated in place; an entry
+            # without one keeps writing the plain key (the behaviour every cell had before), and a
+            # variant recorded for another platform is left untouched.  Writing all entries under a
+            # platform key would silently fork every cell in the repository.
             merged = dict(want["entries"]) if want else {}
-            merged.update(got_entries)
+            for entry, got in got_entries.items():
+                merged[entry + "@" + tag if (entry + "@" + tag) in merged else entry] = got
+            order = []
+            for e in ENTRY_POINTS:
+                if e in merged:
+                    order.append(e)
+                if e + "@" + tag in merged:
+                    order.append(e + "@" + tag)
+            for k in merged:                       # keep anything else the file carries (another platform)
+                if k not in order:
+                    order.append(k)
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(dump({"machine": machine_key, "set": set_key, "entries": {e: merged[e] for e in ENTRY_POINTS if e in merged}}), encoding="utf-8", newline="\n")
+            path.write_text(dump({"machine": machine_key, "set": set_key, "entries": {k: merged[k] for k in order}}), encoding="utf-8", newline="\n")
             return
         self.assertIsNotNone(want, f"no golden file {path}: run with STRATA_SNAPSHOT_UPDATE=1 and review the new file")
         for entry, got in got_entries.items():
             with self.subTest(machine=machine_key, set=set_key, entry=entry):
                 self.assertNotIn("failed", got, f"{machine_key}/{set_key}/{entry} could not be driven: {got.get('failed')}")
-                if want["entries"].get(entry) != got:
-                    self.fail(f"\n{machine_key} / {set_key} / {entry}: what the engine would be started with changed.\n"
-                              + readable_diff(want["entries"].get(entry, {}), got, f"{machine_key}/{set_key}/{entry}")
+                exp = want_entry(want["entries"], entry, tag)
+                if exp != got:
+                    self.fail(f"\n{machine_key} / {set_key} / {entry} ({tag}): what the engine would be started with changed.\n"
+                              + readable_diff(exp or {}, got, f"{machine_key}/{set_key}/{entry} ({tag})")
                               + "\nIf the change is intended: STRATA_SNAPSHOT_UPDATE=1 python -m pytest tests/snapshot, then review the golden/ diff.")
 
     def test_every_golden_file_belongs_to_the_matrix(self):
