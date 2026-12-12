@@ -778,7 +778,10 @@ def check_invariants(repo):
 
 
 def self_test():
-    """P1561: the vocabulary parser, and the fallback lists, on fixtures -- no production files."""
+    """P1561: the vocabulary parser, and the fallback lists, on fixtures -- no production files.
+    P1565: and the two answers T3 gives for the same difference (strict at deploy, WARN standing)."""
+    import tempfile
+
     help_text = """strata generate --pack DIR --tokens LIST [options]
 
   --pack DIR           the pack directory
@@ -806,6 +809,35 @@ def self_test():
     for want in ("--conversation-cache-slots", "--conversation-cache-min-tokens"):
         if want not in VALUE_FLAGS or want not in INTS:
             print("SELF-TEST: fallback lists do not know %s" % want)
+            ok = False
+
+    # --- P1565: the same baseline..HEAD difference, asked two ways -------------------------------
+    with tempfile.TemporaryDirectory(prefix="gate-t3-") as tmp:
+        def git(*a):
+            return subprocess.run(["git", "-C", tmp] + list(a), capture_output=True, text=True)
+        env = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        git("init", "-q")
+        os.makedirs(os.path.join(tmp, "engine", "src"), exist_ok=True)
+        os.makedirs(os.path.join(tmp, "docs"), exist_ok=True)
+        open(os.path.join(tmp, "engine", "src", "a.cu"), "w").write("a\n")
+        git(*env, "add", "-A")
+        git(*env, "commit", "-q", "-m", "a")
+        base = git("rev-parse", "HEAD").stdout.strip()
+        git("tag", "mi50-test", base)
+        open(os.path.join(tmp, "engine", "src", "b.cu"), "w").write("b\n")
+        git(*env, "add", "-A")
+        git(*env, "commit", "-q", "-m", "b -- engine")
+        head = git("rev-parse", "HEAD").stdout.strip()
+        standing = prov3_verdict(tmp, "mi50-test", baseline=base, head=head)
+        strict = prov3_verdict(tmp, "mi50-test", baseline=base, head=head, strict_tree=True)
+        if not any(st == WARN for st, _n, _d in standing):
+            print("SELF-TEST: standing state should WARN on an engine difference, got %r" % (standing,))
+            ok = False
+        if not any(st == FAIL for st, _n, _d in strict):
+            print("SELF-TEST: at deploy time the same difference must FAIL, got %r" % (strict,))
+            ok = False
+        if any(st == FAIL for st, _n, _d in standing):
+            print("SELF-TEST: standing state must not FAIL on its own normal state, got %r" % (standing,))
             ok = False
     print("GATE SELF-TEST: %s" % ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
