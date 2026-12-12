@@ -86,12 +86,21 @@ def ledger_ids(path):
 
 
 def reply_files(roots):
+    """Round ids that left something under albus/.
+
+    W1360: this used to accept any *name* matching w####, so my own scratch files -- albus/w1360.bundle,
+    a git bundle shipped to 166 -- invented a round that then "had evidence but no row", and the fix I
+    reached for was to add a matrix row for a file.  Only a directory counts: a round leaves a directory
+    of artefacts, and a loose file in albus/ is either a transfer or a mistake, never a round.
+    """
     ids = set()
     for r in roots:
         d = os.path.join(r, "albus")
         if not os.path.isdir(d):
             continue
         for name in os.listdir(d):
+            if not os.path.isdir(os.path.join(d, name)):
+                continue
             m = re.match(r"[wW]0*(\d{3,4})", name)
             if m and 100 <= int(m.group(1)) < 7000:
                 ids.add("W%d" % int(m.group(1)))
@@ -177,6 +186,9 @@ def self_test():
         case("an unknown kind fails", "A2 W1099" in txt, txt)
         case("a FULL_ROUND with no ledger row fails", "A2 W1073" in txt, txt)
         case("a reply file with no matrix row fails", "A3 W1074" in txt, txt)
+        open(os.path.join(repo2, "albus", "w1076.bundle"), "w").write("x")
+        _r2, _l2, f2, _f2, _w2, _u2 = audit(m, [repo2], led, 1072)
+        case("a loose file named like a round is not a round", "W1076" not in f2, str(sorted(f2))[:200])
         _, _, _, f2, _, un2 = audit(m, [repo2], led, 1072, allow_missing_anchors=True)
         case("with --allow-missing-anchors a missing anchor is UNVERIFIABLE, not a pass",
              any(x.startswith("A1 W1073") for x in un2) and not any(x.startswith("A1 W1073") for x in f2),
