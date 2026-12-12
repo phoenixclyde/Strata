@@ -153,6 +153,16 @@ def ci():
         print("  " + ep.stdout.strip().splitlines()[-1])
     # W1349/P1567: `rollback --last` used to take `tail -2 | head -1`, so a ledger that lists the
     # running binary twice made it restart production into the same binary and call that a rollback.
+    # W1353/P1574: the guard audit.  It existed since W1263 to stop "this guard never fires on gfx906" from coming
+    # back, but its --engine default pointed outside the repo and nothing called it, so for five weeks its answer was
+    # "no engine tree" and rc 2 -- and 253 new guards of that shape landed unwatched (W1352).  It reads the tree now,
+    # its baseline was re-frozen after a triage that is reproducible with --triage, and this is the call that keeps it
+    # from rotting again.
+    bg = run([PY, str(HERE / "backend_guard_audit.py")])
+    if bg.returncode != 0:
+        fails.append("backend_guard_audit: " + (bg.stdout + bg.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + bg.stdout.strip().splitlines()[-1])
     rt = run([PY, str(HERE / "rollback_target.py"), "--self-test"])
     if rt.returncode != 0:
         fails.append("rollback_target.py --self-test: " + (rt.stdout + rt.stderr).strip().replace("\n", " | "))

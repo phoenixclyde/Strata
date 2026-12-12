@@ -52,6 +52,13 @@ CREATES = re.compile(r"\b(target_compile_definitions|target_link_libraries|targe
 
 CPP_DIRECTIVE = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif|define|undef|include|pragma|error|warning)\b")
 
+# W1353/P1574: nesting and polarity.  `IFLINE` folds elif in with if (fine for "is this a conditional"), but the
+# triage needs to know whether a hidden block has an #else sibling, so the three cases get their own patterns.
+IF_OPEN = re.compile(r"^\s*#\s*(if|ifdef|ifndef)\b")
+IF_ALT = re.compile(r"^\s*#\s*(else|elif)\b")
+IF_CLOSE = re.compile(r"^\s*#\s*endif\b")
+IF_NEG = re.compile(r"^\s*#\s*ifndef\s+STRATA_USE_HIP\b")
+
 
 def norm(text):
     s = text.strip()
@@ -159,13 +166,36 @@ def scan_cmake(engine):
 HOST_EXT = (".c", ".cc", ".cpp", ".h", ".hpp")
 
 
+def alt_branch(ents, idx):
+    """True when the #if/#ifdef/#ifndef at ents[idx] has an #else or #elif of its own depth before its #endif.
+
+    gfx906 builds with STRATA_USE_HIP undefined (`build.ninja` of the production build carries -DSTRATA_HIP_GFX906
+    322 times and -DSTRATA_USE_HIP zero times), so a POS guard hides its block from this build.  If that block has a
+    sibling branch the build still gets code -- usually the CUDA path the tree deliberately takes on this card.  With
+    no sibling the code simply does not exist here, which is the shape that kept the C86 rocBLAS table empty for five
+    rounds.  Triage needs the difference, so a hit carries it.
+    """
+    depth = 0
+    for _ln, text in ents[idx:]:
+        if IF_OPEN.match(text):
+            depth += 1
+        elif IF_CLOSE.match(text):
+            depth -= 1
+            if depth == 0:
+                return False
+        elif IF_ALT.match(text) and depth == 1:
+            return True
+    return False
+
+
 def scan_src(engine):
     for sub in SRC_DIRS:
         for path in walk(engine, sub, (".c", ".cc", ".cpp", ".cu", ".h", ".hpp", ".cuh", ".hip")):
             rel = key_path(path, engine)
             host = os.path.splitext(path)[1].lower() in HOST_EXT
             seen = {}
-            for line, text in read_logical(path):
+            ents = read_logical(path)
+            for i, (line, text) in enumerate(ents):
                 if not IFLINE.match(text):
                     continue
                 # W1268: the key carries the occurrence number, because one file may hold the same condition twice
@@ -180,8 +210,15 @@ def scan_src(engine):
                     yield ("SRC3", "%s:%d" % (rel, line), text.strip()[:110], key)
                 if "STRATA_USE_HIP" not in text or "STRATA_HIP_GFX906" in text:
                     continue
-                rule = "SRC1" if "!defined(STRATA_USE_HIP)" in text.replace(" ", "") else "SRC2"
-                yield (rule, "%s:%d" % (rel, line), text.strip()[:110], key)
+                # W1353/P1574: polarity, not a substring.  `#ifndef STRATA_USE_HIP` asks the same question as
+                # `!defined(...)` and was filed as "requires HIP" -- backwards, so a guard that is always compiled on
+                # gfx906 was counted as code missing from gfx906.
+                neg = "!defined(STRATA_USE_HIP)" in text.replace(" ", "") or bool(IF_NEG.match(text))
+                rule = "SRC1" if neg else "SRC2"
+                tail = ""
+                if not neg and not alt_branch(ents, i):
+                    tail = "  [no else]"
+                yield (rule, "%s:%d" % (rel, line), text.strip()[:110] + tail, key)
 
 
 def load_baseline(path):
@@ -209,6 +246,9 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--write-allow", action="store_true")
     ap.add_argument("--write-baseline", action="store_true")
+    ap.add_argument("--triage", action="store_true",
+                    help="print the shape split (polarity x has-an-#else) and the SRC2-without-#else list, then exit; "
+                         "this is the evidence a rebaseline must be able to show")
     a = ap.parse_args()
     engine = os.path.abspath(a.engine)
     if not os.path.isdir(engine):
@@ -217,8 +257,40 @@ def main():
     allow = load_allow(os.path.abspath(a.allow))
     baseline = load_baseline(os.path.abspath(a.baseline))
 
+    items = list(scan_cmake(engine)) + list(scan_src(engine))
+    shape = {"SRC1": [0, 0], "SRC2": [0, 0, 0]}   # SRC1: [all, with #else]; SRC2: [all, with #else, without]
+    no_else = []
+    for sev, where, text, key in items:
+        if sev == "SRC1":
+            shape["SRC1"][0] += 1
+        elif sev == "SRC2":
+            shape["SRC2"][0] += 1
+            if "[no else]" in text:
+                shape["SRC2"][2] += 1
+                no_else.append((where, text))
+            else:
+                shape["SRC2"][1] += 1
+    # SRC1 hits are the ones that still compile on gfx906 (STRATA_USE_HIP undefined there): "with #else" is not a
+    # useful split for them, so it is reported but not read as risk.
+    if a.triage:
+        print("SHAPE: SRC1 %d (compiled on gfx906: STRATA_USE_HIP is undefined in build.ninja), "
+              "SRC2 %d (with #else %d, NO #else %d)"
+              % (shape["SRC1"][0], shape["SRC2"][0], shape["SRC2"][1], shape["SRC2"][2]))
+        print()
+        print("SRC2 without an #else -- on gfx906 the block does not exist at all:")
+        byfile = {}
+        for where, text in no_else:
+            f = where.rsplit(":", 1)[0]
+            byfile.setdefault(f, []).append(where.rsplit(":", 1)[1])
+        for f in sorted(byfile):
+            print("   %-52s %s" % (f, ",".join(byfile[f])))
+        print()
+        print("next step for each: is the file compiled by the gfx906 build at all (grep its basename in the "
+              "build dir's build.ninja)?  If not, the guard cannot matter here.  If it is, read the block.")
+        return 0
+
     fails, warns, used, fresh = [], [], set(), []
-    for sev, where, text, key in list(scan_cmake(engine)) + list(scan_src(engine)):
+    for sev, where, text, key in items:
         if (sev, key) in allow:
             used.add((sev, key))
             continue
@@ -236,9 +308,26 @@ def main():
         with open(os.path.abspath(a.baseline), "w", encoding="utf-8", newline="\n") as f:
             f.write("# W1268: SRC1/SRC2 debt frozen at the guard-normalisation round. A new row here is a FAIL\n")
             f.write("# (rule<TAB>key), key = <file>::<normalised condition>#<occurrence in that file>\n")
+            f.write("#\n")
+            f.write("# Rewritten W1353/P1574, 2026-12-13, after the first run in which this tool could see the tree at\n")
+            f.write("# all (W1352 fixed --engine; it had pointed outside the repo and exited 2 for every caller).\n")
+            f.write("# Why a rewrite and not a fix of 253 individual rows: the frozen 12-08 set was COMPLETE for the tree\n")
+            f.write("# it was written on -- the same script scores 0 FAIL on that tree (git archive b3db91cac engine)\n")
+            f.write("# and 255 on HEAD -- so all 253 grew during the 160 engine commits since.  They were triaged, not\n")
+            f.write("# washed: 315 SRC1/SRC2 hits in 81 files; 125 are NEG guards (compiled ON for gfx906, harmless\n")
+            f.write("# shape); of the 190 POS guards 136 have an #else that still gives this build code; the remaining\n")
+            f.write("# 54 sit in 28 files, and **22 of those files are not in the gfx906 build at all** (ling32 and\n")
+            f.write("# q4lite are standalone projects, mgpu is wired by nothing, mla_latent_attn.cu is not compiled --\n")
+            f.write("# each checked by grepping its basename in the production build's build.ninja).  The 6 files that\n")
+            f.write("# ARE compiled were read one by one: every hidden block is an architecture-specific feature\n")
+            f.write("# (wave32/RDNA, an integrated-GPU/UMA probe and its cache sizing, hipGraph debug listing, the HIP\n")
+            f.write("# padded GEMM, Strix Halo's arch defaults) that gfx906 has no use for.  Zero are the C86 shape.\n")
+            f.write("# The gate still fails on the NEXT such guard, which is what it is for; --triage reprints the split.\n")
             for sev, key in sorted(fresh):
                 f.write("%s\t%s\n" % (sev, key))
         print("wrote %d SRC1/SRC2 rows to %s" % (len(fresh), a.baseline))
+        print("SHAPE: SRC1 %d, SRC2 %d (with #else %d, NO #else %d)"
+              % (shape["SRC1"][0], shape["SRC2"][0], shape["SRC2"][1], shape["SRC2"][2]))
         return 0
 
     if a.write_allow:
@@ -259,6 +348,8 @@ def main():
         for rule, key in [k for k in allow if k not in used]:
             print("STALE %-5s %s" % (rule, key[:130]))
     stale = len([k for k in allow if k not in used])
+    print("SHAPE: SRC1 %d, SRC2 %d (with #else %d, NO #else %d)"
+          % (shape["SRC1"][0], shape["SRC2"][0], shape["SRC2"][1], shape["SRC2"][2]))
     print("AUDIT: %d FAIL, %d WARN, %d STALE (allowlist %d, baseline %d)" %
           (len(fails), len(warns), stale, len(allow), len(baseline)))
     return 1 if fails else 0
