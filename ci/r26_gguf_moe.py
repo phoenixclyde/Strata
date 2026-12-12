@@ -9,14 +9,21 @@ Only the header is touched; the 4 shards are never read in full. What we need:
 import struct
 import sys
 
-P = ("/models/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-GGUF/"
-     "unsloth-UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf")
+# W1353/P1578: this used to be a hard-coded 166-side path, so running this tool with no arguments started a real read
+# of a file that exists on exactly one machine and died with FileNotFoundError -- a tool answering a question nobody
+# asked.  The shard is an argument now (see main).
 
 SCALAR = {0: ("<B", 1), 1: ("<b", 1), 2: ("<H", 2), 3: ("<h", 2), 4: ("<I", 4),
           5: ("<i", 4), 6: ("<f", 4), 7: ("<?", 1), 10: ("<Q", 8), 11: ("<q", 8), 12: ("<d", 8)}
 
 
-def main():
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        print()
+        print("usage: python3 ci/r26_gguf_moe.py <shard-00001-of-NN.gguf>")
+        return 0 if argv else 2
+    P = argv[0]
     f = open(P, "rb")
     assert f.read(4) == b"GGUF", "not gguf"
     ver, = struct.unpack("<I", f.read(4))
@@ -90,4 +97,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

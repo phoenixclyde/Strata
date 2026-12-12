@@ -50,7 +50,15 @@ LINE_REQ = [
 ]
 
 
-def main(path):
+def main(argv):
+    # W1353/P1578: `report_lint.py --help` opened a file literally named "--help" and died with a traceback, so a
+    # mistyped path and a broken tool looked the same.  Usage is a question with an answer now.
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        print()
+        print("usage: python ci/report_lint.py <report.md>   (exit 0 = 全字段齐备, 1 = 有缺项)")
+        return 0 if argv else 2
+    path = argv[0]
     text = open(path, encoding="utf-8").read()
     flat = re.sub(r"[ \t]+", " ", text)
     fails = []
@@ -98,4 +106,4 @@ def main(path):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "report.md"))
+    sys.exit(main(sys.argv[1:]))

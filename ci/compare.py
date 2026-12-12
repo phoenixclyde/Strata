@@ -27,8 +27,16 @@ def load(name):
 
 
 def main():
+    # W1353/P1578: `raise SystemExit(__doc__)` exits 1 for BOTH "--help" and "no arguments", so a usage answer and a
+    # usage error were indistinguishable and "--help" read as a failed comparison.
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print(__doc__.strip())
+        return 0
     if len(sys.argv) < 3:
-        raise SystemExit(__doc__)
+        print(__doc__.strip())
+        print()
+        print("usage: compare.py <run_a.json|run_id> <run_b.json|run_id> [--by tok_s]")
+        return 2
     key = "tok_s"
     if "--by" in sys.argv:
         key = sys.argv[sys.argv.index("--by") + 1]

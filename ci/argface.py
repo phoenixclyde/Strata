@@ -266,6 +266,11 @@ def selftest():
 
 
 def main(argv):
+    if "-h" in argv or "--help" in argv:
+        # W1353/P1578: `--help` used to fall through to "取数失败" and exit 2, so the tool could not be asked how to
+        # be used -- and a tool that cannot say that is a tool people stop asking.
+        print(__doc__.strip())
+        return 0
     if "--selftest" in argv:
         return selftest()
     if "--live" in argv:
