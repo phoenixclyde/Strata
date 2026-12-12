@@ -1,0 +1,22 @@
+name: Probe ISA
+# W1351/P1569 diagnostic only: the 4-row parity test's eight AVX-512 kernels can only be compared on a CPU with
+# AVX-512, and neither this project's two boxes has one. This job asks the question the gate cannot answer from
+# here -- does the hosted runner have it? -- and is deleted once the answer is recorded.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: What instruction sets does this runner have
+        run: |
+          set -x
+          lscpu | head -20
+          echo "--- flags of interest ---"
+          for f in avx2 fma f16c avx512f avx512dq avx512bw avx512vl avx512_vnni; do
+            if grep -qw "$f" /proc/cpuinfo; then echo "$f yes"; else echo "$f NO"; fi
+          done
+          echo "--- model ---"
+          grep -m1 "model name" /proc/cpuinfo
