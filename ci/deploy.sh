@@ -120,10 +120,12 @@ if [ -n "$PTR_BUILD" ]; then
 fi
 git -C "$REPO" merge-base --is-ancestor "$BASELINE" "$HEAD_SHA" \
   || fail "release baseline ${BASELINE:0:10} is not an ancestor of HEAD ${HEAD_SHA:0:10}"
-ENGINE_HITS=$(git -C "$REPO" diff --name-only "$BASELINE..$HEAD_SHA" \
-  | grep -vE '^(ci/|docs/|serve/|tools/|tests/|bench/|history/|albus/|\.workbuddy/|\.github/|assets/)' \
-  | grep -vE '^[^/]+\.(md|txt|bat|gitignore|gitattributes)$' || true)
-[ -z "$ENGINE_HITS" ] || fail "engine paths changed between release baseline and HEAD: $ENGINE_HITS"
+# W1348/P1564: this was a second, hand-kept copy of "which paths can move the binary" (gate.py had
+# the first).  Both were missing `app/`: a commit touching only the Tauri shell and the Node host
+# made step 2 refuse a deploy that could not possibly change the engine.  One rule, one file now.
+ENGINE_HITS=$(python3 "$HERE/engine_paths.py" --repo "$REPO" --base "$BASELINE" --head "$HEAD_SHA") \
+  || fail "engine_paths.py could not read the diff $BASELINE..$HEAD_SHA -- cannot show this change leaves the engine alone"
+[ -z "$ENGINE_HITS" ] || fail "engine paths changed between release baseline and HEAD: $(echo "$ENGINE_HITS" | tr '\n' ' ')"
 TAG=$(git -C "$REPO" describe --exact-match --match "${TAG_PREFIX}*" "$BASELINE" 2>/dev/null || true)
 echo "HEAD    = ${HEAD_SHA:0:10}"
 echo "baseline= ${BASELINE:0:10}  (RELEASE_BASELINE_SHA)"

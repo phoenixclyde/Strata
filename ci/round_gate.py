@@ -144,6 +144,13 @@ def ci():
         fails.append("gate.py --self-test: " + (gt.stdout + gt.stderr).strip().replace("\n", " | "))
     else:
         print("  " + gt.stdout.strip().splitlines()[-1])
+    # W1348/P1564: "which paths can move the binary" is one rule used by prov/3 and by deploy.sh
+    # step 2.  It had two hand copies, both blind to `app/`.  The self-test pins the class.
+    ep = run([PY, str(HERE / "engine_paths.py"), "--self-test"])
+    if ep.returncode != 0:
+        fails.append("engine_paths.py --self-test: " + (ep.stdout + ep.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + ep.stdout.strip().splitlines()[-1])
     # W1344/P1550: D9 (engine provenance) and its writer had no caller in this gate, which is
     # the same shape as D22's dead exemption and pipeline_lint's uncalled self-test: a rule that
     # only exists in the file that defines it.  Both directions are pinned here.

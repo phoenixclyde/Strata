@@ -505,21 +505,11 @@ def release_baseline(repo):
     return ""
 
 
-NON_ENGINE_PREFIXES = ("ci/", "docs/", "serve/", "tools/", "tests/", "bench/",
-                       "history/", "albus/", ".workbuddy/", ".github/", "assets/")
-NON_ENGINE_ROOT_SUFFIX = (".md", ".txt", ".bat", ".gitignore", ".gitattributes")
-ENGINE_FILES = ("CMakeLists.txt", "CMakePresets.json", "Makefile", "Dockerfile")
-
-
-def is_engine_path(p):
-    """Fail-closed: anything not explicitly non-engine counts as an engine path."""
-    if p in ENGINE_FILES:
-        return True
-    if p.startswith(NON_ENGINE_PREFIXES):
-        return False
-    if "/" not in p:
-        return not p.endswith(NON_ENGINE_ROOT_SUFFIX)
-    return True
+# W1348/P1564: this rule had two hand copies -- these constants, and the `grep -vE` in deploy.sh
+# step 2 -- and both were missing `app/`, so a commit that only touched the Tauri shell and the Node
+# host still read as "the binary no longer represents HEAD". One rule, one implementation.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from engine_paths import is_engine_path  # noqa: E402
 
 
 def _git_out(repo, *args):
