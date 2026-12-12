@@ -171,6 +171,15 @@ def ci():
         fails.append("backend_guard_audit: " + (bg.stdout + bg.stderr).strip().replace("\n", " | ")[-400:])
     else:
         print("  " + bg.stdout.strip().splitlines()[-1])
+    # W1355: a test source that no build file names is a test nobody runs.  The W1352 audit counted 56 of them
+    # with a plain filename grep, which was wrong both ways (a CMake macro that spells `${_tests_dir}/${name}.cpp`
+    # looks unreferenced; an unquoted file(GLOB) hides its own directory).  The tool answers with build files only,
+    # and fails on any orphan that is not in ci/TEST_INVENTORY_ALLOW.tsv with a written reason.
+    ti = run([PY, str(HERE / "test_inventory.py")])
+    if ti.returncode != 0:
+        fails.append("test_inventory: " + (ti.stdout + ti.stderr).strip().replace("\n", " | ")[-500:])
+    else:
+        print("  " + ti.stdout.strip().splitlines()[-1])
     rt = run([PY, str(HERE / "rollback_target.py"), "--self-test"])
     if rt.returncode != 0:
         fails.append("rollback_target.py --self-test: " + (rt.stdout + rt.stderr).strip().replace("\n", " | "))
