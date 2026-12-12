@@ -251,13 +251,21 @@ def main():
                          "this is the evidence a rebaseline must be able to show")
     a = ap.parse_args()
     engine = os.path.abspath(a.engine)
-    if not os.path.isdir(engine):
+    if not os.path.isdir(engine) or not os.path.exists(os.path.join(engine, "CMakeLists.txt")):
+        # W1353: a directory without the engine's top-level CMakeLists.txt is not an engine tree; say so instead of
+        # dying inside read_logical with FileNotFoundError.
         print("no engine tree at %s" % engine)
         return 2
     allow = load_allow(os.path.abspath(a.allow))
     baseline = load_baseline(os.path.abspath(a.baseline))
 
     items = list(scan_cmake(engine)) + list(scan_src(engine))
+    # W1353: a scan that read nothing must never say PASS.  Found the hard way: a negative-control copy of the tree
+    # placed under `albus/` was skipped wholesale by walk(), and the tool answered "0 FAIL, 12 STALE" about a
+    # directory it never opened -- the same shape as the broken --engine default this tool is recovering from.
+    if not items:
+        print("no backend guard was scanned under %s -- an empty scan is not a pass" % engine)
+        return 2
     shape = {"SRC1": [0, 0], "SRC2": [0, 0, 0]}   # SRC1: [all, with #else]; SRC2: [all, with #else, without]
     no_else = []
     for sev, where, text, key in items:
