@@ -1,0 +1,28 @@
+# 项目审计覆盖面 — 每一行是一个**面**，不是一个工具。
+# 字段：axis(面)	surface(被审的东西)	checker(判据工具，可多选)	host(github/166/host)	status(covered/partial/none)	evidence(最近一次实测证据)	note
+# 纪律：status=none 或 partial 的行必须在台账里有编号（note 写编号），否则 ci/audit_coverage.py 会红。
+axis	surface	checker	host	status	evidence	note
+生产	容器/引擎/config/健康/显存	ci/deploy_gate.py ci/gate_receipt.py	166	covered	W1356 round_gate --status PASS；四表第 1 张	每轮现场取值，八轮 StartedAt 不变
+生产	装机许可（D1..D9）	ci/deploy_gate.py tools/packaging/engine_prov.py	166	covered	52/52 自测	P1550 的 sidecar 溯源
+配置面	register→config 一致性	ci/ledger_check.py ci/cfg_apply.py	166	covered	LEDGER_CHECK PASS 1610 行	P1328 单一来源
+台账结构	行/字段/引用/总量	ci/ledger_check.py	166	covered	1610 rows, C1-C5 全过	不校验 DONE 的**真值** ⇒ P1589
+台账真值	1570 条 DONE 是否真做完	（无）	-	none	-	ref 能打开 ≠ 事做完；需要「每条 DONE 的验收判据」⇒ P1589
+代码面	引擎守卫宏/极性	ci/backend_guard_audit.py	166	covered	0 FAIL 125 WARN 0 STALE（两机一致）	W1355 修 albus 子串
+代码面	引擎路径白名单	ci/engine_paths.py	166	covered	21 夹具	W1353
+代码面	构建产物/死块	ci/repack_ab/verify.py ci/bundle_budget	166	covered	VERIFY PASS 6 组	-
+代码面	隔离后端编译	.github/workflows/backends.yml	github	covered	success	只编不跑
+代码面	ISA 内核守卫	tools/check_isa_guard.py	github	covered	Checks 内	-
+数值面	KL/top-1 门	ci/compare.py ci/argface.py	166	covered	ARGFACE 15/15	P1136 打印精度仍开着
+数值面	量化质量三臂	skills/strata-quant-quality-gate	166	covered	手动执行	按需，不是每轮
+轮次面	每轮是否留下它宣称的东西	ci/rounds_audit.py tools/audit_round_evidence.py	166	covered	1002 回复 96.4% 四通道 + 276 行矩阵 PASS	W1356；A1 在 166 有 216 行不可验
+上游面	与上游主线的距离/重叠	ci/upstream_gap.py	166	covered	**behind 156 / shared 20**（upstream 7db50583b，ref 4 天）	P1588：四表口径改双数（对 tag + 对 tip）
+文档面	docs/README 的**声称**是否成立	.github/workflows/docs.yml	github	partial	只验链接与页面存在	声称与代码行为未逐条核 ⇒ P1590
+终端面	terminal/ Python 测试与 setup 流程	.github/workflows/check.yml	github	covered	Checks 16/16 success	我只读 CI 结论，没自己审过断言
+桌面面	app/desktop 构建与 UI 流程	.github/workflows/desktop-gate.yml	github	covered	success	同上：未审断言内容
+CI 面	门是否真的会被触发	ci/ci_wiring.py	166	covered	required=10 opt_in=9	W1326
+CI 面	闸门仓镜像是否跟上推送	（无）	166	none	W1355 落后 18 个提交	P1583 待做：自动刷新
+资产面	二进制/镜像/备份是否有主	（一次性脚本）	host	partial	70 个无引用 3.0 GB	P1581 待口令
+中间产物面	albus/ 4.1 GB 是否可复算	（无）	host	none	450 个轮次目录	P1591：无保留策略/无索引
+证据链面	每个断言的出处	ci/ledger_check.py	166	covered	P913 六类判据；C4 判 ref 可开	解不出的是 598 行无 ref
+代码面	测试源是否接入构建	ci/test_inventory.py	166	covered	624 源：332 built / 21 glob / 32 允许孤儿	W1355 立；13 夹具
+覆盖面	本表自身是否可校验	ci/audit_coverage.py	166	covered	23 面 17 covered / 2 partial / 4 none	P1592 立

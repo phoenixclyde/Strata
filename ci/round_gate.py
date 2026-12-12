@@ -111,6 +111,23 @@ def ci():
     else:
         print("  " + re_.stdout.strip().splitlines()[-1])
     print("  ROUND_EVIDENCE: SKIP (needs deploy/ROUND_INTEGRITY.tsv; run with --status on 166)")
+    # W1357: every four-section report quoted "落后 0" -- measured against our own base tag, while the same
+    # tree was 156 commits behind upstream's tip.  Two true numbers, one of them printed.  The tool prints both,
+    # and warns when the ref is our base tag (never fetched) or older than two days.
+    ug = run([PY, str(HERE / "upstream_gap.py"), "--self-test"])
+    if ug.returncode != 0:
+        fails.append("upstream_gap --self-test: " + (ug.stdout + ug.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + ug.stdout.strip().splitlines()[-1])
+    print("  UPSTREAM_GAP: SKIP (no upstream ref on a runner; run with --status on 166)")
+    # W1357: "did the audit cover the whole project" was answered in prose three times and the prose was wrong
+    # every time.  ci/AUDIT_COVERAGE.tsv is the answer as a table, and this validates the table: every covered
+    # face's checker must exist and be named somewhere that runs, and every uncovered face must carry an id.
+    ac = run([PY, str(HERE / "audit_coverage.py")])
+    if ac.returncode != 0:
+        fails.append("audit_coverage: " + (ac.stdout + ac.stderr).strip().replace("\n", " | ")[-500:])
+    else:
+        print("  " + [l for l in ac.stdout.strip().splitlines() if l.startswith("AUDIT_COVERAGE")][-1])
     # W1326: a workflow whose on.push.branches names a branch this fork does not have never runs
     # and never says so.  Four of them were written upstream for `main`; measured 2026-12-09,
     # "Checks" and "Backend compile checks" had ZERO runs ever.  The register makes "must fire on
@@ -352,6 +369,11 @@ def status():
         print("  " + lr.stdout.strip().splitlines()[-1])
     # W1356: the round-evidence matrix, read by the consumer that this round finally wrote.  Runs here
     # because both the matrix and the anchors live on the deploy host; the SKIP in --ci is honest about that.
+    ugg = run([PY, str(HERE / "upstream_gap.py"), "--root", _src])
+    if ugg.returncode != 0:
+        fails.append("upstream_gap: " + (ugg.stdout + ugg.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + ugg.stdout.strip().splitlines()[-1])
     ev = run([PY, str(ROOT / "tools" / "audit_round_evidence.py"),
               "--matrix", str(dep / "ROUND_INTEGRITY.tsv"), "--ledger", led,
               "--root", _src, "--root", str(dep.parent),
