@@ -64,8 +64,50 @@ def ssh(host, script, timeout=180):
             p.stderr.decode("utf-8", "replace").strip())
 
 
-def ask_mirror(host, mirror, user, branch, sha=None):
+def local_mode(mirror, user):
+    """W1358: is the mirror on THIS host?  Returns 'plain', 'sudo' or None.
+
+    The 166 box *is* the GPU host: the mirror is at /home/ghrunner/mirror/Strata.git, owned by the
+    runner account, and albus is in the sudo group.  Going out through ssh to reach a path that is
+    on the same disk is how --check kept answering rc=2 ("not checkable from this host") on the one
+    host where the answer was sitting right there -- and a check that cannot answer is read as a
+    pass by every hook that calls it.
+    """
+    rc, _, _ = git("-C", mirror, "rev-parse", "--git-dir")
+    if rc == 0:
+        return "plain"
+    p = subprocess.run(["sudo", "-n", "-u", user, "git", "-C", mirror, "rev-parse", "--git-dir"],
+                       capture_output=True, text=True, timeout=60)
+    if p.returncode == 0:
+        return "sudo"
+    return None
+
+
+def local_run(mode, mirror, user, *args, timeout=900):
+    cmd = ["git", "-C", mirror] + list(args)
+    if mode == "sudo":
+        cmd = ["sudo", "-n", "-u", user] + cmd
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+
+
+def ask_local(mode, mirror, user, branch, sha=None):
+    head = "none"
+    p = local_run(mode, mirror, user, "rev-parse", "--verify", "refs/heads/%s" % branch, timeout=120)
+    if p.returncode == 0:
+        head = p.stdout.strip()
+    contains = None
+    if sha:
+        a = local_run(mode, mirror, user, "cat-file", "-e", "%s^{commit}" % sha, timeout=120)
+        b = local_run(mode, mirror, user, "merge-base", "--is-ancestor", sha,
+                      "refs/heads/%s" % branch, timeout=120)
+        contains = (a.returncode == 0 and b.returncode == 0)
+    return head, contains, ""
+
+
+def ask_mirror(host, mirror, user, branch, sha=None, mode=None):
     """Return (head, contains) for the mirror's branch. contains is None without sha."""
+    if mode:
+        return ask_local(mode, mirror, user, branch, sha)
     q = 'git -C %s rev-parse --verify refs/heads/%s 2>/dev/null || echo none' % (mirror, branch)
     if sha:
         q += '\ngit -C %s cat-file -e %s^{commit} 2>/dev/null && echo HAVE_OBJ || echo NO_OBJ' % (mirror, sha)
@@ -82,6 +124,52 @@ def ask_mirror(host, mirror, user, branch, sha=None):
     return head, contains, err
 
 
+def self_test():
+    """No fixtures existed here, so 'the mirror is fine' was never tested either way."""
+    import tempfile
+    n = [0, 0]
+
+    def case(name, cond, detail=""):
+        n[0] += 1
+        if cond:
+            n[1] += 1
+            print("  ok   %s" % name)
+        else:
+            print("  FAIL %s %s" % (name, detail))
+
+    tmp = tempfile.mkdtemp(prefix="mirror_st_")
+    bare = os.path.join(tmp, "m.git")
+    src = os.path.join(tmp, "src")
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
+    os.makedirs(src)
+    for cmd in (["git", "init", "-q", "-b", "b", "."],):
+        subprocess.run(cmd, cwd=src, check=True)
+    open(os.path.join(src, "f"), "w").write("1\n")
+    for cmd in (["git", "add", "f"], ["git", "commit", "-qm", "one"]):
+        subprocess.run(cmd, cwd=src, env=env, check=True, capture_output=True)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=src, capture_output=True,
+                          text=True).stdout.strip()
+    subprocess.run(["git", "-C", bare, "fetch", "-q", src, "b:b"], check=True)
+    case("local_mode finds a mirror on this host", local_mode(bare, "nobody") == "plain")
+    case("local_mode gives up on a path that is not a repo",
+         local_mode(os.path.join(tmp, "nope.git"), "no-such-user-xyz") is None)
+    h, c, _ = ask_local("plain", bare, "x", "b", head)
+    case("ask_local reports the branch tip", h == head and c is True, "%r/%r" % (h[:9], c))
+    h2, _, _ = ask_local("plain", bare, "x", "absent-branch")
+    case("ask_local says none for a branch the mirror lacks", h2 == "none", repr(h2))
+    # a stale case: the mirror is one commit behind, and that must read as STALE, not OK
+    open(os.path.join(src, "f"), "w").write("2\n")
+    subprocess.run(["git", "commit", "-qam", "two"], cwd=src, env=env, check=True)
+    new = subprocess.run(["git", "rev-parse", "HEAD"], cwd=src, capture_output=True,
+                         text=True).stdout.strip()
+    h3, c3, _ = ask_local("plain", bare, "x", "b", new)
+    case("a mirror behind the branch reads as not-containing it", h3 == head and c3 is False)
+    print("SELFTEST: %d/%d cases pass" % (n[1], n[0]))
+    return 0 if n[1] == n[0] else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--host", default=DEF_HOST)
@@ -91,12 +179,22 @@ def main():
     ap.add_argument("--sha", default=None,
                     help="optional: also require this commit to be on the branch (default: the branch tip)")
     ap.add_argument("--check", action="store_true", help="read only (default)")
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--no-local", action="store_true",
+                    help="force the ssh path even when the mirror is on this host (for the main box, "
+                         "which reaches the mirror over ssh)")
     ap.add_argument("--apply", action="store_true", help="ship the missing objects")
     a = ap.parse_args()
     if not a.apply:
         a.check = True
 
-    for exe in ("git", "ssh", "scp"):
+    if a.self_test:
+        return self_test()
+    mode = None if a.no_local else local_mode(a.mirror, a.user)
+    if mode:
+        print("MIRROR: the mirror is on this host -- reading it %s, not over ssh"
+              % ("directly" if mode == "plain" else "as " + a.user))
+    for exe in (("git",) if mode else ("git", "ssh", "scp")):
         if not shutil.which(exe):
             print("MIRROR: FAIL no %s on PATH" % exe)
             return 2
@@ -121,7 +219,7 @@ def main():
             return 2
     short = tip[:9]
 
-    head, contains, err = ask_mirror(a.host, a.mirror, a.user, a.branch, tip)
+    head, contains, err = ask_mirror(a.host, a.mirror, a.user, a.branch, tip, mode)
     if head is None:
         print("MIRROR: FAIL cannot read %s on %s: %s" % (a.mirror, a.host, err))
         return 2
@@ -161,6 +259,25 @@ def main():
             print("MIRROR: FAIL bundle above %d MB -- refusing to copy it" % MAX_MB)
             return 2
 
+        if mode:
+            os.chmod(bundle, 0o644)
+            try:
+                p = local_run(mode, a.mirror, a.user, "fetch", "--no-tags", bundle,
+                              "+refs/heads/%s:refs/heads/%s" % (a.branch, a.branch))
+            except subprocess.TimeoutExpired:
+                print("MIRROR: FAIL the local fetch timed out")
+                return 2
+            if p.returncode != 0:
+                print("MIRROR: FAIL fetch into the mirror: %s" % (p.stderr.strip() or p.returncode))
+                return 2
+            print("MIRROR: shipped %.2f MB locally" % size_mb)
+            head2, contains2, err = ask_mirror(a.host, a.mirror, a.user, a.branch, tip, mode)
+            if head2 is None or head2 != tip:
+                print("MIRROR: FAIL the mirror is at %s, the branch at %s"
+                      % ((head2 or "?")[:9], short))
+                return 1
+            print("MIRROR: OK the mirror is at %s" % short)
+            return 0
         p = subprocess.run(["scp", "-q", bundle, "%s:%s" % (a.host, remote)],
                            capture_output=True, text=True, timeout=600)
         if p.returncode != 0:
@@ -186,7 +303,7 @@ def main():
         if out2:
             print(out2)
 
-        head2, contains2, err = ask_mirror(a.host, a.mirror, a.user, a.branch, tip)
+        head2, contains2, err = ask_mirror(a.host, a.mirror, a.user, a.branch, tip, mode)
         if head2 is None:
             print("MIRROR: FAIL cannot re-read the mirror: %s" % err)
             return 2
@@ -202,10 +319,11 @@ def main():
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
         # Best effort: if anything failed before the remote fetch ran, the bundle is still there.
-        try:
-            ssh(a.host, "rm -f %s" % remote, timeout=60)
-        except Exception:
-            pass
+        if not mode:
+            try:
+                ssh(a.host, "rm -f %s" % remote, timeout=60)
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

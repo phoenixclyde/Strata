@@ -128,6 +128,15 @@ def ci():
     else:
         print("  " + acc.stdout.strip().splitlines()[-1])
     print("  ACCEPT_SPEC: SKIP (reads the ledger; run with --status on 166)")
+    # W1358/P1583: the runner mirror was only ever refreshed by hand, and `--check` answered rc=2 on the
+    # one host that could answer it (no ssh key from albus to itself).  A check that cannot answer is
+    # read as a pass by every hook that calls it.  Fixtures here; the real question in --status.
+    mr = run([PY, str(HERE / "mirror_refresh.py"), "--self-test"])
+    if mr.returncode != 0:
+        fails.append("mirror_refresh --self-test: " + (mr.stdout + mr.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + mr.stdout.strip().splitlines()[-1])
+    print("  MIRROR_REFRESH: SKIP (the mirror is on the GPU host; run with --status on 166)")
     # W1357: "did the audit cover the whole project" was answered in prose three times and the prose was wrong
     # every time.  ci/AUDIT_COVERAGE.tsv is the answer as a table, and this validates the table: every covered
     # face's checker must exist and be named somewhere that runs, and every uncovered face must carry an id.
@@ -400,6 +409,11 @@ def status():
         fails.append("accept_spec: " + (ac.stdout + ac.stderr).strip().replace("\n", " | ")[-400:])
     else:
         print("  " + [l for l in ac.stdout.strip().splitlines() if l.startswith("ACCEPT:")][-1])
+    mr2 = run([PY, str(HERE / "mirror_refresh.py"), "--check"])
+    if mr2.returncode != 0:
+        fails.append("mirror_refresh --check: " + (mr2.stdout + mr2.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + mr2.stdout.strip().splitlines()[-1])
     ps = HERE / "repack_ab" / "PORT_STATUS.md"
     if ps.is_file():
         line = [l for l in ps.read_text(encoding="utf-8").splitlines()

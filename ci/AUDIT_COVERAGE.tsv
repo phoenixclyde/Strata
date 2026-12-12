@@ -6,7 +6,7 @@ axis	surface	checker	host	status	evidence	note
 生产	装机许可（D1..D9）	ci/deploy_gate.py tools/packaging/engine_prov.py	166	covered	52/52 自测	P1550 的 sidecar 溯源
 配置面	register→config 一致性	ci/ledger_check.py ci/cfg_apply.py	166	covered	LEDGER_CHECK PASS 1610 行	P1328 单一来源
 台账结构	行/字段/引用/总量	ci/ledger_check.py	166	covered	1610 rows, C1-C5 全过	不校验 DONE 的**真值** ⇒ P1589
-台账真值	1570 条 DONE 是否真做完	（无）	-	none	-	ref 能打开 ≠ 事做完；需要「每条 DONE 的验收判据」⇒ P1589
+台账真值	闭合行是否真做完（accept 列）	ci/accept_spec.py ci/ledger_check.py	166	partial	**93/1349 = 6.9%** 有可执行判据；1256 条列入 ACCEPT_LEGACY；R7 强制新行、R4 棘轮防倒退	P1589 未结：P1594（80 行 ref 与本轮提交不符）、P1595（存量 1256 行无验收约定）
 代码面	引擎守卫宏/极性	ci/backend_guard_audit.py	166	covered	0 FAIL 125 WARN 0 STALE（两机一致）	W1355 修 albus 子串
 代码面	引擎路径白名单	ci/engine_paths.py	166	covered	21 夹具	W1353
 代码面	构建产物/死块	ci/repack_ab/verify.py ci/bundle_budget	166	covered	VERIFY PASS 6 组	-
@@ -20,9 +20,9 @@ axis	surface	checker	host	status	evidence	note
 终端面	terminal/ Python 测试与 setup 流程	.github/workflows/check.yml	github	covered	Checks 16/16 success	我只读 CI 结论，没自己审过断言
 桌面面	app/desktop 构建与 UI 流程	.github/workflows/desktop-gate.yml	github	covered	success	同上：未审断言内容
 CI 面	门是否真的会被触发	ci/ci_wiring.py	166	covered	required=10 opt_in=9	W1326
-CI 面	闸门仓镜像是否跟上推送	（无）	166	none	W1355 落后 18 个提交	P1583 待做：自动刷新
+CI 面	runner 镜像是否跟上推送	ci/mirror_refresh.py	166	covered	本机路径：--check 在 166 直接以 ghrunner 读镜像（实测 OK @ 6e51de0d7）；ssh 路径 rc=2 曾被当通过	P1583 已结：5 夹具 + 进 round_gate --status
 资产面	二进制/镜像/备份是否有主	（一次性脚本）	host	partial	70 个无引用 3.0 GB	P1581 待口令
 中间产物面	albus/ 4.1 GB 是否可复算	（无）	host	none	450 个轮次目录	P1591：无保留策略/无索引
 证据链面	每个断言的出处	ci/ledger_check.py	166	covered	P913 六类判据；C4 判 ref 可开	解不出的是 598 行无 ref
 代码面	测试源是否接入构建	ci/test_inventory.py	166	covered	624 源：332 built / 21 glob / 32 允许孤儿	W1355 立；13 夹具
-覆盖面	本表自身是否可校验	ci/audit_coverage.py	166	covered	23 面 17 covered / 2 partial / 4 none	P1592 立
+覆盖面	本表自身是否可校验	ci/audit_coverage.py	166	covered	24 面 20 covered / 3 partial / 1 none	P1592 立

@@ -146,7 +146,13 @@ def run_one(pred, roots):  # noqa: D401
         r = subprocess.run([sys.executable, full, "--self-test"], cwd=root,
                            capture_output=True, text=True, timeout=900)
         out = (r.stdout + r.stderr)
-        ok = r.returncode == 0 and ("PASS" in out or "OK" in out)
+        # W1358b: the exit code is the verdict, and only the exit code.  Three attempts to also read the
+        # text ("PASS" in out / "5/5 cases pass" / "0 failed" is not a failure) each called a passing
+        # tool a failure: this repo's self-tests *quote* the word FAIL in fixture names -- deploy_gate
+        # prints "  D4c 夹带 kl -> FAIL    PASS (verdict=False)", i.e. a fixture that expects FAIL and
+        # got it.  Judging a verdict by text is the same mistake as judging coverage by file names.
+        # A tool that exits 0 and says nothing at all is still refused: silence is not evidence.
+        ok = r.returncode == 0 and out.strip() != ""
         res = (ok, "rc=%d %s" % (r.returncode, out.strip().splitlines()[-1][:160] if out.strip() else "(no output)"))
         _ST_CACHE[full] = res
         return res
@@ -331,6 +337,10 @@ def self_test():
     open(os.path.join(tmp, "ci", "t.py"), "w").write(
         "import sys\nprint('SELFTEST: PASS (1 case)')\nsys.exit(0)\n")
     open(os.path.join(tmp, "ci", "bad.py"), "w").write("import sys\nsys.exit(1)\n")
+    open(os.path.join(tmp, "ci", "low.py"), "w").write("print('SELFTEST: 5/5 cases pass')\n")
+    open(os.path.join(tmp, "ci", "quotes.py"), "w").write(
+        "print('  D4c kl -> FAIL    PASS (verdict=False)')\nprint('SELFTEST: 6/6 cases pass')\n")
+    open(os.path.join(tmp, "ci", "mute.py"), "w").write("pass\n")
     open(os.path.join(tmp, "t.tsv"), "w").write("h1\th2\na\t1\nb\t2\n")
     open(os.path.join(tmp, "t.md"), "w").write("the line we look for\n")
     good = sha256(os.path.join(tmp, "t.md"))
@@ -355,6 +365,18 @@ def self_test():
     case("selftest: runs the script and needs a PASS on stdout",
          audit(ledger([("P1", "DONE", "selftest:ci/t.py")]), [tmp])[0] == []
          and any("R2" in f for f in audit(ledger([("P1", "DONE", "selftest:ci/bad.py")]), [tmp])[0]))
+    case("a lower-case 'cases pass' counts as a pass",
+         audit(ledger([("P1", "DONE", "selftest:ci/low.py")]), [tmp])[0] == [])
+    open(os.path.join(tmp, "ci", "zero.py"), "w").write(
+        "print('gate: 28 checks, 0 failed, 1 warned')\nprint('GATE SELF-TEST: PASS')\n")
+    case("a summary line saying '0 failed' is not a failure",
+         audit(ledger([("P1", "DONE", "selftest:ci/zero.py")]), [tmp])[0] == [])
+    case("a non-zero exit is never a pass, whatever it prints",
+         any("R2 P1" in f for f in audit(ledger([("P1", "DONE", "selftest:ci/bad.py")]), [tmp])[0]))
+    case("a self-test whose fixtures quote FAIL still passes (the exit code is the verdict)",
+         audit(ledger([("P1", "DONE", "selftest:ci/quotes.py")]), [tmp])[0] == [])
+    case("a self-test that exits 0 with no output at all is not a pass",
+         any("R2 P1" in f for f in audit(ledger([("P1", "DONE", "selftest:ci/mute.py")]), [tmp])[0]))
     case("NO_ACCEPT is counted, not a pass",
          (lambda r: r[0] == [] and r[2]["real"] == 0 and r[2]["no_accept"] == 1)(
              audit(ledger([("P1", "DONE", NO_ACCEPT)]), [tmp])))
