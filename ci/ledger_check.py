@@ -68,12 +68,17 @@ def read_ledger(path):
     if not lines:
         raise SystemExit("ledger is empty: %s" % path)
     hdr = lines[0].split("\t")
-    if len(hdr) != 10:
-        # W1314: the note column carries tabs.  split("\t", 9) is required, not optional.
-        raise SystemExit("ledger header is %d columns, expected 10: %r" % (len(hdr), hdr))
-    rows = [ln.split("\t", 9) for ln in lines[1:] if ln.strip()]
+    if len(hdr) not in (10, 11):
+        # W1314: the note column carries tabs.  split("\t", n-1) is required, not optional.
+        # W1358: an eleventh column `accept` (ci/accept_spec.py) is allowed and must be the last
+        # one, named.  Anything else is refused rather than guessed at.
+        raise SystemExit("ledger header is %d columns, expected 10 or 11: %r" % (len(hdr), hdr))
+    if len(hdr) == 11 and hdr[10] != "accept":
+        raise SystemExit("an eleventh column must be named `accept`, got %r" % hdr[10])
+    n = len(hdr)
+    rows = [ln.split("\t", n - 1) for ln in lines[1:] if ln.strip()]
     for r in rows:
-        if len(r) != 10:
+        if len(r) != n:
             raise SystemExit("row with %d columns: %r" % (len(r), r[:3]))
     return hdr, rows, text
 
@@ -560,6 +565,35 @@ def self_test():
     hit = "git says" in moved
     print("  %-52s %s" % ("a moved tag is caught (stale index)", "ok" if hit else "MISS"))
     ok = ok and hit
+
+    # W1358: an eleventh column `accept` must be tolerated (it is the "is it really done" answer the
+    # ledger never had), and an eleventh column called anything else must be refused rather than read
+    # as if the last two were ref.  Both directions, because a reader that assumes its own width is
+    # how the note-with-tabs bug got in.
+    eleven = tmp / "eleven.tsv"
+    _lines = SELF_LEDGER.splitlines()
+    eleven.write_text("\n".join([_lines[0] + "\taccept"] + [l + "\tNO_ACCEPT" for l in _lines[1:]]) + "\n",
+                      encoding="utf-8")
+    try:
+        h11, r11, _ = read_ledger(eleven)
+        hit11 = (len(h11) == 11 and h11[10] == "accept" and len(r11) == 5
+                 and r11[0][9] == "deploy/PROGRESS.tsv" and r11[0][10] == "NO_ACCEPT")
+        label11 = "an 11-column ledger with `accept` last reads"
+    except SystemExit as exc:                                    # noqa: BLE001
+        hit11, label11 = False, "an 11-column ledger with `accept` last reads (%s)" % exc
+    print("  %-52s %s" % (label11, "ok" if hit11 else "MISS"))
+    ok = ok and hit11
+
+    wrong = tmp / "wrong11.tsv"
+    wrong.write_text(eleven.read_text(encoding="utf-8").replace("ref\taccept", "ref\tverdict"),
+                     encoding="utf-8")
+    try:
+        read_ledger(wrong)
+        hitw = False
+    except SystemExit as exc:                                    # noqa: BLE001
+        hitw = "must be named `accept`" in str(exc)
+    print("  %-52s %s" % ("an 11th column with another name is refused", "ok" if hitw else "MISS"))
+    ok = ok and hitw
 
     # W1321: a --repo that is not a git checkout must FAIL cleanly, not raise.  This is the shape of
     # the crash that took the whole --status run down: check_rounds returned ([], [msg]) in its error

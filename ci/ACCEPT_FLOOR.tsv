@@ -1,0 +1,3 @@
+# W1358: the ratchet for ci/accept_spec.py.  floor = closed rows carrying a real
+# predicate.  A run below it fails, so coverage cannot quietly go backwards.
+floor	92

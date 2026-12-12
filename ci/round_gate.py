@@ -120,6 +120,14 @@ def ci():
     else:
         print("  " + ug.stdout.strip().splitlines()[-1])
     print("  UPSTREAM_GAP: SKIP (no upstream ref on a runner; run with --status on 166)")
+    # W1358: the ledger's `accept` column -- "is the row actually done" -- which the ledger had no way to
+    # answer for 1348 closed rows.  Fixtures everywhere; the real ledger is read in --status.
+    acc = run([PY, str(HERE / "accept_spec.py"), "--self-test"])
+    if acc.returncode != 0:
+        fails.append("accept_spec --self-test: " + (acc.stdout + acc.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + acc.stdout.strip().splitlines()[-1])
+    print("  ACCEPT_SPEC: SKIP (reads the ledger; run with --status on 166)")
     # W1357: "did the audit cover the whole project" was answered in prose three times and the prose was wrong
     # every time.  ci/AUDIT_COVERAGE.tsv is the answer as a table, and this validates the table: every covered
     # face's checker must exist and be named somewhere that runs, and every uncovered face must carry an id.
@@ -384,6 +392,14 @@ def status():
         fails.append("audit_round_evidence: " + (ev.stdout + ev.stderr).strip().replace("\n", " | ")[-400:])
     else:
         print("  " + ev.stdout.strip().splitlines()[-1])
+    # W1358: read the real ledger's accept column on the host that owns it.  Two roots because the ledger
+    # lives in deploy/ and the code in the checkout -- a predicate may name either.
+    ac = run([PY, str(HERE / "accept_spec.py"), "--ledger", led,
+              "--root", _src, "--root", str(dep.parent)])
+    if ac.returncode != 0:
+        fails.append("accept_spec: " + (ac.stdout + ac.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + [l for l in ac.stdout.strip().splitlines() if l.startswith("ACCEPT:")][-1])
     ps = HERE / "repack_ab" / "PORT_STATUS.md"
     if ps.is_file():
         line = [l for l in ps.read_text(encoding="utf-8").splitlines()
@@ -396,12 +412,28 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ci", action="store_true")
     ap.add_argument("--status", action="store_true")
+    ap.add_argument("--self-test", action="store_true",
+                    help="the same fixture corpus --ci runs, announced as a self-test so a ledger "
+                         "row can name it as its acceptance (it runs no host-only check)")
     ap.add_argument("--report")
     a = ap.parse_args()
     if a.report:
         r = run([PY, str(HERE / "report_lint.py"), a.report])
         print(r.stdout.strip() or r.stderr.strip())
         return r.returncode
+    if a.self_test:
+        # W1358: 15 ledger rows cite round_gate as the thing they built, and this gate had no self-test
+        # to name -- so those rows could not state anything checkable.  The corpus --ci runs *is* the
+        # self-test: it runs every component's fixtures and prints SKIP for host-only checks.  Naming it
+        # is what makes it addressable; the work is unchanged.
+        fails = ci()
+        if fails:
+            print("ROUND_GATE SELF-TEST: FAIL (%d)" % len(fails))
+            for f in fails:
+                print("  -", f)
+            return 1
+        print("ROUND_GATE SELF-TEST: PASS")
+        return 0
     fails = status() if a.status else ci()
     if fails:
         print("ROUND_GATE: FAIL (%d)" % len(fails))
