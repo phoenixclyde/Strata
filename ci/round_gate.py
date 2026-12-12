@@ -158,6 +158,14 @@ def ci():
     # "no engine tree" and rc 2 -- and 253 new guards of that shape landed unwatched (W1352).  It reads the tree now,
     # its baseline was re-frozen after a triage that is reproducible with --triage, and this is the call that keeps it
     # from rotting again.
+    # W1354: the round-coverage tool.  It reads the host's session records (not the repository), so CI cannot run
+    # the audit itself -- but its parser is where the three artefacts lived (context records counted as prompts,
+    # duplicate prompts making empty turns, epoch-ms timestamps read as ISO), so the fixture runs everywhere.
+    ra = run([PY, str(HERE / "rounds_audit.py"), "--self-test"])
+    if ra.returncode != 0:
+        fails.append("rounds_audit --self-test: " + (ra.stdout + ra.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + ra.stdout.strip().splitlines()[-1])
     bg = run([PY, str(HERE / "backend_guard_audit.py")])
     if bg.returncode != 0:
         fails.append("backend_guard_audit: " + (bg.stdout + bg.stderr).strip().replace("\n", " | ")[-400:])

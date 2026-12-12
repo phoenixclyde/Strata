@@ -1,0 +1,12 @@
+round	disposition	evidence
+W1083	excluded-by-rule	有 albus 目录，但旧 audit_scope.universe() 的 fullmatch 规则不计入全集（转录 11-0? W1088/W1092 两轮都记过同一结论）
+W1084	excluded-by-rule	同上
+W1085	old-audit-system	属旧 audit_scope 的 uncovered/debt 计数体系；现台账以 source 列为准，不追溯补行
+W1086	old-audit-system	同上
+W1087	old-audit-system	同上
+W1088	old-audit-system	同上
+W1092	old-audit-system	同上（转录里 W1092 曾因日志标题进了 universe 而造出 tail_debt=1，说明它当时被处置过）
+W1093	old-audit-system	同上
+W1094	old-audit-system	同上
+W1098	old-audit-system	同上
+W1249	empty-number	无目录、台账 0 行、两仓 git --grep 无 W1249；代码仓的 #1249 是上游 PR 号（转录 11-28 那轮写死）
