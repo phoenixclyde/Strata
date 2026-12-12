@@ -1,0 +1,48 @@
+--- a/engine/src/core/layer.cpp
++++ b/engine/src/core/layer.cpp
+@@ -665,6 +665,37 @@
+ bool pool_grow(ElasticPool& p, int64_t cells, const std::function<strata::core::VmmChunk()>& take) {
+     const uint64_t G = strata::core::vmm_granularity();
+     const int64_t slots = pool_slots(p, cells);
++#if defined(STRATA_HIP_GFX906)
++    // W1359 backport of upstream 5173db096 ("the elastic K/V maps a pool's chunks before it zeroes any of
++    // them").  Upstream guards this with STRATA_USE_HIP; the gfx906 production build defines
++    // STRATA_HIP_GFX906 and never STRATA_USE_HIP (0 occurrences of -DSTRATA_USE_HIP against 579 of
++    // -DSTRATA_HIP_GFX906 in build.ninja), so upstream's own guard would have compiled the fix out here.
++    // Mechanism, upstream's words: zeroing one array's chunks before the next array of the same pool was
++    // mapped faulted on an R9700 (gfx1201/ROCm 7.10) -- hipMemMap and hipMemSetAccess returned success and
++    // the first write to the neighbouring chunk hit an unmapped page; mapping the whole pool first was
++    // 20/20 clean there.  MI50 is not that part, so this is a latent path, not an observed fault.
++    std::vector<int64_t> fresh;
++    bool mapped_all = true;
++    for (size_t a = 0; a < p.off.size() && mapped_all; ++a) {
++        const int64_t c0 = (int64_t) (p.off[a] / G), c1 = c0 + pool_chunks(p, a, slots);
++        const size_t had = fresh.size();
++        for (int64_t c = c0; c < c1; ++c)
++            if (!p.range.mapped(c)) fresh.push_back(c);
++        if (fresh.size() == had) continue;
++        if (!p.range.map_range(c0, c1, take)) {
++            std::fprintf(stderr, "strata: the elastic K/V could not map %zu chunks (the driver has no VRAM left)\n",
++                         fresh.size() - had);
++            mapped_all = false;
++        }
++    }
++    for (const int64_t c : fresh)
++        if (p.range.mapped(c) && cudaMemset(p.range.base() + (uint64_t) c * G, 0, (size_t) G) != cudaSuccess) {
++            std::fprintf(stderr, "strata: the elastic K/V could not clear a chunk: %s\n",
++                         cudaGetErrorString(cudaGetLastError()));
++            return false;
++        }
++    return mapped_all;
++#else
+     for (size_t a = 0; a < p.off.size(); ++a) {
+         const int64_t c0 = (int64_t) (p.off[a] / G), c1 = c0 + pool_chunks(p, a, slots);
+         std::vector<int64_t> fresh;
+@@ -685,6 +716,7 @@
+             }
+     }
+     return true;
++#endif
+ }
+ }  // namespace
+ 

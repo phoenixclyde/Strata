@@ -386,7 +386,12 @@ def status():
         print("  " + lr.stdout.strip().splitlines()[-1])
     # W1356: the round-evidence matrix, read by the consumer that this round finally wrote.  Runs here
     # because both the matrix and the anchors live on the deploy host; the SKIP in --ci is honest about that.
-    ugg = run([PY, str(HERE / "upstream_gap.py"), "--root", _src])
+    # W1359: the ref path said "behind 156" against a 4-day-old ref while upstream had released v0.2.30 and
+    # moved 25 commits further on.  Ask the server; fall back to the ref only to say it is stale.
+    ugg = run([PY, str(HERE / "upstream_gap.py"), "--github"])
+    if ugg.returncode != 0:
+        print("  UPSTREAM_GAP: the API path needs a token; falling back to the local ref (which may be stale)")
+        ugg = run([PY, str(HERE / "upstream_gap.py"), "--root", _src])
     if ugg.returncode != 0:
         fails.append("upstream_gap: " + (ugg.stdout + ugg.stderr).strip().replace("\n", " | ")[-300:])
     else:

@@ -15,7 +15,7 @@ axis	surface	checker	host	status	evidence	note
 数值面	KL/top-1 门	ci/compare.py ci/argface.py	166	covered	ARGFACE 15/15	P1136 打印精度仍开着
 数值面	量化质量三臂	skills/strata-quant-quality-gate	166	covered	手动执行	按需，不是每轮
 轮次面	每轮是否留下它宣称的东西	ci/rounds_audit.py tools/audit_round_evidence.py	166	covered	1002 回复 96.4% 四通道 + 276 行矩阵 PASS	W1356；A1 在 166 有 216 行不可验
-上游面	与上游主线的距离/重叠	ci/upstream_gap.py	166	covered	**behind 156 / shared 20**（upstream 7db50583b，ref 4 天）	P1588：四表口径改双数（对 tag + 对 tip）
+上游面	与上游主线的距离/重叠	ci/upstream_gap.py	166	covered	**behind 181 / ahead 902（GitHub API，tip 68d642db5，release v0.2.30）**；本地 ref 只作回退且标注可能过期	P1596 已结：10 夹具；P1598 待本地 fetch 精确冲突面
 文档面	docs/README 的**声称**是否成立	.github/workflows/docs.yml	github	partial	只验链接与页面存在	声称与代码行为未逐条核 ⇒ P1590
 终端面	terminal/ Python 测试与 setup 流程	.github/workflows/check.yml	github	covered	Checks 16/16 success	我只读 CI 结论，没自己审过断言
 桌面面	app/desktop 构建与 UI 流程	.github/workflows/desktop-gate.yml	github	covered	success	同上：未审断言内容

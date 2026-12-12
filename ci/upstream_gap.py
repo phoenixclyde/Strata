@@ -14,6 +14,7 @@ It never fetches: a stale ref is reported as stale (age of the ref's tip in days
 silently fails is how the last stale ref went unnoticed for four days.
 """
 import argparse
+import json
 import datetime
 import os
 import subprocess
@@ -106,11 +107,105 @@ def self_test():
              g.get("shared") == ["shared.txt"], str(g.get("shared")))
         case("a missing ref is reported, not counted as zero", not gap_here(tmp, "nope", "v0.2.29")["ref_exists"])
 
+    # W1359: the API path is arithmetic on a payload, so it is tested on payloads -- including the two
+    # shapes that must not read as "behind 0".
+    diverged = {
+        # the payload's own direction: ahead_by = only upstream has it (181), behind_by = only we have it
+        "status": "diverged", "ahead_by": 181, "behind_by": 902,
+        "commits": [{"sha": "a" * 40}],
+        "head_commit": {"sha": "68d642db5" + "0" * 31,
+                        "commit": {"committer": {"date": "2026-12-12T01:47:57Z"},
+                                   "message": "tests: the Terminal's Pictures screen\n\nbody"}},
+        "files": [{"filename": "engine/x.cpp"}],
+    }
+    rel = {"tag_name": "v0.2.30", "published_at": "2026-12-12T19:29:07Z"}
+    c1 = parse_compare(diverged, rel)
+    # the payload is <our branch>...<upstream>, so ahead_by counts what upstream has that we do not
+    case("the compare payload gives behind/ahead in OUR direction",
+         c1["behind"] == 181 and c1["ahead"] == 902, str(c1.get("behind")) + "/" + str(c1.get("ahead")))
+    case("the tip and the release come from the payload", c1["tip_sha"] == "68d642db5"
+         and c1["release"] == "v0.2.30" and c1["tip_date"].startswith("2026-12-12"))
+    case("an API error is not behind 0", parse_compare({"__error__": "HTTP 404 Not Found"})["ok"] is False)
+    case("a payload without behind_by is refused, not read as zero",
+         parse_compare({"status": "identical"})["ok"] is False)
+    case("a real 'identical' payload does read as zero",
+         parse_compare({"behind_by": 0, "ahead_by": 0, "commits": [], "files": []})["behind"] == 0)
+    case("the tip is upstream's, taken from the last commit when head_commit is thin",
+         parse_compare({"ahead_by": 3, "behind_by": 0,
+                        "commits": [{"sha": "b" * 40, "commit": {"message": "one",
+                                                                "committer": {"date": "2026-12-01T00:00:00Z"}}},
+                                    {"sha": "68d642db5" + "0" * 31, "commit": {"message": "tip subject",
+                                                                              "committer": {"date": "2026-12-12T01:47:57Z"}}}],
+                        "head_commit": {"sha": "68d642db5" + "0" * 31, "commit": {}}})["tip_sha"] == "68d642db5")
+
     bad = [n for n, c, _ in ok if not c]
     for n, c, d in ok:
         print("  %s %s%s" % ("PASS" if c else "FAIL", n, "" if c else "  <- " + d[:200]))
     print("self-test: %d/%d" % (len(ok) - len(bad), len(ok)))
     return 0 if not bad else 1
+
+
+# ---------------------------------------------------------------- github path (W1359)
+# The local ref is the thing that lied: `upstream/main` was never fetched, so "behind 0" described our own
+# tag.  On 2026-12-12 the real answer was behind=181 and upstream had released v0.2.30 an hour earlier, which
+# no local ref could have known.  This path asks the server, needs only a token, and is therefore the only
+# number the report should quote when a ref is stale.
+
+def _api(path, token, timeout=40):
+    import urllib.request
+    import urllib.error
+    req = urllib.request.Request("https://api.github.com" + path, headers={
+        "Authorization": "Bearer " + token,
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "strata-upstream-gap",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return {"__error__": "HTTP %d %s" % (e.code, e.reason)}
+    except Exception as e:                                   # noqa: BLE001 - network, any shape
+        return {"__error__": str(e)[:160]}
+
+
+def parse_compare(d, latest=None):
+    """Turn a compare payload into the same numbers the git path produces.  Tested by fixtures."""
+    if not isinstance(d, dict) or d.get("__error__"):
+        return {"ok": False, "error": (d or {}).get("__error__", "not an object")}
+    if "behind_by" not in d:
+        return {"ok": False, "error": "no behind_by in payload (wrong endpoint?)"}
+    tip = d.get("commits") or []
+    head = d.get("head_commit") or {}
+    # /compare/<base>...<head> is asked as <our fork branch>...<upstream branch>, so:
+    #   ahead_by  = commits reachable from upstream and not from us  -> WE ARE BEHIND BY THIS
+    #   behind_by = commits reachable from us and not from upstream  -> we are AHEAD BY THIS
+    # W1359: the first version printed them the other way round (behind=902, tip of our own branch),
+    # which is the same class of mistake as quoting our own tag as upstream's distance.
+    behind = int(d.get("ahead_by") or 0)
+    ahead = int(d.get("behind_by") or 0)
+    files = d.get("files") or []
+    last = tip[-1] if tip else {}
+    if not ((head.get("commit") or {}).get("committer") or {}).get("date"):
+        head = last or head
+    return {
+        "ok": True,
+        "behind": behind,
+        "ahead": ahead,
+        "status": d.get("status"),
+        "tip_sha": (head.get("sha") or (tip[-1]["sha"] if tip else ""))[:9],
+        "tip_date": ((head.get("commit") or {}).get("committer") or {}).get("date", "")[:19],
+        "tip_subject": (((head.get("commit") or {}).get("message") or "").splitlines() or [""])[0][:70],
+        "fetchable_files": len(files),          # the API caps this list; 300 means "at least 300"
+        "release": (latest or {}).get("tag_name"),
+        "release_at": ((latest or {}).get("published_at") or "")[:19],
+    }
+
+
+def gap_github(upstream_repo, fork_repo, branch, base_branch, token, latest=True):
+    cmp_path = "/repos/%s/compare/%s:%s...%s" % (upstream_repo, fork_repo.split("/")[0], branch, base_branch)
+    c = _api(cmp_path, token)
+    rel = _api("/repos/%s/releases/latest" % upstream_repo, token) if latest else None
+    return parse_compare(c, rel if isinstance(rel, dict) else None)
 
 
 def gap_here(root, upstream, base):
@@ -127,10 +222,48 @@ def main():
     ap.add_argument("--root", help="the checkout to read (default: the repo this file is in)")
     ap.add_argument("--upstream", default="upstream/main")
     ap.add_argument("--base", default="v0.2.29")
+    ap.add_argument("--github", action="store_true",
+                    help="ask the API instead of the local ref (the local ref may be our own base tag)")
+    ap.add_argument("--upstream-repo", default="Niko1221/Strata")
+    ap.add_argument("--fork-repo", default="phoenixclyde/Strata")
+    ap.add_argument("--branch", default="gfx906/mi50")
+    ap.add_argument("--base-branch", default="main")
+    ap.add_argument("--token-file", default="/home/albus/.config/strata/gh_token")
+    ap.add_argument("--from-json", help="parse a saved compare payload instead of the network (fixtures)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
+    if a.from_json or a.github:
+        if a.from_json:
+            payload = json.load(open(a.from_json, encoding="utf-8"))
+            rel = {}
+            if os.path.exists(a.token_file) and a.github:
+                rel = _api("/repos/%s/releases/latest" % a.upstream_repo,
+                           open(a.token_file, encoding="utf-8").read().strip()) or {}
+            g2 = parse_compare(payload, rel)
+        else:
+            token = os.environ.get("STRATA_GH_TOKEN") or ""
+            if not token and os.path.exists(a.token_file):
+                token = open(a.token_file, encoding="utf-8").read().strip()
+            if not token:
+                print("UPSTREAM_GAP: FAIL --github needs a token (STRATA_GH_TOKEN or %s); "
+                      "refusing to print a number I cannot check" % a.token_file)
+                return 2
+            g2 = gap_github(a.upstream_repo, a.fork_repo, a.branch, a.base_branch, token)
+        if not g2.get("ok"):
+            print("UPSTREAM_GAP: FAIL cannot read the comparison: %s" % g2.get("error"))
+            return 2
+        print("upstream tip %s (%s): %s" % (g2["tip_sha"], g2["tip_date"], g2["tip_subject"]))
+        print("HEAD vs upstream (github api): ahead %d / behind %d" % (g2["ahead"], g2["behind"]))
+        if g2.get("release"):
+            print("latest upstream release %s (%s)" % (g2["release"], g2["release_at"]))
+        if g2["fetchable_files"] >= 300:
+            print("  NOTE the compare payload lists at most 300 files; %d means 'at least 300'"
+                  % g2["fetchable_files"])
+        print("UPSTREAM_GAP: behind=%d (github api, tip %s) release=%s"
+              % (g2["behind"], g2["tip_sha"], g2.get("release") or "-"))
+        return 0
     if a.root:
         set_root(a.root)
     g = gap(a.upstream, a.base)
