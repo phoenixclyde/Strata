@@ -6,7 +6,7 @@
 #   --exe strata-0.1.55g        an explicit file in /data/bin
 #   --last                      the entry before the current one in the ledger
 #
-# Usage: rollback.sh (--exe NAME | --last) [--apply]
+# Usage: rollback.sh (--exe NAME | --last) [--apply] [--allow-same]
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/config.sh"
@@ -14,19 +14,27 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 TARGET=""
 LAST=0
 APPLY=0
+ALLOW_SAME=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --exe) TARGET=$2; shift 2 ;;
     --last) LAST=1; shift ;;
     --apply) APPLY=1; shift ;;
+    --allow-same) ALLOW_SAME=1; shift ;;
     *) echo "unknown arg: $1"; exit 2 ;;
   esac
 done
 
+# W1349/P1567: "which entry do we go back to" is one implementation now (ci/rollback_target.py),
+# and it refuses a target that is the running binary.  `tail -2 | head -1` had no such guard: a
+# ledger that lists the same binary twice made `--last` point at what is already running, so the
+# rollback restarted production for nothing and still printed "service healthy".
 if [ "$LAST" = "1" ] || [ -z "$TARGET" ]; then
   [ -f "$HISTORY" ] || { echo "no ledger at $HISTORY -- pass --exe"; exit 2; }
-  TARGET=$(tail -2 "$HISTORY" | head -1 | cut -f2)
-  echo "ledger: previous entry is '$TARGET'"
+  _CUR0=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("exe",""))' "$CFG" 2>/dev/null || true)
+  _PICK=$(python3 "$HERE/rollback_target.py" --history "$HISTORY" --bin "$BIN" --current "$_CUR0") || exit 2
+  TARGET=$(printf '%s\n' "$_PICK" | cut -f1)
+  echo "ledger: previous entry is '$TARGET'  ($(printf '%s\n' "$_PICK" | cut -f3))"
 fi
 
 [ -n "$TARGET" ] || { echo "nothing to roll back to"; exit 2; }
@@ -36,6 +44,18 @@ CUR=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["exe"])' "$
 echo "current  : $CUR"
 echo "rollback : /data/bin/$TARGET"
 md5sum "$BIN/$TARGET"
+
+# Second line of defence, for the `--exe` path too: a rollback into the running binary is a restart
+# dressed up as a rollback.  --allow-same is the way to say "yes, I want that restart".
+if [ "$ALLOW_SAME" != "1" ]; then
+  _T=$([ -f "$BIN/$TARGET" ] && md5sum "$BIN/$TARGET" | cut -d' ' -f1)
+  _L=$([ -f "$BIN/$(basename "$CUR")" ] && md5sum "$BIN/$(basename "$CUR")" | cut -d' ' -f1)
+  if [ -n "$_T" ] && [ "$_T" = "$_L" ]; then
+    echo "REFUSE: $TARGET 与现役 $(basename "$CUR") 是同一件（md5 $_T）：这不是回滚，是白重启一次生产。" >&2
+    echo "        真要继续传 --allow-same。" >&2
+    exit 2
+  fi
+fi
 
 if [ "$APPLY" != "1" ]; then
   echo

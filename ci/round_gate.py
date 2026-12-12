@@ -151,6 +151,13 @@ def ci():
         fails.append("engine_paths.py --self-test: " + (ep.stdout + ep.stderr).strip().replace("\n", " | "))
     else:
         print("  " + ep.stdout.strip().splitlines()[-1])
+    # W1349/P1567: `rollback --last` used to take `tail -2 | head -1`, so a ledger that lists the
+    # running binary twice made it restart production into the same binary and call that a rollback.
+    rt = run([PY, str(HERE / "rollback_target.py"), "--self-test"])
+    if rt.returncode != 0:
+        fails.append("rollback_target.py --self-test: " + (rt.stdout + rt.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + rt.stdout.strip().splitlines()[-1])
     # W1344/P1550: D9 (engine provenance) and its writer had no caller in this gate, which is
     # the same shape as D22's dead exemption and pipeline_lint's uncalled self-test: a rule that
     # only exists in the file that defines it.  Both directions are pinned here.
