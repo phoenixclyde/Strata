@@ -432,7 +432,11 @@ def orphans_of(engine_exe: str) -> list[Ident]:
                 try:
                     q = psutil.Process(parent)
                     adopted = q.name().lower() in INIT_NAMES      # an init that adopts orphans did not start it
-                    if not adopted and q.create_time() <= started + 1.0                             and q.status() != psutil.STATUS_ZOMBIE:
+                    # P1560: the comparison is <= started, not <= started + 1.0.  A process cannot begin after its own
+                    # child, so one whose create_time is later holds a recycled PID: the parent is gone and this *is*
+                    # an orphan.  The old one-second slack let a stranger that started within a second of the engine
+                    # (Windows hands a freed PID out again at once) pass for a live parent, and the orphan was missed.
+                    if not adopted and q.create_time() <= started and q.status() != psutil.STATUS_ZOMBIE:
                         continue                      # a live parent started it: not an orphan
                 except psutil.NoSuchProcess:
                     pass

@@ -53,6 +53,20 @@ class Procs(unittest.TestCase):
         except subprocess.TimeoutExpired:
             return False
 
+    def describe_serve_processes(self):
+        """What the scan saw, for the failure message: only called when an orphan that should be there is not.
+        P1560 -- the first red of the end-to-end test said `3040 not found in []` and nothing else, which cost a
+        round: a process whose parent has gone and one whose parent only looks alive are told apart by four numbers."""
+        rows = []
+        try:
+            for p in procs._engine_candidates(sys.executable):
+                info = p.info or {}
+                rows.append("pid=%s ppid=%s create_time=%s cmd=%s"
+                            % (info.get("pid"), info.get("ppid"), info.get("create_time"), info.get("cmdline")))
+        except Exception as e:                                  # noqa: BLE001 - the diagnosis must never mask the failure
+            return "the scan itself failed: %s: %s" % (type(e).__name__, e)
+        return " | ".join(rows) or "no candidate had this interpreter's image name"
+
     def test_a_child_whose_starter_is_gone_is_a_leftover_and_is_ended(self):
         starter, child = self.recorded_pair()
         self.assertEqual(procs.leftovers()[0], [], "its starter is alive: not a leftover")
@@ -129,7 +143,8 @@ class Procs(unittest.TestCase):
         while procs.identify(live.pid) is None and time.monotonic() < deadline:
             time.sleep(0.05)
         found = [i.pid for i in procs.orphans_of(sys.executable)]
-        self.assertIn(orphan_pid, found)
+        if orphan_pid not in found:                     # P1560: a red here has to say what the scan saw
+            self.fail("pid %d was not in %r; the scan saw: %s" % (orphan_pid, found, self.describe_serve_processes()))
         self.assertNotIn(live.pid, found, "this test process started it: a live parent")
         self.assertEqual(procs.orphans_of(str(Path(sys.executable).with_name("not-the-engine"))), [])
         ended = procs.end_orphans(sys.executable, grace=2)
@@ -178,6 +193,17 @@ class SubreaperOrphans(unittest.TestCase):
     def test_an_engine_whose_parent_is_a_real_ancestor_is_not_an_orphan(self):
         # started by this server's own shell: not touched
         self.assertEqual(self.found([(5000, "bash"), (6000, "tmux")], "bash"), [])
+
+    def test_a_pid_reused_by_a_process_that_started_after_the_child_is_not_its_parent(self):
+        # P1560: Windows recycles a PID as soon as the process that had it exits. The engine's parent (5000) is gone;
+        # its number now belongs to something that started half a second AFTER the engine (create_time 100.0). A process
+        # cannot start after its own child, so this one is not the parent: the engine is an orphan and must be found.
+        fake = self.fake_psutil([(6000, "bash")], "bash")
+        impostor = fake.Process(5000)
+        impostor.create_time.return_value = 100.5
+        with mock.patch.object(procs, "psutil", fake), mock.patch.object(procs, "same_file", return_value=True), \
+                mock.patch.object(procs, "identify", side_effect=lambda pid: ("ident", pid)):
+            self.assertEqual(procs.orphans_of("/x/engine"), [("ident", 7000)])
 
     def test_ending_waits_on_the_start_token_not_on_an_empty_command_line(self):
         record = {"pid": 4242, "token": "t1", "cmd": ["engine", "--serve"]}
