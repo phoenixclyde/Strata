@@ -201,7 +201,9 @@ def load_baseline(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--engine", default=os.path.join(HERE, "..", "..", "..", "strata_ws", "engine"))
+    ap.add_argument("--engine", default=os.path.join(HERE, "..", "engine"))   # W1352: HERE is <repo>/ci, so the tree is HERE/../engine.  The old "../../../strata_ws/engine"
+                    # resolved outside the repo (D://strata_ws) and the tool reported "no engine tree" with rc 2
+                    # on every host -- a gate that never looked.  Same root bug W1275 fixed for the two tables.
     ap.add_argument("--allow", default=DEFAULT_ALLOW)
     ap.add_argument("--baseline", default=os.path.join(HERE, "backend_guard_baseline.tsv"))   # W1275: same root bug
     ap.add_argument("--quiet", action="store_true")

@@ -158,6 +158,14 @@ def ci():
         fails.append("rollback_target.py --self-test: " + (rt.stdout + rt.stderr).strip().replace("\n", " | "))
     else:
         print("  " + rt.stdout.strip().splitlines()[-1])
+    # W1352 (project audit): gh_gate_transport_selftest.py pins how a transport failure (the 166 box's
+    # IncompleteRead on a 600 KB response) must NOT become "no run exists".  It passed 6/6 and nothing
+    # called it -- the same shape as every other self-test that rotted.  Called here.
+    ts = run([PY, str(HERE / "gh_gate_transport_selftest.py")])
+    if ts.returncode != 0:
+        fails.append("gh_gate_transport_selftest.py: " + (ts.stdout + ts.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + ts.stdout.strip().splitlines()[-1])
     # W1344/P1550: D9 (engine provenance) and its writer had no caller in this gate, which is
     # the same shape as D22's dead exemption and pipeline_lint's uncalled self-test: a rule that
     # only exists in the file that defines it.  Both directions are pinned here.
