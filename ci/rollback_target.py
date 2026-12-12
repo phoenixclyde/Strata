@@ -141,6 +141,22 @@ def self_test():
         same = md5_file(os.path.join(tmp, "engine-same"))
         ok = case("row md5 unknown, disk == live",
                   [R("engine-a", "bbbb"), R("engine-same", "?")], same, tmp, "engine-a", 0) and ok
+
+    # 6) the real ledger has a header row. The old `tail -2 | head -1` would have read `exe` out of that
+    # header on a two-line ledger ("missing binary: /data/bin/exe"); read_rows skips it by construction.
+    with tempfile.TemporaryDirectory() as tmp:
+        h = os.path.join(tmp, "h.tsv")
+        with open(h, "w", encoding="utf-8") as f:
+            f.write("ts\texe\texe_md5\tcfg_md5\tgit_head\ttag\thealth_s\tvram\tweights\n")
+            f.write("2026-12-01T00:00:00+08:00\tengine-a\tbbbb\t?\t-\t-\t?\t?\tx\n")
+        rows = read_rows(h)
+        if len(rows) != 1 or rows[0][1] != "engine-a":
+            print("SELF-TEST: header row not skipped: %r" % (rows,))
+            ok = False
+        row, _why = choose(read_rows(h), "cccc")
+        if row is None or row[1] != "engine-a":
+            print("SELF-TEST: a two-line ledger with a header must still name engine-a, got %r" % (row,))
+            ok = False
     print("ROLLBACK_TARGET SELF-TEST: %s" % ("PASS" if ok else "FAIL"))
     return 0 if ok else 3
 
