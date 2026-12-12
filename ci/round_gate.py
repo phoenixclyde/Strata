@@ -166,6 +166,16 @@ def ci():
         fails.append("rounds_audit --self-test: " + (ra.stdout + ra.stderr).strip().replace("\n", " | ")[-300:])
     else:
         print("  " + ra.stdout.strip().splitlines()[-1])
+    # W1355: walk() skipped every directory whose *path text* contained "albus" -- true for the whole
+    # 166 checkout, which lives under /home/albus/.  The audit answered "0 FAIL, 12 WARN, 12 STALE" there
+    # while the same tree gave 125 WARN on Windows: it never opened engine/cmake.  The fixtures pin the
+    # difference between "a directory named albus" and "a user named albus".
+    bgs = run([PY, str(HERE / "backend_guard_audit.py"), "--self-test"])
+    if bgs.returncode != 0:
+        fails.append("backend_guard_audit --self-test: "
+                     + (bgs.stdout + bgs.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + bgs.stdout.strip().splitlines()[-1])
     bg = run([PY, str(HERE / "backend_guard_audit.py")])
     if bg.returncode != 0:
         fails.append("backend_guard_audit: " + (bg.stdout + bg.stderr).strip().replace("\n", " | ")[-400:])

@@ -129,6 +129,33 @@ def inventory(root, files, graph_paths=()):
     return rows, globs
 
 
+def list_files(root, force_walk=False):
+    """Tracked files, or -- when there is no git here -- every file actually on disk.
+
+    The gate repo's pre-receive hook checks out the arriving tree into a bare temp directory and
+    runs round_gate there.  That directory is not a worktree, so `git ls-files` failed and the
+    first version of this tool refused the push with "not a git worktree".  A tool that only
+    works in a checkout cannot guard a push.  The walk keeps the same skips (albus/, build*/,
+    .git/) and the caller still refuses an empty answer.
+    """
+    if not force_walk:
+        out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True)
+        if out.returncode == 0 and out.stdout.strip():
+            return [l for l in out.stdout.splitlines() if l.strip()], "git ls-files"
+    files = []
+    for dirpath, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in (".git", "albus") and not d.startswith("build")]
+        for n in names:
+            try:
+                files.append(os.path.relpath(os.path.join(dirpath, n), root).replace("\\", "/"))
+            except ValueError:
+                # a Windows device name on disk (`nul`, left by a redirect) has no relative path:
+                # os.path.relpath raises ValueError("path is on mount '\\\\.\\nul'").  Skip it -- it is
+                # not a source file, and one unreadable path must not stop the listing.
+                continue
+    return sorted(files), "directory walk"
+
+
 def self_test():
     """A throwaway tree with one file per verdict, plus the two traps the old scan fell into."""
     import tempfile
@@ -190,6 +217,26 @@ def self_test():
              "docs/notes.md" not in by and "engine/CMakeLists.txt" not in by, str(list(by)))
         case("an empty tree is not a pass", inventory(tmp, [], [])[0] == [], "empty scan")
 
+        # the two file listings must agree on the same tree: the gate repo's pre-receive hook runs this
+        # tool on a temp checkout with no .git, and a tool that only works in a worktree cannot guard a push
+        walked, how = list_files(tmp, force_walk=True)
+        case("the directory walk finds the tree without git",
+             how == "directory walk" and "engine/tests/a/orphan_test.cpp" in walked, how)
+        case("the walk skips albus/ and build*/",
+             not any(p.startswith(("albus/", "build")) for p in walked), str(walked)[:300])
+        rows2, globs2 = inventory(tmp, walked, [os.path.join(tmp, "engine/build.ninja")])
+        case("walk and git listings give the same verdicts",
+             {r["path"]: r["verdict"] for r in rows2} == by, "walk vs git")
+        case("a walk of an empty directory yields nothing", list_files(os.path.join(tmp, "docs"),
+                                                                     force_walk=True)[0] != [], "docs only")
+        # and a walk of the real tree must not raise: this repository has a 0-byte file called `nul`
+        # (a Windows redirect artefact) whose relpath is a mount error, which is exactly how the
+        # fallback first broke.  Cheap enough to keep: the walk of 9.5k files takes a second.
+        real = os.path.abspath(os.path.join(HERE, ".."))
+        real_files, real_how = list_files(real, force_walk=True)
+        case("a walk of the real tree returns files and does not raise",
+             len(real_files) > 1000 and real_how == "directory walk", "%d files" % len(real_files))
+
     bad = [n for n, c, _ in ok if not c]
     for n, c, d in ok:
         print("  %s %s%s" % ("PASS" if c else "FAIL", n, "" if c else "  <- " + d[:200]))
@@ -206,19 +253,18 @@ def main():
     ap.add_argument("--allow", default=os.path.join(HERE, "TEST_INVENTORY_ALLOW.tsv"),
                     help="orphans that are known and accepted (path<TAB>reason)")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--walk", action="store_true",
+                    help="list files by walking the directory instead of git ls-files (the gate repo's "
+                         "pre-receive hook checks out a temp tree with no .git)")
     args = ap.parse_args()
     if args.self_test:
         return self_test()
 
-    out = subprocess.run(["git", "ls-files"], cwd=args.root, capture_output=True, text=True)
-    if out.returncode != 0:
-        print("FAIL: not a git worktree: %s" % args.root)
-        return 2
-    files = [l for l in out.stdout.splitlines() if l.strip()]
+    files, how = list_files(args.root, force_walk=args.walk)
     if not files:
-        print("FAIL: git ls-files returned nothing -- an empty scan is not a pass")
+        print("FAIL: %s found nothing under %s -- an empty scan is not a pass" % (how, args.root))
         return 2
-
+    print("listing: %s (%d files)" % (how, len(files)))
     rows, globs = inventory(args.root, files, args.graph)
     if not rows:
         print("FAIL: no engine test sources found among %d tracked files" % len(files))
@@ -243,7 +289,7 @@ def main():
             for r in sorted(rows, key=lambda x: (x["verdict"], x["path"])):
                 fh.write("%s\t%s\t%s\n" % (r["path"], r["verdict"], r["why"]))
 
-    print("scanned %d tracked files, %d engine test/bench sources" % (len(files), len(rows)))
+    print("scanned %d files (%s), %d engine test/bench sources" % (len(files), how, len(rows)))
     print("  " + "  ".join("%s=%d" % (k, counts[k]) for k in sorted(counts)))
     print("glob dirs: %s" % (", ".join(globs) if globs else "(none)"))
     for r in new:

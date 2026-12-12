@@ -89,10 +89,20 @@ def key_path(path, root):
 
 
 def walk(root, sub, exts):
+    """Files under root/sub with the given suffixes, skipping only real scratch/build directories.
+
+    W1355: the skip was `if "albus" in dirpath` -- and the 166 checkout lives under
+    /home/albus/.  Every engine/cmake/*.cmake file was therefore skipped on the host that runs
+    the GPU gate, which reported "0 FAIL, 12 WARN, 12 STALE" while the same tree gave
+    "0 FAIL, 125 WARN, 0 STALE" on Windows.  The whole .cmake guard surface was never judged
+    there, and the 12 allowlist lines it should have matched were blamed as stale.  A path
+    component has to be compared by name, never by substring: `albus` means the scratch
+    directory of that name, not a user called albus.
+    """
     out, base = [], os.path.join(root, sub) if sub else root
-    for dirpath, _d, filenames in os.walk(base):
-        if "albus" in dirpath or os.sep + "build" in dirpath:
-            continue
+    for dirpath, dirs, filenames in os.walk(base):
+        dirs[:] = [d for d in dirs
+                   if d not in ("albus", ".git") and not d.startswith("build-") and d != "build"]
         for name in filenames:
             if name.endswith(exts):
                 out.append(os.path.join(dirpath, name))
@@ -236,6 +246,51 @@ def load_baseline(path):
     return out
 
 
+def self_test():
+    """Fixtures for walk(): the 166 shape, plus the two directories it must still skip."""
+    import tempfile
+    ok = []
+
+    def case(name, cond, detail=""):
+        ok.append((name, bool(cond), detail))
+
+    def put(base, rel, text="if(STRATA_ENABLE_HIP)\nendif()\n"):
+        full = os.path.join(base, rel)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        # a checkout under a home directory called albus -- exactly /home/albus/strata166/pr/...
+        home = os.path.join(tmp, "albus")
+        eng = os.path.join(home, "pr", "fork", "engine")
+        put(eng, "cmake/strata_gpu_engine.cmake")
+        put(eng, "cmake/backends/hip.cmake")
+        put(eng, "CMakeLists.txt")
+        # a real scratch dir of that name, which must be skipped
+        put(eng, "albus/neg_control.cmake")
+        # build directories, which must be skipped: exact name and the build-<tag> spelling
+        put(eng, "build/gen.cmake")
+        put(eng, "build-cand/gen.cmake")
+
+        found = [os.path.relpath(p, eng).replace(os.sep, "/")
+                 for p in walk(eng, "", (".cmake", "CMakeLists.txt"))]
+        case("a parent dir named albus does not hide the tree",
+             "cmake/strata_gpu_engine.cmake" in found and "cmake/backends/hip.cmake" in found, str(found))
+        case("a nested albus/ dir is skipped", "albus/neg_control.cmake" not in found, str(found))
+        case("a nested build/ dir is skipped", "build/gen.cmake" not in found, str(found))
+        case("a build-<tag>/ dir is skipped", "build-cand/gen.cmake" not in found, str(found))
+        empty = os.path.join(tmp, "empty", "engine")
+        os.makedirs(empty)
+        case("an empty tree yields nothing (the caller must refuse it)", walk(empty, "", (".cmake",)) == [])
+
+    bad = [n for n, c, _ in ok if not c]
+    for n, c, d in ok:
+        print("  %s %s%s" % ("PASS" if c else "FAIL", n, "" if c else "  <- " + d[:200]))
+    print("self-test: %d/%d" % (len(ok) - len(bad), len(ok)))
+    return 0 if not bad else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", default=os.path.join(HERE, "..", "engine"))   # W1352: HERE is <repo>/ci, so the tree is HERE/../engine.  The old "../../../strata_ws/engine"
@@ -249,7 +304,12 @@ def main():
     ap.add_argument("--triage", action="store_true",
                     help="print the shape split (polarity x has-an-#else) and the SRC2-without-#else list, then exit; "
                          "this is the evidence a rebaseline must be able to show")
+    ap.add_argument("--self-test", action="store_true",
+                    help="fixtures for walk(): a parent directory named albus must not hide the tree, nested "
+                         "albus/ and build dirs must still be skipped")
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
     engine = os.path.abspath(a.engine)
     if not os.path.isdir(engine) or not os.path.exists(os.path.join(engine, "CMakeLists.txt")):
         # W1353: a directory without the engine's top-level CMakeLists.txt is not an engine tree; say so instead of
