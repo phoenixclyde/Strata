@@ -18,3 +18,4 @@ title-area.yml	-	opt_in	upstream PR helper, disabled on purpose
 terminal-minimal-server.yml	gfx906/mi50	required	the minimal serving runtime
 terminal-portable-monitor.yml	gfx906/mi50	required	the portable monitor client
 upstream-watch.yml	-	opt_in	cron + workflow_dispatch: it reports upstream movement, it does not guard a push
+probe-procs.yml	-	opt_in	W1347/P1560 diagnostic: one script on a hosted Windows runner; deleted when P1560 closes
