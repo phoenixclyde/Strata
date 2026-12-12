@@ -61,7 +61,9 @@ python3 "$HERE/gate_receipt.py" --sha "$(git -C "$REPO" rev-parse HEAD)" \
 
 # ---------------------------------------------------------------- 1 gate
 say "1/7 gate"
-python3 "$HERE/gate.py" --repo "$REPO" --build "$BUILD" --config "$CFG" || fail "gate"
+# W1349/P1565: at deploy time the binary must be the tree of HEAD, so T3 is strict here; the same
+# check is a WARN when nobody is deploying (see gate.py).
+python3 "$HERE/gate.py" --repo "$REPO" --build "$BUILD" --config "$CFG" --strict-tree || fail "gate"
 
 # ---------------------------------------------------------------- 2 tag
 say "2/7 release tag"

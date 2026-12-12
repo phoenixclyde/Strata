@@ -25,6 +25,10 @@ import subprocess
 import sys
 
 OK, FAIL, SKIP = "PASS", "FAIL", "SKIP"
+# W1349/P1565: a level for a true statement that is not a defect in the standing state. Without it,
+# prov/3 T3 is red in every run where nobody is deploying -- and a gate that is red on a healthy
+# machine teaches people to skip the line (P1561 and P1564 were the same disease).
+WARN = "WARN"
 cfg_path_global = [""]
 rows = []
 
@@ -524,9 +528,15 @@ def _is_ancestor(repo, sha, head):
                           capture_output=True).returncode == 0
 
 
-def prov3_verdict(repo, tag, baseline=None, head=None, basename="prov/3"):
+def prov3_verdict(repo, tag, baseline=None, head=None, basename="prov/3", strict_tree=False):
     """T1 tag^{commit} == RELEASE_BASELINE_SHA / T2 baseline is HEAD's ancestor /
-    T3 baseline..HEAD has no engine path.  Returns [(state, name, detail)]."""
+    T3 baseline..HEAD has no engine path.  Returns [(state, name, detail)].
+
+    T3 depends on what is being asked.  At deploy time (`strict_tree`, deploy.sh step 1) the binary
+    must be built from HEAD, so an engine-path difference is a FAIL.  Standing still, with no deploy in
+    flight, the binary *is* the baseline tree and HEAD has moved on: that is the normal state, so it is
+    a WARN carrying the distance.  Measured 2026-12-12: 33 engine paths, every one engine-side.
+    """
     out = []
     baseline = baseline if baseline is not None else release_baseline(repo)
     head = head if head is not None else _git_out(repo, "rev-parse", "HEAD")
@@ -580,9 +590,14 @@ def prov3_verdict(repo, tag, baseline=None, head=None, basename="prov/3"):
                  if x.strip()]
     eng = [f for f in files if is_engine_path(f)]
     if eng:
-        return [(FAIL, basename + " T3 引擎路径",
-                 "baseline..HEAD 有 %d 处引擎路径改动（例：%s）⇒ 二进制不再代表 HEAD"
-                 % (len(eng), eng[:3]))]
+        if strict_tree:
+            return [(FAIL, basename + " T3 引擎路径",
+                     "baseline..HEAD 有 %d 处引擎路径改动（例：%s）⇒ 二进制不是 HEAD 编的，装机时必须同树"
+                     % (len(eng), eng[:3]))]
+        return [(WARN, basename + " T3 引擎距离",
+                 "现役二进制 = baseline %s 的树；HEAD 之后又动了 %d 处引擎路径（例：%s）"
+                 " ⇒ 常态，不是缺陷（装机那一刻由 deploy.sh step 2 按同一条规则判 FAIL）"
+                 % (baseline[:12], len(eng), eng[:3]))]
     if head == baseline:
         return [(OK, basename + " tag^{commit}",
                  "%s object %s(%s) -> commit %s == HEAD（exact）" % (chosen, obj[:12], typ, com[:12]))]
@@ -618,7 +633,7 @@ def check_tag_cli(repo, tag):
     return 0 if (deref and typ == "tag") else 1
 
 
-def check_provenance(cfg_path, build_strata, ledger, repo):
+def check_provenance(cfg_path, build_strata, ledger, repo, strict_tree=False):
     """[R80/W1060] 3 provenance checks (fail-closed):
     1) config exe md5 == ledger-last exe_md5
     2) that md5 == build/strata md5
@@ -702,7 +717,7 @@ def check_provenance(cfg_path, build_strata, ledger, repo):
     # point; one CI-only commit on top then turns provenance red for a reason that has nothing
     # to do with the artifact.  The anchor is now RELEASE_BASELINE_SHA, and the tag must still
     # dereference to *that* sha -- HEAD and the tag object remain invalid answers.
-    for _st, _nm, _dt in prov3_verdict(repo, l_tag, basename="prov/3"):
+    for _st, _nm, _dt in prov3_verdict(repo, l_tag, basename="prov/3", strict_tree=strict_tree):
         add(_st, _nm, _dt)
 
 
@@ -812,6 +827,9 @@ def main():
     ap.add_argument("--engine", default=None,
                     help="P1561: 读 flag 词表用的引擎（默认取 config 的 exe）；读不到则回落到 gate.py 的手抄表并写明")
     ap.add_argument("--self-test", action="store_true", help="自测 flag 词表解析（不碰生产文件）")
+    ap.add_argument("--strict-tree", action="store_true",
+                    help="装机时用（deploy.sh step 1）：prov/3 T3 要求二进制就是 HEAD 编的；"
+                         "不加时同一件事按 WARN 报距离 —— 常态下二进制本来就等于 baseline 的树")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
@@ -834,15 +852,16 @@ def main():
                                             os.environ.get("DEPLOY_LEDGER",
                                                            os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
                                                                         "ci", "state", "prod_history.tsv"))),
-                             a.repo)
+                             a.repo, strict_tree=a.strict_tree)
 
     fails = [r for r in rows if r[0] == FAIL]
+    warns = [r for r in rows if r[0] == WARN]
     if not a.quiet:
         for lvl, name, detail in rows:
             print("%-4s %-52s %s" % (lvl, name, detail))
         print()
-    print("gate: %d checks, %d failed, %d skipped"
-          % (len(rows), len(fails), sum(1 for r in rows if r[0] == SKIP)))
+    print("gate: %d checks, %d failed, %d warned, %d skipped"
+          % (len(rows), len(fails), len(warns), sum(1 for r in rows if r[0] == SKIP)))
     return 1 if fails else 0
 
 
