@@ -98,18 +98,24 @@ def reply_files(roots):
     return ids
 
 
-def audit(matrix, roots, ledger, floor):
+def audit(matrix, roots, ledger, floor, allow_missing_anchors=False):
     rows, dup = read_matrix(matrix)
     led = ledger_ids(ledger)
     fils = reply_files(roots)
     fails, warns = [], []
+    unverifiable = []
 
     for rec in rows:
         if rec["kind"] not in KINDS:
             fails.append("A2 %s: kind %r is not one of %s" % (rec["round"], rec["kind"], "/".join(KINDS)))
         o = opens(rec["anchor"], roots)
         if o is False:
-            fails.append("A1 %s: anchor does not open: %s" % (rec["round"], rec["anchor"]))
+            line = "A1 %s: anchor does not open: %s" % (rec["round"], rec["anchor"])
+            # The 166 rows anchor into the governance archive (4.1 GB) that lives on the workspace host,
+            # not on the deploy host.  Demoting is only allowed explicitly, and it is reported as a count,
+            # never folded into "pass": a matrix whose anchors cannot be opened here is verified for A2-A5
+            # and *unverified* for A1, and the summary line says so.
+            (unverifiable if allow_missing_anchors else fails).append(line)
         has_led = rec["round"] in led
         if rec["kind"] == "FULL_ROUND" and not has_led:
             fails.append("A2 %s: FULL_ROUND but no ledger row" % rec["round"])
@@ -125,7 +131,7 @@ def audit(matrix, roots, ledger, floor):
     for i in sorted(led | fils):
         if int(i[1:]) >= floor and i not in registered:
             fails.append("A3 %s: has evidence but no row in the matrix" % i)
-    return rows, led, fils, fails, warns
+    return rows, led, fils, fails, warns, unverifiable
 
 
 def self_test():
@@ -154,7 +160,7 @@ def self_test():
         with io.open(good, "w", encoding="utf-8", newline="") as f:
             f.write("# header\nround\tkind\tevidence_anchor\tnote\n")
             f.write("W1072\tFULL_ROUND\talbus/w1072/reply.md\tn\n")
-        rows, led_ids, fils, fails, warns = audit(good, [repo], led, 1072)
+        rows, led_ids, fils, fails, warns, _un = audit(good, [repo], led, 1072)
         case("a clean matrix passes", not fails, str(fails))
         case("the ledger row is read from the source column", "W1072" in led_ids, str(led_ids))
 
@@ -164,17 +170,21 @@ def self_test():
             f.write("W1073\tFULL_ROUND\talbus/w1073/missing.md\tn\n")   # A1 dangling
             f.write("W1072\tFULL_ROUND\talbus/w1072/reply.md\tn\n")      # A4 duplicate
             f.write("W1099\tWEIRD\tnone\tn\n")                           # A2 bad kind
-        rows, led_ids, fils, fails, warns = audit(m, [repo2], led, 1072)
+        rows, led_ids, fils, fails, warns, _un = audit(m, [repo2], led, 1072)
         txt = " | ".join(fails)
         case("a dangling anchor fails", "A1 W1073" in txt, txt)
         case("a duplicate row fails", "A4 W1072" in txt, txt)
         case("an unknown kind fails", "A2 W1099" in txt, txt)
         case("a FULL_ROUND with no ledger row fails", "A2 W1073" in txt, txt)
         case("a reply file with no matrix row fails", "A3 W1074" in txt, txt)
+        _, _, _, f2, _, un2 = audit(m, [repo2], led, 1072, allow_missing_anchors=True)
+        case("with --allow-missing-anchors a missing anchor is UNVERIFIABLE, not a pass",
+             any(x.startswith("A1 W1073") for x in un2) and not any(x.startswith("A1 W1073") for x in f2),
+             "un=%d fails=%d" % (len(un2), len(f2)))
 
         empty = os.path.join(tmp, "empty.tsv")
         open(empty, "w").write("round\tkind\tevidence_anchor\tnote\n")
-        rows, led_ids, fils, fails, warns = audit(empty, [repo2], led, 1072)
+        rows, led_ids, fils, fails, warns, _un = audit(empty, [repo2], led, 1072)
         case("an empty matrix is not a pass", bool(fails), txt)
 
     bad = [n for n, c, _ in ok if not c]
@@ -192,6 +202,9 @@ def main():
                     if os.environ.get("STRATA_DEPLOY") else "")
     ap.add_argument("--root", action="append", default=[])
     ap.add_argument("--floor", type=int, default=1072, help="the matrix's own scope floor")
+    ap.add_argument("--allow-missing-anchors", action="store_true",
+                    help="report anchors that are not under any root as A1 UNVERIFIABLE instead of FAIL; "
+                         "only for a host that cannot hold them (166 has no governance archive)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
@@ -202,7 +215,8 @@ def main():
         print("SKIP: no ROUND_INTEGRITY.tsv at %r -- run this where the deploy root is readable"
               % (a.matrix or "(unset)"))
         return 0
-    rows, led, fils, fails, warns = audit(a.matrix, roots, a.ledger, a.floor)
+    rows, led, fils, fails, warns, unver = audit(a.matrix, roots, a.ledger, a.floor,
+                                                 a.allow_missing_anchors)
     if not rows:
         print("FAIL: the matrix has no rows -- an empty matrix is not a clean one")
         return 2
@@ -214,11 +228,15 @@ def main():
     for rule, n in sorted(by_rule.items()):
         sample = [f for f in fails if f.startswith(rule + " ")][:5]
         print("  %s: %d   e.g. %s" % (rule, n, " | ".join(sample)))
+    if unver:
+        print("  A1 UNVERIFIABLE: %d row(s) -- their anchors are not under any given root "
+              "(the governance archive is on the workspace host, not here)" % len(unver))
+        print("  A1 sample: " + " | ".join(unver[:3]))
     if fails:
         print("ROUND_EVIDENCE: FAIL (%d)" % len(fails))
         return 1
-    print("ROUND_EVIDENCE: PASS (%d rows, %d kinds, floor W%d)"
-          % (len(rows), len({r["kind"] for r in rows}), a.floor))
+    print("ROUND_EVIDENCE: PASS (%d rows, %d kinds, floor W%d, A1 unverifiable %d)"
+          % (len(rows), len({r["kind"] for r in rows}), a.floor, len(unver)))
     return 0
 
 

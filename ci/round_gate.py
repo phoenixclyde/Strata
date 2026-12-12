@@ -354,7 +354,10 @@ def status():
     # because both the matrix and the anchors live on the deploy host; the SKIP in --ci is honest about that.
     ev = run([PY, str(ROOT / "tools" / "audit_round_evidence.py"),
               "--matrix", str(dep / "ROUND_INTEGRITY.tsv"), "--ledger", led,
-              "--root", _src, "--root", str(dep.parent)])
+              "--root", _src, "--root", str(dep.parent),
+              # the W1072..W1159 anchors live in the governance archive (4.1 GB, workspace host), so on the
+              # deploy host A1 can only be reported as UNVERIFIABLE -- a count in the summary line, never a pass
+              "--allow-missing-anchors"])
     if ev.returncode != 0:
         fails.append("audit_round_evidence: " + (ev.stdout + ev.stderr).strip().replace("\n", " | ")[-400:])
     else:
