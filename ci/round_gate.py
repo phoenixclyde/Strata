@@ -49,8 +49,25 @@ branch @ 304bd3be · mi50-0.2.10-r32 · 落后 0 / 领先 16 · 上游 ffa80d73 
 BAD = "conclusion only, no four sections"
 
 
+# W1361: a git hook runs with GIT_DIR (and friends) exported.  Every child this gate starts inherits
+# them, so a fixture that does `git init` in a temp dir or `git -C <tmp> add` silently targets the REAL
+# repository: on 2026-12-13 that wrote three commits ("f", "m", "m") and three phantom blobs
+# (engine/src/a.cu, b.cu, gen.cpp) into the branch being committed, from a *check*, and deleted two
+# tracked files in the working tree.  A verification step must not be able to change what it verifies;
+# the fix is one place, so every component gets it: children run with those variables dropped.
+GIT_ENV_DROP = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_NAMESPACE")
+
+
+def clean_env(base=None):
+    env = dict(os.environ if base is None else base)
+    for k in GIT_ENV_DROP:
+        env.pop(k, None)
+    return env
+
+
 def run(args, cwd=None):
-    return subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, env=clean_env())
 
 
 def lint_text(payload, expect_pass):
