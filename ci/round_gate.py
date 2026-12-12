@@ -101,6 +101,16 @@ def ci():
     # status(), which is the 166 path, and prints SKIP rather than a silent pass when the ledger
     # is not where it should be.
     print("  GGML_HOME: SKIP (needs the 166 host paths; run with --status on 166)")
+    # W1356: ROUND_INTEGRITY.tsv declared its consumer in a header line and that file did not exist, so
+    # nobody noticed the matrix stopped at W1159 while 196 more rounds came and went.  The consumer now
+    # exists; its fixtures run everywhere, the matrix itself is only readable on the deploy host.
+    re_ = run([PY, str(ROOT / "tools" / "audit_round_evidence.py"), "--self-test"])
+    if re_.returncode != 0:
+        fails.append("audit_round_evidence --self-test: "
+                     + (re_.stdout + re_.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + re_.stdout.strip().splitlines()[-1])
+    print("  ROUND_EVIDENCE: SKIP (needs deploy/ROUND_INTEGRITY.tsv; run with --status on 166)")
     # W1326: a workflow whose on.push.branches names a branch this fork does not have never runs
     # and never says so.  Four of them were written upstream for `main`; measured 2026-12-09,
     # "Checks" and "Backend compile checks" had ZERO runs ever.  The register makes "must fire on
@@ -340,6 +350,15 @@ def status():
         fails.append("ledger_check: " + (lr.stdout + lr.stderr).strip().replace("\n", " | "))
     else:
         print("  " + lr.stdout.strip().splitlines()[-1])
+    # W1356: the round-evidence matrix, read by the consumer that this round finally wrote.  Runs here
+    # because both the matrix and the anchors live on the deploy host; the SKIP in --ci is honest about that.
+    ev = run([PY, str(ROOT / "tools" / "audit_round_evidence.py"),
+              "--matrix", str(dep / "ROUND_INTEGRITY.tsv"), "--ledger", led,
+              "--root", _src, "--root", str(dep.parent)])
+    if ev.returncode != 0:
+        fails.append("audit_round_evidence: " + (ev.stdout + ev.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + ev.stdout.strip().splitlines()[-1])
     ps = HERE / "repack_ab" / "PORT_STATUS.md"
     if ps.is_file():
         line = [l for l in ps.read_text(encoding="utf-8").splitlines()
