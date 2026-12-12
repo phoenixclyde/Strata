@@ -83,7 +83,7 @@ int main() {
     int ran = 0;
     for (int i = 0; i < nk; ++i) {
         if (!isa_ok(ks[i]->isa)) {
-            std::printf("%-8s needs %s, this CPU runs up to %s -- not benched\n", type_info(ks[i]->weight)->name,
+            std::printf("%-8s needs %s, this CPU runs up to %s -- not benched\n", strata::quant::type_info(ks[i]->weight)->name,
                         isa_name(ks[i]->isa), isa_name(best_isa()));
             continue;
         }

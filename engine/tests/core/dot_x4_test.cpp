@@ -12,7 +12,7 @@
 //
 // The fixtures are well-formed blocks, not random bytes: a scale field read as an FP16 subnormal or an inf
 // makes both kernels return the same inf and the comparison would pass on nothing.  Each fixture states the
-// geometry it was written for and the test checks it against type_info(), so a change to a block layout fails
+// geometry it was written for and the test checks it against strata::quant::type_info(), so a change to a block layout fails
 // here instead of quietly scaling the wrong offset.
 
 #include "strata/quant/dequant.hpp"
@@ -94,7 +94,7 @@ void fix_block(const Fixture& f, uint8_t* b, std::mt19937& rng) {
 /// One activation row of `at`: what the quantizer would emit (Q8_0: d and symmetric int8; Q8_K: d, int8 and
 /// the 16 block sums the K-quant kernels read).
 void fill_act(Type at, std::vector<uint8_t>& a, std::mt19937& rng) {
-    const TypeInfo* ai = type_info(at);
+    const TypeInfo* ai = strata::quant::type_info(at);
     for (size_t off = 0; off + ai->bytes <= a.size(); off += ai->bytes) {
         uint8_t* bp = a.data() + off;
         if (at == Type::Q8_0) {
@@ -129,26 +129,26 @@ bool fixture_is_usable(Type t, const uint8_t* row, int n, float ref_sum) {
     if (can_dequant(t)) {
         std::vector<float> de(n);
         if (!dequant_row(t, row, de.data(), n)) {
-            std::fprintf(stderr, "dot_x4_test FIXTURE: %s could not be dequantized at all\n", type_info(t)->name);
+            std::fprintf(stderr, "dot_x4_test FIXTURE: %s could not be dequantized at all\n", strata::quant::type_info(t)->name);
             return false;
         }
         if (!finite_all(de.data(), n)) {
             std::fprintf(stderr, "dot_x4_test FIXTURE: %s dequantized to a non-finite value: the scale field is not well formed\n",
-                         type_info(t)->name);
+                         strata::quant::type_info(t)->name);
             return false;
         }
     }
     if (!std::isfinite(ref_sum) || std::fabs(ref_sum) < 1e-3f) {
         std::fprintf(stderr, "dot_x4_test FIXTURE: %s 1-row dot is %g: a zero row would pass any kernel\n",
-                     type_info(t)->name, static_cast<double>(ref_sum));
+                     strata::quant::type_info(t)->name, static_cast<double>(ref_sum));
         return false;
     }
     return true;
 }
 
 void run_one(const DotX4Kernel& k) {
-    const TypeInfo* wi = type_info(k.weight);
-    const TypeInfo* ai = type_info(k.act);
+    const TypeInfo* wi = strata::quant::type_info(k.weight);
+    const TypeInfo* ai = strata::quant::type_info(k.act);
     const Fixture* f = fixture_for(k.weight);
     if (f == nullptr) {
         std::fprintf(stderr, "dot_x4_test FAIL: %s has a 4-row kernel (%s) this CPU can run and no fixture: add one to fixture_for()\n",
@@ -168,7 +168,7 @@ void run_one(const DotX4Kernel& k) {
     }
     if (k1->act != k.act) {
         std::fprintf(stderr, "dot_x4_test FAIL: %s 4-row kernel takes act %s, its 1-row kernel takes %s: one of the two is wrong\n",
-                     wi->name, ai->name, type_info(k1->act)->name);
+                     wi->name, ai->name, strata::quant::type_info(k1->act)->name);
         std::abort();
     }
 
@@ -217,7 +217,7 @@ int check_fixtures() {
     for (int t = 0; t <= 200; ++t) {
         const Type ty = static_cast<Type>(t);
         const Fixture* f = fixture_for(ty);
-        const TypeInfo* i = type_info(ty);
+        const TypeInfo* i = strata::quant::type_info(ty);
         if (f == nullptr || i == nullptr) continue;
         if (f->blck != i->blck || f->bytes != i->bytes) {
             std::fprintf(stderr, "FIXTURE FAIL: %s written for blck=%d bytes=%zu, type_info says blck=%d bytes=%zu\n", i->name, f->blck,
@@ -274,7 +274,7 @@ int main(int argc, char** argv) {
     int ran = 0, wider = 0;
     for (int i = 0; i < n; ++i) {
         const DotX4Kernel& k = *ks[i];
-        const TypeInfo* wi = type_info(k.weight);
+        const TypeInfo* wi = strata::quant::type_info(k.weight);
         if (!isa_ok(k.isa)) {
             std::printf("dot_x4_test: %s (%s) needs %s, this CPU runs up to %s -- not compared here\n",
                         wi ? wi->name : "?", k.name, isa_name(k.isa), isa_name(here));
