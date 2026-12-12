@@ -135,6 +135,15 @@ def ci():
         fails.append("pipeline_lint --self-test: " + (pl.stdout + pl.stderr).strip().replace("\n", " | "))
     else:
         print("  " + pl.stdout.strip().splitlines()[-1])
+    # W1347/P1561: gate.py's flag vocabulary fell two flags behind the engine and printed two reds
+    # nobody could act on, in every run, for two weeks.  The parser now reads the vocabulary from the
+    # engine's own --help; this self-test pins the parser (and keeps the fallback lists honest), and a
+    # self-test nobody calls is the bug this file exists to fix, so it is called here.
+    gt = run([PY, str(HERE / "gate.py"), "--self-test"])
+    if gt.returncode != 0:
+        fails.append("gate.py --self-test: " + (gt.stdout + gt.stderr).strip().replace("\n", " | "))
+    else:
+        print("  " + gt.stdout.strip().splitlines()[-1])
     # W1344/P1550: D9 (engine provenance) and its writer had no caller in this gate, which is
     # the same shape as D22's dead exemption and pipeline_lint's uncalled self-test: a rule that
     # only exists in the file that defines it.  Both directions are pinned here.

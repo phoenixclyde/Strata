@@ -210,6 +210,7 @@ VALUE_FLAGS = {
     "--pack", "--native", "--expert-profile", "--expert-cache", "--pcie-frac", "--spec",
     "--spec-min-p", "--mtp", "--mtp-window", "--max-context", "--kv", "--prefill",
     "--prompt-cache-every", "--expert-profile-save", "--conversation-cache-mib",
+    "--conversation-cache-slots", "--conversation-cache-min-tokens",
     "--vram-reserve-mib", "--ple-io", "--kv-resident", "--pool-workers", "--pool-tasks",
     "--host-core", "--resident-budget-gib", "--ram-keep-gib", "--adapt-swaps",
     "--peer-slots", "--peer-reserve-mib", "--peer-prefill-rows",
@@ -225,8 +226,72 @@ ENUMS = {
     "--kv": None,                  # free-form today (fp16/int8/q4_0/k8v4/...)
 }
 INTS = {"--spec", "--max-context", "--prompt-cache-every", "--conversation-cache-mib",
+        "--conversation-cache-slots", "--conversation-cache-min-tokens",
         "--vram-reserve-mib", "--mtp-window", "--pool-workers", "--pool-tasks",
         "--kv-resident", "--adapt-swaps", "--peer-slots", "--peer-reserve-mib"}
+
+# W1347/P1561: the two lists above are a COPY of the engine's own vocabulary, and the copy fell two
+# flags behind (`--conversation-cache-slots`, `--conversation-cache-min-tokens`, both added by the
+# conversation cache): the gate then printed two reds -- "args[25]='16' is not a flag" and
+# "unknown: --conversation-cache-slots" -- that nobody could act on, in every run, for two weeks.
+# Reds that cannot be acted on are how a real one gets skipped. So the vocabulary is read from the
+# engine itself (`--help`, 156 flags on 0.1.77) whenever the binary is reachable, and the hand lists
+# stay only as the fallback, saying so in the row. The same reason `ci/argface.py` asks the container
+# for its own `engine_args()` instead of re-listing them.
+FLAG_FACE = {"flags": None, "bool": None, "source": "hand list"}
+ENGINE_OVERRIDE = None
+
+
+def flags_from_help(text):
+    """(every flag, the ones that take a value) as the engine's `--help` prints them."""
+    flags, takes = set(), set()
+    for line in (text or "").splitlines():
+        m = re.match(r"^\s+(--[A-Za-z0-9][A-Za-z0-9._-]*)(\s*(.*))$", line)
+        if not m:
+            continue
+        flag, head = m.group(1), m.group(3).strip()
+        flags.add(flag)
+        head = re.split(r"\s{2,}", head, maxsplit=1)[0]
+        # `--kv-grow` alone takes nothing; `--ple-row-cache N`, `--kv fp16|int8`, `--pack DIR` do.
+        if head and (head.upper() == head or "|" in head or head.upper().startswith("N ")):
+            takes.add(flag)
+    return flags, takes
+
+
+def _engine_help(exe):
+    try:
+        p = subprocess.run([exe, "--help"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (p.stdout or "") + (p.stderr or "")
+
+
+def load_flag_face(cfg, root166, engine=None):
+    """Fill FLAG_FACE from the engine if it can be run here; otherwise leave the hand lists in place."""
+    cands = []
+    if engine:
+        cands.append(engine)
+    exe = (cfg or {}).get("exe") or ""
+    if exe:
+        cands.append(exe)
+        if root166:
+            cands.append(os.path.join(root166, exe.lstrip("/")))
+    for c in cands:
+        if not c or not os.path.isfile(c):
+            continue
+        text = _engine_help(c)
+        flags, takes = flags_from_help(text)
+        if len(flags) >= 20:                    # a real help page: 149 flags on 0.1.77
+            # The help page is the engine's own list but not the whole list: `--help` prints the
+            # `generate` subcommand, and serve-only flags (`--mtp`, `--pcie-frac`,
+            # `--vram-reserve-mib`) are not on it. So the vocabulary is the union, and a flag the
+            # help gains is known the day it exists -- which is the whole point of not hand-copying.
+            src = "engine --help (%s) + hand list" % os.path.basename(c)
+            FLAG_FACE.update(dict(flags=set(flags) | VALUE_FLAGS | BOOL_FLAGS, source=src))
+            FLAG_FACE["takes"] = (set(takes) | VALUE_FLAGS) - BOOL_FLAGS
+            return True
+    FLAG_FACE.update(dict(flags=None, takes=None, source="hand list (engine not reachable here)"))
+    return False
 
 
 def check_config_schema(cfg):
@@ -249,6 +314,10 @@ def check_config_schema(cfg):
         return
     add(OK, "config args is a list", "%d entries" % len(a))
 
+    known = FLAG_FACE["flags"]
+    add(OK if known else SKIP, "flag vocabulary",
+        "%s: %d flags" % (FLAG_FACE["source"], len(known) if known else len(VALUE_FLAGS | BOOL_FLAGS)))
+
     unknown, problems, seen, i = [], [], set(), 0
     while i < len(a):
         tok = a[i]
@@ -259,23 +328,31 @@ def check_config_schema(cfg):
         if tok in seen:
             problems.append("duplicate flag %s" % tok)
         seen.add(tok)
-        if tok in BOOL_FLAGS:
+        if known is not None and tok not in known:
+            unknown.append(tok)
+            # P1561: its value would read as "is not a flag" and double the noise for one mistake.
+            i += 2 if (i + 1 < len(a) and isinstance(a[i + 1], str) and not a[i + 1].startswith("--")) else 1
+            continue
+        takes = FLAG_FACE.get("takes")
+        if known is None:
+            takes_value = tok in VALUE_FLAGS
+        elif takes is not None:
+            takes_value = tok in takes
+        else:
+            takes_value = tok not in BOOL_FLAGS
+        if not takes_value:
             i += 1
             continue
-        if tok in VALUE_FLAGS:
-            if i + 1 >= len(a) or (isinstance(a[i + 1], str) and a[i + 1].startswith("--")):
-                problems.append("%s has no value" % tok)
-                i += 1
-                continue
-            val = a[i + 1]
-            if tok in ENUMS and ENUMS[tok] and str(val) not in ENUMS[tok]:
-                problems.append("%s=%r not in %s" % (tok, val, sorted(ENUMS[tok])))
-            if tok in INTS and not re.fullmatch(r"\d+", str(val)):
-                problems.append("%s=%r is not an integer" % (tok, val))
-            i += 2
+        if i + 1 >= len(a) or (isinstance(a[i + 1], str) and a[i + 1].startswith("--")):
+            problems.append("%s has no value" % tok)
+            i += 1
             continue
-        unknown.append(tok)
-        i += 1
+        val = a[i + 1]
+        if tok in ENUMS and ENUMS[tok] and str(val) not in ENUMS[tok]:
+            problems.append("%s=%r not in %s" % (tok, val, sorted(ENUMS[tok])))
+        if tok in INTS and not re.fullmatch(r"\d+", str(val)):
+            problems.append("%s=%r is not an integer" % (tok, val))
+        i += 2
 
     if problems:
         add(FAIL, "config args are well formed", "; ".join(problems[:4]))
@@ -307,6 +384,10 @@ def check_prod(cfg_path, container, health_url):
         add(FAIL, "production config parses", str(e))
         return
     add(OK, "production config parses")
+
+    # P1561: read the flag vocabulary from the engine itself before judging the config against it.
+    _exe = (cfg.get("exe") or "").replace("/data/", os.path.dirname(os.path.abspath(cfg_path)) + "/", 1)
+    load_flag_face(cfg, None, engine=ENGINE_OVERRIDE or _exe)
 
     check_config_schema(cfg)
 
@@ -691,6 +772,40 @@ def check_invariants(repo):
             "the content W1176 lost is asserted by ci/PROD_INVARIANTS.tsv")
 
 
+def self_test():
+    """P1561: the vocabulary parser, and the fallback lists, on fixtures -- no production files."""
+    help_text = """strata generate --pack DIR --tokens LIST [options]
+
+  --pack DIR           the pack directory
+  --kv-grow            the K/V takes VRAM only for the cells the requests reach
+  --kv fp16|int8       KV storage
+  --conversation-cache-slots N  --serve: at most N parked conversations
+  --conversation-cache-min-tokens N  --serve: park only conversations of at least N
+  --gpu LIST           run on these GPUs
+"""
+    flags, takes = flags_from_help(help_text)
+    ok = True
+    for want in ("--pack", "--kv-grow", "--kv", "--conversation-cache-slots",
+                 "--conversation-cache-min-tokens", "--gpu"):
+        if want not in flags:
+            print("SELF-TEST: %s missing from the parsed flags" % want)
+            ok = False
+    for want in ("--pack", "--kv", "--conversation-cache-slots", "--conversation-cache-min-tokens"):
+        if want not in takes:
+            print("SELF-TEST: %s should take a value" % want)
+            ok = False
+    if "--kv-grow" in takes:
+        print("SELF-TEST: --kv-grow takes a value? a bare flag read as one")
+        ok = False
+    # the fallback lists are what a host without the engine still uses: they must know the same flags
+    for want in ("--conversation-cache-slots", "--conversation-cache-min-tokens"):
+        if want not in VALUE_FLAGS or want not in INTS:
+            print("SELF-TEST: fallback lists do not know %s" % want)
+            ok = False
+    print("GATE SELF-TEST: %s" % ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     _self = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -704,7 +819,14 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--check-tag", default=None,
                     help="打印 tag 三值（object / type / ^{commit}）并判定 tag==HEAD；不跑其余门")
+    ap.add_argument("--engine", default=None,
+                    help="P1561: 读 flag 词表用的引擎（默认取 config 的 exe）；读不到则回落到 gate.py 的手抄表并写明")
+    ap.add_argument("--self-test", action="store_true", help="自测 flag 词表解析（不碰生产文件）")
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    global ENGINE_OVERRIDE
+    ENGINE_OVERRIDE = a.engine
     if a.check_tag:
         return check_tag_cli(a.repo, a.check_tag)
 
