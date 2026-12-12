@@ -84,6 +84,21 @@ const DotX4Kernel* dot_x4_kernel(Type w, Arith a, Isa max_isa) noexcept {
 
 const DotX4Kernel* dot_x4_kernel(Type w, Arith a) noexcept { return dot_x4_kernel(w, a, best_isa()); }
 
+int dot_x4_kernels(Arith a, const DotX4Kernel** out, int cap) noexcept {
+#ifdef STRATA_QUANT_X86_TIERS
+    const DotX4Table tables[] = {avx512_dot_x4_table(), avx2_dot_x4_table()};
+    int n = 0;
+    for (const DotX4Table& tb : tables)
+        for (int i = 0; i < tb.n; ++i)
+            if (tb.v[i].arith == a && n < cap) out[n++] = &tb.v[i];
+    std::stable_sort(out, out + n, [](const DotX4Kernel* x, const DotX4Kernel* y) { return (int) x->isa > (int) y->isa; });
+    return n;
+#else
+    (void) a; (void) out; (void) cap;
+    return 0;
+#endif
+}
+
 const ActKernel* act_kernel(Type act, Arith a, Isa max_isa) noexcept {
     const ActKernel* v[kMaxK];
     const int n = collect_acts(act, a, v, kMaxK);

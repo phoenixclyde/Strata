@@ -3,6 +3,7 @@
 // 1-row kernel (STRATA_NO_DOT_X4=1 reaches it) on the same rows, per weight type: one cache-resident block (4 MiB of rows) and one DRAM stream
 // (512 MiB of rows, the shape of a cold expert read).  Prints GB/s and the ratio; always exits 0 (a measurement, not a gate).  #6552.
 #include "strata/quant/dot.hpp"
+#include "strata/quant/isa.hpp"
 #include "strata/quant/types.hpp"
 
 #include <algorithm>
@@ -20,13 +21,13 @@ static double now_s() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-static void bench_type(Type wt, Type at, int n, size_t total_bytes, const char* regime) {
+static void bench_type(const DotX4Kernel& k4, int n, size_t total_bytes, const char* regime) {
+    const Type wt = k4.weight, at = k4.act;   // the pair is the kernel's own: a second hand-written list of (weight, act) went stale twice
     const TypeInfo* wi = strata::quant::type_info(wt);
     const TypeInfo* ai = strata::quant::type_info(at);
-    const DotKernel* k1 = dot_kernel(wt, Arith::Avx2);
-    const DotX4Kernel* k4 = dot_x4_kernel(wt, Arith::Avx2);
-    if (wi == nullptr || ai == nullptr || k1 == nullptr || k4 == nullptr) {
-        std::printf("%-8s %-8s skipped (no x4 kernel on this CPU)\n", wi ? wi->name : "?", regime);
+    const DotKernel* k1 = dot_kernel(wt, k4.arith);
+    if (wi == nullptr || ai == nullptr || k1 == nullptr) {
+        std::printf("%-8s %-6s skipped (no 1-row kernel of the %s contract)\n", wi ? wi->name : "?", regime, arith_name(k4.arith));
         return;
     }
     const size_t w_row = row_bytes((int) wt, n), a_row = row_bytes((int) at, n);
@@ -63,22 +64,33 @@ static void bench_type(Type wt, Type at, int n, size_t total_bytes, const char* 
         sink += out[0];
         t = now_s();
         for (int p = 0; p < passes; ++p)
-            for (size_t r = 0; r < rows; r += 4) k4->fn(n, &out[r], w.data() + r * w_row, w_row, a.data());
+            for (size_t r = 0; r < rows; r += 4) k4.fn(n, &out[r], w.data() + r * w_row, w_row, a.data());
         best4 = std::min(best4, now_s() - t);
         sink += out[1];
     }
     const double gb = (double) passes * (double) rows * (double) w_row / 1e9;
     std::printf("%-8s %-6s n=%d  1-row (%s) %6.2f GB/s   x4 (%s) %6.2f GB/s   x4/1-row %.3f\n", wi->name, regime, n, k1->name, gb / best1,
-                k4->name, gb / best4, best1 / best4);
+                k4.name, gb / best4, best1 / best4);
 }
 
 int main() {
     const int n = 2560;   // Qwen3.8's hidden size: a gate/up row (a down row has the 512-wide ff)
-    const struct { Type w, a; } types[] = {{Type::Q4_0, Type::Q8_0}, {Type::Q8_0, Type::Q8_0}, {Type::Q4_K, Type::Q8_K}, {Type::Q5_K, Type::Q8_K},
-                                           {Type::Q6_K, Type::Q8_K}, {Type::IQ4_XS, Type::Q8_K}, {Type::IQ3_XXS, Type::Q8_K}, {Type::IQ3_S, Type::Q8_K}};
-    for (const auto& t : types) {
-        bench_type(t.w, t.a, n, 4u << 20, "cache");
-        bench_type(t.w, t.a, n, 512u << 20, "dram");
+    // The kernels come from the tables (dot_x4_kernels), not from a list here: the old list carried eight
+    // pairs by hand -- IQ3_S among them, which has no 4-row kernel at all, and it never mentioned the
+    // AVX-512 kernels it could not run.  Learn the floor here, so a wider CPU benches what it has.
+    const DotX4Kernel* ks[32];
+    const int nk = dot_x4_kernels(Arith::Avx2, ks, 32);
+    int ran = 0;
+    for (int i = 0; i < nk; ++i) {
+        if (!isa_ok(ks[i]->isa)) {
+            std::printf("%-8s needs %s, this CPU runs up to %s -- not benched\n", type_info(ks[i]->weight)->name,
+                        isa_name(ks[i]->isa), isa_name(best_isa()));
+            continue;
+        }
+        bench_type(*ks[i], n, 4u << 20, "cache");
+        bench_type(*ks[i], n, 512u << 20, "dram");
+        ++ran;
     }
+    std::printf("%d of %d 4-row kernels benched on this CPU (%s)\n", ran, nk, isa_name(best_isa()));
     return 0;
 }
