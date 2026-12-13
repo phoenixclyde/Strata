@@ -53,9 +53,9 @@ note = "W1303: b12977 -> b13032 was measured binary-identical (both c4dfbecd, 51
 
 [[pin]]
 role = "upstream_latest_tag"
-sha = "aa16847d7c49c1094d076dc8e1cdd2413b485a98"
-alias = "b13085"
-where = "tracking (as of 2026-12-08; the newest vX.Y.Z release is still v1.1.1 = b12977 = 1579b025, so the b-tags order ahead of the milestones). b13085 is the highest b-number: the tag list ends 13075 / 13077 / 13085, and llama.cpp master sits 11 commits past it (5f44d5c8, untagged)"
+sha = "6790357d4f99d81e3ead72b4e7f64e33467d6066"
+alias = "b13235"
+where = "tracking (2026-12-13). Measured with `git ls-remote --tags <repo> 'refs/tags/b*'` over all 8355 b-tags rather than from a remembered or cached list, because the previous row's number had already moved 150 builds. The newest vX.Y.Z release is still v1.1.1 = b12977 = 1579b025 (2026-12-04), so the b-tags run ahead of the milestones; b13235 is the highest b-number and its commit is dated 2026-12-13T02:39Z ('hexagon: support for GGML_HEXAGON_STUB build ...'), i.e. this number moves several times a day and any row here is a timestamp, not a constant"
 status = "TRACKED"
 k10_production = false
-note = "W1322: b13032 -> b13085 = 53 commits (compare API ahead_by 53, and rev-list --count on two independent clones). b13032 = 845648f8, b13085 = aa16847d7. b13085 is what build_pin carries now, so this row and build_pin agree."
+note = "W1362: b13085 -> b13235 is 150 build numbers. REFRESHED, NOT ADOPTED. build_pin still names b13085 because that is the tree the shipped engine (strata-0.1.77-w1322-1eecfa29) was compiled from; pointing build_pin at a tree nobody compiled would make the pin describe an engine that does not exist, which is the failure D1 exists to catch. Adopting b13235 is a candidate build: compile with the production flags, run the D4 numeric gate (bit-identical, or KL<=0.0139 and top-1>=99%) and a decode A/B in ms/tok after bench_isolation says idle, and only then move build_pin. The old row's claim 'master sits 11 commits past b13085 (5f44d5c8)' was a fact about 2026-12-08 and is not one about today."
