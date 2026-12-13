@@ -1,4 +1,4 @@
-﻿# W1272: the 20 REVIEW rows of GUARD_VERDICTS.tsv, read one by one, plus prefill.cpp:5207
+# W1272: the 20 REVIEW rows of GUARD_VERDICTS.tsv, read one by one, plus prefill.cpp:5207
 # (the run_impl copy of the same gfx12 mechanism).  `question` is what the guard is really asking;
 # `action` is what happened to it.  RENAMED keeps the truth value (build_arch.hpp:38-40 makes
 # BUILD_WAVE32 iff USE_HIP); FIXED changes gfx906, so each one carries a reason beyond "it flips".

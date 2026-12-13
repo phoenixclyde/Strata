@@ -1,0 +1,14 @@
+# BOM_ALLOW.tsv -- paths allowed to start with a UTF-8 BOM, and the ref that makes it true.
+#
+# Read by ci/bom_scan.py (R5).  An excuse is a claim about upstream, and the tool checks it
+# against upstream with `git show <ref>:<path>`: if that blob does not also start with a BOM, the
+# row fails as stale.  So a row here cannot outlive the reason it was written.
+#
+# Why excuse anything at all: these two files arrived from upstream with the mark already in them.
+# Rewriting the first byte of a file that every future merge touches buys nothing -- the compilers
+# and the interpreter both skip a leading BOM -- and costs a conflict in every merge from here on.
+# Everything we write ourselves is fixed instead; see W1366 for the two ci/ tables that were.
+#
+# path	upstream_ref	reason
+engine/include/strata/core/weights.hpp	upstream/main	upstream committed it with a BOM (e8d364141, 2026-11-25); nvcc/clang skip it, and a local edit would conflict on every merge
+terminal/tools/pack_index.py	upstream/main	upstream committed it with a BOM (6f6099fe6, 2026-11-18); CPython 3 accepts a BOM in a .py file, so there is nothing to fix

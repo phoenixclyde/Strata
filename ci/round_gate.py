@@ -188,6 +188,32 @@ def ci():
         fails.append("ledger_check --self-test: " + (lc.stdout + lc.stderr).strip().replace("\n", " | "))
     else:
         print("  " + lc.stdout.strip().splitlines()[-1])
+    # W1365: "the tree compiles" had no gate at all, so a merge that broke the build shipped green.
+    # The self-test is the only part a runner can run (the real answer is a table plus binaries);
+    # it is called here so the judgement cannot be weakened without a red.
+    ebg = run([PY, str(HERE / "engine_build_gate.py"), "--self-test"])
+    if ebg.returncode != 0:
+        fails.append("engine_build_gate --self-test: "
+                     + (ebg.stdout + ebg.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + ebg.stdout.strip().splitlines()[-1])
+    print("  ENGINE_BUILD_GATE: tables checked here; the covers-HEAD run is --status on the "
+          "workspace host, the byte check is --artifact-only on the deploy host")
+    # W1366: 22 tools in this directory open their tables with a plain utf-8 reader and not one
+    # tolerates a BOM, while 37 tracked files already carried one -- including two of ours.  The
+    # first real failure was a table whose header was read as a data row.  Teaching 22 readers to
+    # strip a mark is 22 chances to miss one; this makes the mark itself a failure.
+    bs = run([PY, str(HERE / "bom_scan.py"), "--repo", str(ROOT)])
+    if bs.returncode != 0:
+        fails.append("bom_scan: " + (bs.stdout + bs.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + bs.stdout.strip().splitlines()[-1])
+    bss = run([PY, str(HERE / "bom_scan.py"), "--self-test"])
+    if bss.returncode != 0:
+        fails.append("bom_scan --self-test: "
+                     + (bss.stdout + bss.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + bss.stdout.strip().splitlines()[-1])
     for payload, expect, label in ((GOOD, True, "positive"), (BAD, False, "negative")):
         ok, last = lint_text(payload, expect)
         if not ok:
@@ -376,6 +402,22 @@ def status():
     else:
         print("  " + gh.stdout.strip().splitlines()[-1])
 
+    # W1365: the v0.2.30 merge produced a tree that does not compile, and every gate in this file
+    # was green when it did -- none of them compiles the engine.  This one does not compile either;
+    # it makes "a build exists for this tree" a row in a table that can be re-checked later
+    # (ci/ENGINE_BUILD_EVIDENCE.tsv).  Two hosts answer two halves: the history is here, the
+    # binaries are on the deploy host, so each side says SKIP for the half it cannot see.
+    ebg = run([PY, str(HERE / "engine_build_gate.py"), "--repo", _src, "--allow-no-repo"])
+    if ebg.returncode != 0:
+        fails.append("engine_build_gate: " + (ebg.stdout + ebg.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + ebg.stdout.strip().splitlines()[-1])
+    ebo = run([PY, str(HERE / "engine_build_gate.py"), "--artifact-only"])
+    if ebo.returncode != 0:
+        fails.append("engine_build_gate --artifact-only: "
+                     + (ebo.stdout + ebo.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + ebo.stdout.strip().splitlines()[-1])
     # W1315: the real completeness run.  Required here, because this is the machine that owns the
     # ledger -- an absent ledger on 166 is a failure, not a skip.
     led = os.environ.get("STRATA_LEDGER", "/home/albus/strata166/deploy/PROGRESS.tsv")

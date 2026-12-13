@@ -1,4 +1,4 @@
-﻿# W1273: the 12 verify.cpp rows whose guard was a wave32/CUDA default pair (P1293's substance).
+# W1273: the 12 verify.cpp rows whose guard was a wave32/CUDA default pair (P1293's substance).
 # Each was read on both sides and checked for *this* card.  Verdict:
 #   KEEP-SIDE   gfx906 stays where it is; the guard becomes BUILD_WAVE32 so the next reader sees the
 #               question that was actually asked.  Bit-exact (exe md5 unchanged).

@@ -1,0 +1,20 @@
+# ENGINE_BUILD_EVIDENCE.tsv -- one row per engine compile that is claimed to have happened.
+#
+# Read by ci/engine_build_gate.py.  A row *covers* HEAD when src_sha is HEAD or an ancestor of it
+# and `git diff src_sha HEAD -- engine/{src,include,sycl,metal,cmake,CMakeLists.txt,third_party}`
+# is empty -- so a later documentation commit keeps the row valid and a later engine commit does
+# not.  See the tool's docstring for R1-R7.
+#
+# This is a ledger, not a certificate: rc!=0 rows stay here.  A failed arm that is deleted is a
+# round that learns nothing; a failed arm that is recorded is why P1604 says "blocked" instead of
+# "in progress".  Only rows with rc=0 can satisfy the gate.
+#
+# ggml identity: `ggml_alias` is the tag that was cloned, `ggml_sha` is what that tag resolved to.
+# It is NOT read from the build -- cfg.log of the W1365 build says `-- ggml commit: unknown`,
+# because cmake's probe runs inside a read-only bind mount where git refuses to read the repo
+# (dubious ownership).  The tag is therefore a claim made by the person who cloned it; it can be
+# re-checked with `git ls-remote <upstream> refs/tags/<alias>` but nothing in the build proves it.
+# Tracked as P1608.
+round	src_sha	ggml_sha	ggml_alias	recipe	rc	artifact_bytes	artifact_md5	artifact_path	log	note
+W1365	d3d2a08df3a0760f69df63c13de97cf160edcfe2	aa16847d7c49c1094d076dc8e1cdd2413b485a98	b13085	-DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_HIP=OFF -DSTRATA_HIP_GFX906=ON -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_BUILD_TESTS=OFF -DSTRATA_PORTABLE=ON -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_GGML_DIR=/ggml	0	54894616	98068b3284181e74e696e401e45f8c2e	/home/albus/w1365/outA/b/strata	/home/albus/w1365/outA/build2.log	prod-identical flags, our source tree, ggml b13085. 0 error, [127/127] Linking HIP executable strata. Build dir /home/albus/w1365/outA/b.
+W1365b	d3d2a08df3a0760f69df63c13de97cf160edcfe2	6790357d4f99d81e3ead72b4e7f64e33467d6066	b13235	-DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_HIP=OFF -DSTRATA_HIP_GFX906=ON -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_BUILD_TESTS=OFF -DSTRATA_PORTABLE=ON -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_GGML_DIR=/ggml	1	0		/home/albus/w1365/out4/b/strata	/home/albus/w1365/out4/build2.log	same source, only the ggml tree differs (the control for W1365). Fails: ggml_cuda_host.cu:219 sizeof on incomplete type 'ggml_cuda_internal_async' -- b13235 moved that definition out of common.cuh. This is P1604's blocker, recorded so the next round does not re-derive it.
