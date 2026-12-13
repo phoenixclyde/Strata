@@ -214,6 +214,22 @@ def ci():
                      + (bss.stdout + bss.stderr).strip().replace("\n", " | ")[-300:])
     else:
         print("  " + bss.stdout.strip().splitlines()[-1])
+    # W1370: ci/NUM_GATE_EVIDENCE.tsv carries `points` / `bit_identical` / `max_dlogit` / `kl_mean`,
+    # and those four are not independent: every point identical means the largest difference is zero,
+    # so a row saying "20 of 20 identical, max|dlogit| 3e-05" is a row that contradicts itself.  The
+    # checker existed from that round on but nothing in this gate ran it -- a tool whose only caller
+    # was its own author.  It runs here, over the committed table, and its fixtures run next to it.
+    ng = run([PY, str(HERE / "num_gate_check.py"), str(HERE / "NUM_GATE_EVIDENCE.tsv")])
+    if ng.returncode != 0:
+        fails.append("num_gate_check: " + (ng.stdout + ng.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + ng.stdout.strip().splitlines()[-1])
+    ngs = run([PY, str(HERE / "num_gate_check.py"), "--self-test"])
+    if ngs.returncode != 0:
+        fails.append("num_gate_check --self-test: "
+                     + (ngs.stdout + ngs.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + ngs.stdout.strip().splitlines()[-1])
     # W1366: the deploy gate's receipt check compared the working tree against a receipt written
     # from `git archive`, so on this host (core.autocrlf=true) every gate script differed and every
     # deploy would have been refused as "stale" -- for a gate nobody had changed.  The verdict now

@@ -527,3 +527,18 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | **llama.cpp「最新 b 号」** | 全量 `ls-remote --tags refs/tags/b*`（8355 个 b 标签）⇒ 最高 **b13235 = 6790357d4**，提交时间 2026-12-13T02:39Z。`build_pin` **不动**：它是已发布引擎（`1eecfa29`）的编译树，指到没人编译过的树就是 D1 要拦的那种假身份；升级走候选件（生产 flags + D4 + bench_isolation 下的 ms/tok A/B） |
 | **vX.Y.Z 不是尖端** | 最新 milestone 仍是 `v1.1.1 = b12977`（12-04）⇒ 按"跟随最新 release"读会**倒退 258 个 build**。b 号一天动几次，任何一行都是时间戳而不是常量 |
 | **门为什么涨了** | 合并后三个门必须跟上，都写明理由而不是开例外：`backend_guard_baseline.tsv` 320→357（38 条全在 merge 触及的 13 个文件里，逐文件对过 `git diff --name-only b498dc0bd`）、`TEST_INVENTORY_ALLOW.tsv` +4（`git grep` 在 `upstream/main` 上也找不到命名它们的构建文件，上游自己的孤儿）、`ci_wiring.py` 对 `opt_in` workflow 的未固定 action 由 FAIL 改为报告（`intel-runner.yml` 来自上游，改它等于每次 merge 都冲突） |
+
+## W1370：KIntegrated/Strata 不是我们的上游（同硬件、无共同祖先、实现码未公开）
+
+W1370 在追"MI50 上还有谁在做"的时候撞到一个同名仓库，先把它的身份钉死，免得以后每轮重新怀疑一次。
+
+| 问题 | 答案（机械证据） |
+|---|---|
+| **它和我们是同一个项目吗** | 同一份产品的**另一条历史**。根提交信息、作者、日期都一样（`2026-09-24` `Niko1221` / "Strata: Qwen3.8-Flash-Next on a 12-24 GB NVIDIA GPU…"），但 SHA 不同：我方 `01529aaa8`，它 `f2a08d4b2`；`git merge-base HEAD refs/remotes/up/main` **rc=1（无共同祖先）**，`git merge-base --is-ancestor 68d642db5 up/main` 也为假 ⇒ 历史被重建过，**不能 merge、不能 cherry-pick**，只能按实现重写 |
+| **它的规模** | `refs/remotes/up/main` = `db4f91a11`（提交信息 "Engine 0.1.37"），全库 **572** 提交 / **576** 文件，布局是 `src/ include/ serve/ bench/ tests/`（**没有 `engine/`**）；我方是 `app/ engine/ terminal/ tools/ docs/`（9460 文件）。⚠ 文件数与目录布局是判据：同名不等于同树 |
+| **上游到底是谁** | **Niko1221/Strata**（remote `upstream`）。W1370 复核：`upstream/main` = `68d642db5`，`git rev-list --count 68d642db5..up2/main` = **0**，未前进。llama.cpp 复核：全量 8355 个 `b` 标签里最高仍是 **b13235 = 6790357d4**，未变 |
+| **它的 gfx906 分支有多少东西** | `up/gfx906-mi50` 领先它自己的 main 显示 **1203**，但那是**历史重放的假象**：切点 `82f46a8` 之后只有 **44** 个提交，其中 **42 个只改 `docs/DEVLOG-gfx906-mi50.md`**，2 个是上游 PR #1083/#1084 的 cherry-pick（`fused_gr.cu`/`mtp.cpp`/`vmm.cpp` 的 `STRATA_USE_HIP` 门 + `__dp4a` 用 `v_dot4_i32_i8`）——这两处我方早已有（W1359 的 P1597 就在查同一族门） |
+| **它的三项 prefill 成果能拿吗** | 不能直接拿：`k_attend_rdna2_q8`、pre-quantized dense GEMM、32k 下 291.5 vs 154.6 tok/s 这三条只有 devlog 文字，**实现码在任何已推送 ref 里都不存在**（`a4134cd6e`/`c3054ea54`/`2a26eef82` 均 `Not a valid object name`，在未公开分支）。数字全部是对方自述、未复现，且 12 月那批来自 4×MI50/15 GiB 的另一台机器 ⇒ 不能当验收线 |
+| **它的结构性障碍** | 所有 rdna2 内核在 `#if !HY4_CUDA` 里，而 `HY4_CUDA` 由 `__CUDACC__` 决定；它是从 wave32 HIP 车道进的，而我方 gfx906 车道强制 `STRATA_ENABLE_CUDA=ON` 且与 `STRATA_ENABLE_HIP` 互斥（`engine/CMakeLists.txt:103-108`）⇒ 移植等于另立第二套 gfx906 配方，与"单一 gfx906 配方"铁律冲突 |
+| **它反倒帮我们发现什么** | `engine/src/hy4flash/run/hy4_gpu.h:330` 的"无 WMMA 列表"只列 gfx103x，gfx906 于是 `HY4_MMA=1` 而 `HY4_DEV_WMMA=0` ⇒ `mla_attn.hip.cpp:420` 的 `wmma_f16()` 是空操作（`return c`）。我方同样中招，只是 `STRATA_BUILD_HY4` 默认 OFF、生产无该二进制 ⇒ 潜在未武装（台账 P1618） |
+| **归因细节** | 全量归因表（3 PORT / 4 ADAPT / 3 NO + 6 项证据缺口）在 `albus/w1370/KI_GFX906_PORT.md` |

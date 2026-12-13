@@ -25,3 +25,5 @@ ci/src_export.py	W1367: the bytes that travel to the GPU host, checked against t
 ci/gate_receipt.py	W1366: this check is part of the gate it certifies
 ci/AUDIT_COVERAGE.tsv	W1366: the coverage table the audit face is checked against
 ci/GATE_FILES.tsv	W1366: the list itself -- otherwise removing a path here would remove it from both sides at once and nothing would notice
+ci/num_gate_check.py	W1370: the numerical-gate evidence table cannot contradict itself
+ci/NUM_GATE_EVIDENCE.tsv	W1370: the table itself, for the same reason this list is on it
