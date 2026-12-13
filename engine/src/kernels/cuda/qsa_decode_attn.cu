@@ -7,6 +7,20 @@
 #include "strata/kernels/kv_q4.hpp"
 #include "strata/kernels/dp4a.hpp"
 #include "strata/kernels/lane_permute.hpp"
+// W1365: upstream v0.2.30 added the verify-anchor-sharing kernels to this file (321 lines) and they
+// call pdl_trigger() / pdl_wait() and use STRATA_PDL_RESTRICT_SM90.  Git took this header block from
+// our side, so the calls arrived without their definitions and the tree stopped compiling -- measured
+// with our own source on the b13085 tree: 20 errors, the first at qsa_decode_attn.cu:1866
+// "use of undeclared identifier 'pdl_trigger'".  Same errors on b13235, i.e. nothing to do with the
+// ggml pin.  A merge that succeeds is not a merge that builds.
+#include "strata/kernels/pdl.hpp"
+
+#if defined(__HIPCC__) || (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 900))
+#define STRATA_PDL_RESTRICT_SM90 __restrict__
+#else
+#define STRATA_PDL_RESTRICT_SM90
+#endif
+
 #if defined(__HIPCC__)
 #include <hip/hip_fp16.h>   // W1039: __half2 for the v_dot2_f32_f16 score path (an AMD header: nvcc has no hip/)
 #endif
