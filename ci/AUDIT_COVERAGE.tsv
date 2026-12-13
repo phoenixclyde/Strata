@@ -4,7 +4,7 @@
 axis	surface	checker	host	status	evidence	note
 代码面	提交的树是否编得出引擎	ci/engine_build_gate.py	host	covered	W1366 实测：W1365 那次 v0.2.30 合并产出的树 20 个 error（首个 `pdl_trigger` 未声明）而四道门全绿；21 夹具；166 上 --artifact-only 核到 54,894,616 B / md5 98068b32… / 日志 0 error 且有链接步；covers 判据按 engine/{src,include,sycl,metal,cmake,CMakeLists.txt,third_party} 的 diff 判	W1366 立（P1607）：判据是 ci/ENGINE_BUILD_EVIDENCE.tsv 里的一行，不是记忆里的"我编过"
 CI 面	我方工具读的文件是否带 BOM	ci/bom_scan.py	github	covered	W1366 实测：4881 文件扫出 37 个带 BOM；2 个我方（ci/GUARD_*_VERDICTS.tsv）已去；2 个上游（weights.hpp、pack_index.py）走 allowlist 且每次运行都向 upstream/main 核对它确实也带；11 夹具	W1366 立（P1609）：22 个工具全用 utf-8 读表，没有一个容忍 BOM
-生产	容器/引擎/config/健康/显存	ci/deploy_gate.py ci/gate_receipt.py	166	covered	W1356 round_gate --status PASS；四表第 1 张	每轮现场取值，八轮 StartedAt 不变
+生产	容器/引擎/config/健康/显存	ci/deploy_gate.py ci/gate_receipt.py	166	covered	W1366：gate_receipt 改取提交 blob 后，本机对 3362f9516 的真回执由假 stale 变 PASS（旧逻辑 worktree 74cb38ef vs 回执 6bc96106，report_lint 同）；2 夹具。round_gate --status 四表第 1 张	每轮现场取值，十四轮 StartedAt 不变；W1366 修掉"本机永远假 stale"
 生产	装机许可（D1..D9）	ci/deploy_gate.py tools/packaging/engine_prov.py	166	covered	52/52 自测	P1550 的 sidecar 溯源
 配置面	register→config 一致性	ci/ledger_check.py ci/cfg_apply.py	166	covered	LEDGER_CHECK PASS 1610 行	P1328 单一来源
 台账结构	行/字段/引用/总量	ci/ledger_check.py	166	covered	1610 rows, C1-C5 全过	不校验 DONE 的**真值** ⇒ P1589

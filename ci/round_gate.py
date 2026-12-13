@@ -214,6 +214,17 @@ def ci():
                      + (bss.stdout + bss.stderr).strip().replace("\n", " | ")[-300:])
     else:
         print("  " + bss.stdout.strip().splitlines()[-1])
+    # W1366: the deploy gate's receipt check compared the working tree against a receipt written
+    # from `git archive`, so on this host (core.autocrlf=true) every gate script differed and every
+    # deploy would have been refused as "stale" -- for a gate nobody had changed.  The verdict now
+    # reads the commit's blobs.  A self-test, because the fix is in the one check that stands
+    # between a candidate engine and production.
+    gr = run([PY, str(HERE / "gate_receipt.py"), "--self-test"])
+    if gr.returncode != 0:
+        fails.append("gate_receipt --self-test: "
+                     + (gr.stdout + gr.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + gr.stdout.strip().splitlines()[-1])
     for payload, expect, label in ((GOOD, True, "positive"), (BAD, False, "negative")):
         ok, last = lint_text(payload, expect)
         if not ok:
