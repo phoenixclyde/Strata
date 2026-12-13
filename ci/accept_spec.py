@@ -15,6 +15,9 @@ statement rather than a paragraph:
     grep:<relpath>::<literal>     and it says the thing it is supposed to say
     sha256:<relpath>::<hex64>     and it is byte-for-byte the thing that was verified
     minrows:<relpath>::<N>        a table has at least N data rows (header excluded)
+    minrows:<relpath>::<N>!nohdr  the same, for a table with no header row -- without the suffix
+                                  the reader assumes a header and reports one row fewer than the
+                                  file has, so every threshold is one notch too lenient (P1613)
     rowid:<relpath>::<id>         a TSV has a row whose `id` column is exactly that value
     round:<W####>::<relpath>      git history has a commit whose subject starts with that round id
                                   and which touched that path -- the change the row claims, located
@@ -101,9 +104,16 @@ def parse(pred):
             raise ValueError("round: needs '<W####>::<relpath>', got %r first" % path)
         return kind, (path, val)
     if kind == "minrows":
+        # `minrows:<path>::<N>` assumes a header row and counts N-1 data rows.
+        # `minrows:<path>::<N>!nohdr` says the table has no header.  Both spellings are explicit
+        # because the alternative -- guessing from the first line -- is the kind of judgement that
+        # is right most of the time and silently wrong the rest.
+        nohdr = val.endswith("!nohdr")
+        if nohdr:
+            val = val[: -len("!nohdr")]
         if not val.isdigit():
-            raise ValueError("minrows: %r is not a number" % val)
-        return kind, (path, int(val))
+            raise ValueError("minrows: %r is not a number (suffix !nohdr allowed)" % val)
+        return kind, (path, int(val), nohdr)
     return kind, (path, val)
 
 
@@ -178,8 +188,13 @@ def run_one(pred, roots):  # noqa: D401
                      if l.strip() and not l.startswith("#")]
         except OSError as e:
             return False, "cannot read: %s" % e
-        n = max(0, len(lines) - 1)          # header
-        return n >= args[1], "%d data rows (need %d)" % (n, args[1])
+        path_rel, need, nohdr = args
+        # W1366/P1613: this used to subtract one unconditionally.  A table without a header row
+        # therefore reported one row fewer than it has, which makes the predicate one notch too
+        # lenient at every threshold -- measured on ci/GATE_FILES.tsv (12 rows, no header, asked
+        # for 12, answered "11 data rows").
+        n = len(lines) if nohdr else max(0, len(lines) - 1)
+        return n >= need, "%d data row(s)%s (need %d)" % (n, "" if nohdr else " after header", need)
     if kind == "round":
         key = (root, args[0], args[1])
         if key in _GIT_CACHE:
@@ -342,6 +357,8 @@ def self_test():
         "print('  D4c kl -> FAIL    PASS (verdict=False)')\nprint('SELFTEST: 6/6 cases pass')\n")
     open(os.path.join(tmp, "ci", "mute.py"), "w").write("pass\n")
     open(os.path.join(tmp, "t.tsv"), "w").write("h1\th2\na\t1\nb\t2\n")
+    open(os.path.join(tmp, "ihdr.tsv"), "w").write("h1\th2\na\t1\nb\t2\n")
+    open(os.path.join(tmp, "nohdr.tsv"), "w").write("a\t1\nb\t2\nc\t3\n")
     open(os.path.join(tmp, "t.md"), "w").write("the line we look for\n")
     good = sha256(os.path.join(tmp, "t.md"))
 
@@ -362,6 +379,19 @@ def self_test():
     case("minrows counts data rows, not the header",
          audit(ledger([("P1", "DONE", "minrows:t.tsv::2")]), [tmp])[0] == []
          and any("R2" in f for f in audit(ledger([("P1", "DONE", "minrows:t.tsv::3")]), [tmp])[0]))
+    # P1613: the !nohdr spelling, and the reason it exists -- a table with no header was being
+    # counted one short, so a threshold of N passed on N-1 rows.  ihdr.tsv has a header and 2 data
+    # rows; nohdr.tsv has 3 data rows and no header.
+    case("minrows !nohdr counts every row of a headerless table",
+         audit(ledger([("P1", "DONE", "minrows:nohdr.tsv::3!nohdr")]), [tmp])[0] == []
+         and any("R2" in f for f in
+                 audit(ledger([("P1", "DONE", "minrows:nohdr.tsv::4!nohdr")]), [tmp])[0]))
+    case("minrows without !nohdr still assumes a header",
+         audit(ledger([("P1", "DONE", "minrows:ihdr.tsv::2")]), [tmp])[0] == []
+         and any("R2" in f for f in
+                 audit(ledger([("P1", "DONE", "minrows:ihdr.tsv::3")]), [tmp])[0])
+         and any("R2" in f for f in
+                 audit(ledger([("P1", "DONE", "minrows:nohdr.tsv::3")]), [tmp])[0]))
     case("selftest: runs the script and needs a PASS on stdout",
          audit(ledger([("P1", "DONE", "selftest:ci/t.py")]), [tmp])[0] == []
          and any("R2" in f for f in audit(ledger([("P1", "DONE", "selftest:ci/bad.py")]), [tmp])[0]))

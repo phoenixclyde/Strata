@@ -23,6 +23,27 @@ elseif(STRATA_ORACLE_GGML_DIR)
 else()
   get_filename_component(_strata_ggml_root "${repo_root}/third_party/strata-ggml" ABSOLUTE)   # (normalised: sycl/ and metal/ pass <repo>/sycl/..)
 endif()
+
+# W1367: which pin this is, asked of the tree instead of remembered.  b13235 gave
+# ggml_backend_cuda_context a second pimpl, std::unique_ptr<ggml_cuda_internal_async>, whose complete
+# type and out-of-line destructor live in internal-ops.cu/.cuh -- and this build takes MMQ and
+# quantize out of the pin without compiling those, so src/prefill/ggml_cuda_host.cu has to supply the
+# destructor itself.  The file exists in b13085 too (8 lines, no struct), so its presence says
+# nothing; the struct inside it does.  One read at configure time, so the same source compiles
+# against both trees -- which is what makes an upgrade measurable instead of a leap.
+set(STRATA_GGML_HAS_INTERNAL_ASYNC OFF)
+if(EXISTS "${_strata_ggml_root}/ggml/src/ggml-cuda/internal-ops.cuh")
+  file(READ "${_strata_ggml_root}/ggml/src/ggml-cuda/internal-ops.cuh" _strata_internal_ops_hdr)
+  if(_strata_internal_ops_hdr MATCHES "struct ggml_cuda_internal_async")
+    set(STRATA_GGML_HAS_INTERNAL_ASYNC ON)
+  endif()
+endif()
+if(STRATA_GGML_HAS_INTERNAL_ASYNC)
+  add_compile_definitions(STRATA_GGML_HAS_INTERNAL_ASYNC=1)
+  message(STATUS "strata: ggml tree declares ggml_cuda_internal_async (b13235+); the host shim supplies its destructor")
+else()
+  message(STATUS "strata: ggml tree has no ggml_cuda_internal_async (pre-b13235)")
+endif()
 endmacro()
 
 # the root project's ggml-base / ggml-cpu: the forced GGML_* options per build kind (portable, ISA floor, native) and the subproject

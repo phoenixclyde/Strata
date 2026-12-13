@@ -4,6 +4,24 @@
 #include "common.cuh"
 #include "graph.cuh"   // ggml_cuda_stream_context: the context owns one by unique_ptr
 
+// W1367: b13235 gave ggml_backend_cuda_context a second pimpl, std::unique_ptr<ggml_cuda_internal_async>,
+// whose complete type lives in internal-ops.cuh (common.cuh only forward-declares it at :1471).  Two
+// consequences, both ours to handle because this build takes MMQ and quantize from the pin and not
+// ggml-cuda.cu:
+//   * the complete type must be visible here, or unique_ptr's `sizeof(_Tp) > 0` fires at the point this
+//     file defines the context's constructor and destructor (measured: ggml_cuda_host.cu:219, libstdc++
+//     13, "invalid application of 'sizeof' to an incomplete type");
+//   * its destructor is out-of-line in internal-ops.cu, which this build does not compile, so the symbol
+//     has to be provided here -- the same reason the context's own constructor lives in this file
+//     (b12361 moved it into ggml-cuda.cu).
+// __has_include was the first attempt and it was wrong: internal-ops.cuh exists in b13085 too (8
+// lines, no struct), so the test passed on a tree without the type and the definition below failed
+// with "use of undeclared identifier".  The switch comes from cmake, which reads the header once
+// and looks for the struct -- the same source then compiles against both trees.
+#if defined(STRATA_GGML_HAS_INTERNAL_ASYNC)
+#  include "internal-ops.cuh"
+#endif
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -223,3 +241,20 @@ ggml_backend_cuda_context::ggml_backend_cuda_context(int device) :
 }
 
 ggml_backend_cuda_context::~ggml_backend_cuda_context() {}
+
+#if defined(STRATA_GGML_HAS_INTERNAL_ASYNC)
+// b13235's side-stream bookkeeping (internal-ops.cu in the pin).  Kept whole rather than stubbed to a
+// no-op: an empty destructor would leak up to four streams and one event per context on every teardown,
+// and nothing would report it.  Identical to the pin's body, which is what "we compile the pin's code"
+// has to mean if it is to mean anything.
+ggml_cuda_internal_async::~ggml_cuda_internal_async() {
+    if (event != nullptr) {
+        CUDA_CHECK(cudaEventDestroy(event));
+    }
+    for (cudaStream_t stream : streams) {
+        if (stream != nullptr) {
+            CUDA_CHECK(cudaStreamDestroy(stream));
+        }
+    }
+}
+#endif
