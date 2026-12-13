@@ -32,3 +32,7 @@ engine/tests/ngram/ple_issue_bench.cpp	upstream=v0.2.29; backend=cpu; no build f
 engine/tests/quant/ink_gguf_transcode_test.cpp	upstream=v0.2.29; backend=cpu; no build file names it in this tree or in v0.2.29 either, so it is compiled nowhere; decision=wire-candidate (needs a fixture or an input file)
 engine/tests/quant/sk_cuda_test.cu	upstream=v0.2.29; backend=cuda; no build file names it in this tree or in v0.2.29 either, so it is compiled nowhere; decision=report-upstream (a backend this fork does not configure)
 engine/tests/quant/strata_v1_fixture_test.cpp	upstream=v0.2.29; backend=cpu; no build file names it in this tree or in v0.2.29 either, so it is compiled nowhere; decision=wire-candidate (needs a fixture or an input file)
+engine/sycl/src/kernels/gr_fused_parity.cpp	upstream=v0.2.30; backend=sycl; no build file names it in this tree or in v0.2.30 itself (git grep on upstream/main: no hit)
+engine/sycl/src/kernels/gr_q8_parity.cpp	upstream=v0.2.30; backend=sycl; no build file names it in this tree or in v0.2.30 itself (git grep on upstream/main: no hit)
+engine/sycl/src/kernels/mmvq_kreg_parity.cpp	upstream=v0.2.30; backend=sycl; no build file names it in this tree or in v0.2.30 itself (git grep on upstream/main: no hit)
+engine/sycl/src/kernels/resident_plan_ep_parity.cpp	upstream=v0.2.30; backend=sycl; no build file names it in this tree or in v0.2.30 itself (git grep on upstream/main: no hit)

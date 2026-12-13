@@ -15,6 +15,11 @@
 # (wave32/RDNA, an integrated-GPU/UMA probe and its cache sizing, hipGraph debug listing, the HIP
 # padded GEMM, Strix Halo's arch defaults) that gfx906 has no use for.  Zero are the C86 shape.
 # The gate still fails on the NEXT such guard, which is what it is for; --triage reprints the split.
+# W1363 (2026-12-13): +38 rows arrived with the upstream v0.2.30 merge (v0.2.29..v0.2.30 =
+# 68d642db5, 181 commits) -- 13 files under engine/src/q4lite, engine/src/core and
+# engine/src/kernels/cuda, every one of them changed by that merge and none by us.  Frozen, not
+# fixed: editing an upstream file conflicts on it in every future merge.  One row left the set
+# (src/q4lite/q4_hc.cu case #6, the sixth STRATA_USE_HIP block) because upstream rewrote it.
 SRC1	src/core/mtp.cpp::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/core/mtp.cpp::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/core/peer_experts.cpp::#if!defined(STRATA_USE_HIP)#1
@@ -52,6 +57,15 @@ SRC1	src/kernels/cuda/kv_q8.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/kernels/cuda/mla_latent_attn.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/kernels/cuda/native_qsa_indexer.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/kernels/cuda/native_qsa_indexer.cu::#if!defined(STRATA_USE_HIP)#2
+SRC1	src/kernels/cuda/q4s_expert.cu::#if!defined(STRATA_USE_HIP)&&!defined(__HIPCC__)#1
+SRC1	src/kernels/cuda/q4s_expert.cu::#if!defined(STRATA_USE_HIP)&&!defined(__HIPCC__)#2
+SRC1	src/kernels/cuda/q4s_expert.cu::#if!defined(STRATA_USE_HIP)&&!defined(__HIPCC__)#3
+SRC1	src/kernels/cuda/q4s_expert.cu::#if!defined(STRATA_USE_HIP)&&!defined(__HIPCC__)#4
+SRC1	src/kernels/cuda/q4s_expert.cu::#if!defined(STRATA_USE_HIP)&&!defined(__HIPCC__)#5
+SRC1	src/kernels/cuda/q4s_expert.cu::#if!defined(STRATA_USE_HIP)&&!defined(__HIPCC__)#6
+SRC1	src/kernels/cuda/q4s_expert.cu::#if!defined(STRATA_USE_HIP)&&!defined(__HIPCC__)#7
+SRC1	src/kernels/cuda/q4s_expert.cu::#if!defined(STRATA_USE_HIP)&&!defined(__HIPCC__)#8
+SRC1	src/kernels/cuda/q4s_expert.cu::#if!defined(STRATA_USE_HIP)&&!defined(__HIPCC__)#9
 SRC1	src/kernels/cuda/verify_kernels.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/kernels/cuda/verify_kernels.cu::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/kernels/gdn_parity.cpp::#if!defined(STRATA_USE_HIP)#1
@@ -120,6 +134,7 @@ SRC1	src/q4lite/q4_hc.cu::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/q4lite/q4_hc.cu::#if!defined(STRATA_USE_HIP)#3
 SRC1	src/q4lite/q4_hc.cu::#if!defined(STRATA_USE_HIP)#4
 SRC1	src/q4lite/q4_hc.cu::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&(__CUDA_ARCH__>=1200)#1
+SRC1	src/q4lite/q4_hc.cu::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&(__CUDA_ARCH__>=1200)#2
 SRC1	src/q4lite/q4_lru_bw.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/q4lite/q4_main.cpp::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/q4lite/q4_main.cpp::#if!defined(STRATA_USE_HIP)#2
@@ -132,6 +147,8 @@ SRC1	src/q4lite/q4_moe.cu::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/q4lite/q4_moe.cu::#if!defined(STRATA_USE_HIP)#3
 SRC1	src/q4lite/q4_moe.cu::#if!defined(STRATA_USE_HIP)#4
 SRC1	src/q4lite/q4_moe.cu::#if!defined(STRATA_USE_HIP)#5
+SRC1	src/q4lite/q4_moe.cu::#if!defined(STRATA_USE_HIP)#6
+SRC1	src/q4lite/q4_moe_unified_prefill.cuh::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/q4lite/q4_mtp_bw.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/q4lite/q4_mtp_bw.cu::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&(__CUDA_ARCH__>=1200)#1
 SRC1	src/q4lite/q4_mtp_bw.cu::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&(__CUDA_ARCH__>=610)#1
@@ -141,6 +158,14 @@ SRC1	src/q4lite/q4_qsa_bw.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/q4lite/q4_qsa_bw.cu::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/q4lite/q4_qsa_bw.cu::#if!defined(STRATA_USE_HIP)#3
 SRC1	src/q4lite/q4_sealkv_bw.cu::#if!defined(STRATA_USE_HIP)#1
+SRC1	src/q4lite/q4_specmoeoff.cu::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&__CUDA_ARCH__>=700#1
+SRC1	src/q4lite/q4_sublayer_mega.cuh::#if!defined(STRATA_USE_HIP)&&(!defined(__CUDA_ARCH__)||__CUDA_ARCH__>=890)#1
+SRC1	src/q4lite/q4_sublayer_mega.cuh::#if!defined(STRATA_USE_HIP)&&defined(CUDART_VERSION)&&CUDART_VERSION>=12000#1
+SRC1	src/q4lite/q4_sublayer_mega.cuh::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&__CUDA_ARCH__>=800#1
+SRC1	src/q4lite/q4_sublayer_mega.cuh::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&__CUDA_ARCH__>=800#2
+SRC1	src/q4lite/q4_sublayer_mega.cuh::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&__CUDA_ARCH__>=800#3
+SRC1	src/q4lite/q4_sublayer_mega.cuh::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&__CUDA_ARCH__>=800#4
+SRC1	src/q4lite/q4_sublayer_mega.cuh::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)&&__CUDA_ARCH__>=900#1
 SRC1	src/q4lite/q4_verify_bw.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/q4lite/q4_verify_bw.cu::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/q4lite/q4_vhead_bw.cu::#if!defined(STRATA_USE_HIP)#1
@@ -159,6 +184,7 @@ SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#4
 SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#5
+SRC2	src/core/layer.cpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/core/mtp.cpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/core/mtp.cpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/core/mtp.cpp::#ifdefined(STRATA_USE_HIP)#3
@@ -188,6 +214,8 @@ SRC2	src/kernels/cuda/mla_latent_attn.cu::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/kernels/cuda/mla_latent_attn.cu::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/kernels/cuda/native_bf16.cu::#ifdefined(__HIPCC__)||defined(STRATA_USE_HIP)#1
 SRC2	src/kernels/cuda/native_bf16.cu::#ifdefined(__HIPCC__)||defined(STRATA_USE_HIP)#2
+SRC2	src/kernels/cuda/q4s_expert.cu::#ifdefined(STRATA_USE_HIP)||defined(__HIPCC__)#1
+SRC2	src/kernels/cuda/q4s_expert.cu::#ifdefined(STRATA_USE_HIP)||defined(__HIPCC__)#2
 SRC2	src/kernels/cuda/verify_kernels.cu::#ifdefined(__HIPCC__)||defined(STRATA_USE_HIP)#1
 SRC2	src/ling32/ling32_dev.cuh::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/ling32/ling32_dev.cuh::#ifdefined(STRATA_USE_HIP)#2
@@ -263,6 +291,11 @@ SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#1
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#2
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#3
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)||defined(STRATA_USE_SYCL)||defined(__HIPCC__)#1
+SRC2	src/q4lite/q4_arch_switches.hpp::#ifdefined(STRATA_USE_HIP)#1
+SRC2	src/q4lite/q4_arch_switches.hpp::#ifdefined(STRATA_USE_HIP)#2
+SRC2	src/q4lite/q4_arch_switches.hpp::#ifdefined(STRATA_USE_HIP)#3
+SRC2	src/q4lite/q4_arch_switches.hpp::#ifdefined(STRATA_USE_HIP)#4
+SRC2	src/q4lite/q4_arch_switches.hpp::#ifdefined(STRATA_USE_HIP)#5
 SRC2	src/q4lite/q4_bw.hpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_bw.hpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/q4lite/q4_elastic.cu::#ifdefined(STRATA_USE_HIP)#1
@@ -273,6 +306,7 @@ SRC2	src/q4lite/q4_engine.cu::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/q4lite/q4_engine.cu::#ifdefined(STRATA_USE_HIP)#4
 SRC2	src/q4lite/q4_engine.cu::#ifdefined(STRATA_USE_HIP)#5
 SRC2	src/q4lite/q4_engine.cu::#ifdefined(STRATA_USE_HIP)#6
+SRC2	src/q4lite/q4_engine.cu::#ifdefined(STRATA_USE_HIP)#7
 SRC2	src/q4lite/q4_gdn.cu::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_gdn.cu::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/q4lite/q4_gdn.cu::#ifdefined(STRATA_USE_HIP)#3
@@ -280,6 +314,7 @@ SRC2	src/q4lite/q4_gdn.cu::#ifdefined(STRATA_USE_HIP)#4
 SRC2	src/q4lite/q4_gdn.cu::#ifdefined(STRATA_USE_HIP)#5
 SRC2	src/q4lite/q4_gdn_halo.cuh::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_gdn_wmma.cu::#ifdefined(__HIPCC__)||defined(STRATA_USE_HIP)#1
+SRC2	src/q4lite/q4_gemv.cu::#ifdefined(STRATA_USE_HIP)||(defined(__CUDA_ARCH__)&&__CUDA_ARCH__>=610)#1
 SRC2	src/q4lite/q4_halo.hpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_halo.hpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/q4lite/q4_hc.cu::#ifdefined(STRATA_USE_HIP)#1
@@ -287,7 +322,6 @@ SRC2	src/q4lite/q4_hc.cu::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/q4lite/q4_hc.cu::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/q4lite/q4_hc.cu::#ifdefined(STRATA_USE_HIP)#4
 SRC2	src/q4lite/q4_hc.cu::#ifdefined(STRATA_USE_HIP)#5
-SRC2	src/q4lite/q4_hc.cu::#ifdefined(STRATA_USE_HIP)#6
 SRC2	src/q4lite/q4_hc.cu::#ifdefined(STRATA_USE_HIP)||(defined(__CUDA_ARCH__)&&__CUDA_ARCH__>=610)#1
 SRC2	src/q4lite/q4_kv_elastic.cu::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_lru_bw.cu::#ifdefined(STRATA_USE_HIP)#1
@@ -297,9 +331,13 @@ SRC2	src/q4lite/q4_main.cpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_main.cpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/q4lite/q4_main.cpp::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/q4lite/q4_main.cpp::#ifdefined(STRATA_USE_HIP)#4
+SRC2	src/q4lite/q4_main.cpp::#ifdefined(STRATA_USE_HIP)#5
+SRC2	src/q4lite/q4_model.cu::#ifdefined(STRATA_USE_HIP)#1
+SRC2	src/q4lite/q4_model.cu::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/q4lite/q4_moe.cu::#if!defined(__CUDA_ARCH__)||__CUDA_ARCH__>=700||defined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_moe.cu::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_moe.cu::#ifdefined(STRATA_USE_HIP)#10
+SRC2	src/q4lite/q4_moe.cu::#ifdefined(STRATA_USE_HIP)#11
 SRC2	src/q4lite/q4_moe.cu::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/q4lite/q4_moe.cu::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/q4lite/q4_moe.cu::#ifdefined(STRATA_USE_HIP)#4
@@ -321,6 +359,10 @@ SRC2	src/q4lite/q4_qsa_two_pass.cuh::#ifdefined(STRATA_USE_HIP)||(defined(__CUDA
 SRC2	src/q4lite/q4_rdna23.cu::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_rdna23.cu::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#1
 SRC2	src/q4lite/q4_router.cu::#ifdefined(STRATA_USE_HIP)#1
+SRC2	src/q4lite/q4_specmoeoff.cu::#ifdefined(STRATA_USE_HIP)#1
+SRC2	src/q4lite/q4_specmoeoff.hpp::#ifdefined(STRATA_USE_HIP)#1
+SRC2	src/q4lite/q4_sublayer_mega.cuh::#ifdefined(STRATA_USE_HIP)#1
+SRC2	src/q4lite/q4_sublayer_mega.cuh::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/q4lite/q4_tier.cu::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/q4lite/q4_tier.cu::#ifdefined(STRATA_USE_HIP)&&defined(_WIN32)#1
 SRC2	src/q4lite/q4_verify_bw.cu::#ifdefined(STRATA_USE_HIP)#1
