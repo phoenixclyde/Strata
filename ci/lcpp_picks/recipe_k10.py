@@ -30,6 +30,7 @@ import argparse
 import os
 import pathlib
 import re
+import subprocess
 import sys
 
 WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
@@ -123,23 +124,37 @@ def check(repo):
         else:
             notes.append("C3 %s = %s" % (VERSION_REL, first[:12]))
 
-    # C4 a pointer to a CMakeLists GIT_TAG must still be a pointer to something
-    cites = [p for p in pins if re.search(r"GIT_TAG", (p.get("where", "") + " " + p.get("note", "")))]
+    # C4 a pointer to a CMakeLists GIT_TAG must still be a pointer to something.
+    #
+    # W1371: only `where` counts -- a `note` may *describe* a pointer that was retired, and treating that
+    # description as a live promise made this check fire on a retirement it had itself prompted.  Also
+    # only files the commit carries: the first version walked the disk, so on the author's machine it
+    # counted four untracked CMakeLists and passed, while the 166 receive gate -- which unpacks the
+    # commit with git archive -- counted none and refused the push.  Same lesson as W1355's bom_scan.
+    cites = [p for p in pins if "GIT_TAG" in p.get("where", "")]
     if cites:
-        hits = 0
-        for cand in repo.rglob("CMakeLists.txt"):
-            if ".git" in cand.parts:
-                continue
+        hits, how = 0, "walk"
+        gm = subprocess.run(["git", "-C", str(repo), "ls-files", "*CMakeLists.txt"],
+                            capture_output=True, text=True)
+        if (repo / ".git").exists() and gm.returncode == 0:
+            how = "git ls-files"
+            cands = [repo / x for x in gm.stdout.splitlines()]
+        else:
+            cands = [x for x in repo.rglob("CMakeLists.txt") if ".git" not in x.parts]
+        for cand in cands:
             try:
                 if "GIT_TAG" in cand.read_text(encoding="utf-8", errors="replace"):
                     hits += 1
             except OSError:
                 pass
         if hits == 0:
-            fails.append("C4 a pin cites `CMakeLists.txt ... GIT_TAG`, and no CMakeLists.txt in the tree has "
-                         "one -- the pointer is stale (%d pin(s))" % len(cites))
+            fails.append("C4 a pin cites `CMakeLists.txt ... GIT_TAG` in its `where`, and no CMakeLists.txt "
+                         "%s carries one -- the pointer is stale (%d pin(s), via %s)"
+                         % ("the commit" if how == "git ls-files" else "in the tree", len(cites), how))
         else:
-            notes.append("C4 %d CMakeLists.txt still carry a GIT_TAG" % hits)
+            notes.append("C4 %d CMakeLists.txt still carry a GIT_TAG (via %s)" % (hits, how))
+    else:
+        notes.append("C4 no pin promises a CMakeLists GIT_TAG")
 
     # C5 the overlay pin has a row that says who applies it
     overlay = [p for p in pins if p.get("role") == "mmq_overlay"]
@@ -166,7 +181,8 @@ def cannot_prove():
 
 # ---------------------------------------------------------------------------------------------- selftest
 def fixture(tmp, npins=6, claim="six", ver="3cf03257f219afbe7334045ff7c6a06ac68c627d",
-            status="ADOPTED", with_git_tag=False, picks_cite=True, sha=None, cite_git_tag=False):
+            status="ADOPTED", with_git_tag=False, picks_cite=True, sha=None, cite_git_tag=False,
+            git_init=False, commit=True):
     root = pathlib.Path(tmp)
     (root / "ci/lcpp_picks").mkdir(parents=True, exist_ok=True)
     (root / "engine/third_party/ggml").mkdir(parents=True, exist_ok=True)
@@ -187,6 +203,12 @@ def fixture(tmp, npins=6, claim="six", ver="3cf03257f219afbe7334045ff7c6a06ac68c
         % ("补 recipe_k10.sh 复现" if picks_cite else "no mention"), encoding="utf-8")
     if with_git_tag:
         (root / "CMakeLists.txt").write_text("FetchContent_Declare(ggml GIT_TAG abc)\n", encoding="utf-8")
+    if git_init:
+        subprocess.run(["git", "init", "-q", str(root)], capture_output=True)
+        if commit:
+            subprocess.run(["git", "-C", str(root), "add", "-A"], capture_output=True)
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t",
+                        "commit", "-qm", "fixture"], capture_output=True)
     return root
 
 
@@ -202,6 +224,10 @@ def selftest():
         ("good_git_tag", dict(with_git_tag=True), set()),
         ("bad_status", dict(status="MAYBE"), {"C2"}),
         ("picks_no_cite", dict(picks_cite=False), {"C5"}),
+        # W1371: an untracked CMakeLists must not satisfy a promise the commit does not carry
+        ("untracked_cmakelists", dict(cite_git_tag=True, with_git_tag=True, git_init=True, commit=False),
+         {"C4"}),
+        ("tracked_cmakelists_ok", dict(cite_git_tag=True, with_git_tag=True, git_init=True), set()),
     ]
     for name, kw, want in cases:
         with tempfile.TemporaryDirectory() as tmp:

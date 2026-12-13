@@ -12,9 +12,10 @@
 role = "cmake_gittag"
 sha = "3cf03257f219afbe7334045ff7c6a06ac68c627d"
 alias = "b11062"
-where = "engine/third_party/ggml/VERSION.txt (the tag this tree declares). The old pointer also said `CMakeLists.txt FetchContent GIT_TAG`: ggml is no longer fetched that way -- it is passed in as -DSTRATA_GGML_DIR -- so that half of the pointer is retired, not the tag"
+where = "engine/third_party/ggml/VERSION.txt (the tag this tree declares; the ggml tree reaches the build as -DSTRATA_GGML_DIR, not through FetchContent)"
 status = "DECLARED"
 k10_production = false
+note = "W1371: the `where` field used to also promise a `CMakeLists.txt FetchContent GIT_TAG`. recipe_k10 --verify (C4) now checks that promise and it does not hold: no CMakeLists.txt this commit carries sets a GIT_TAG, because ggml stopped being fetched and became -DSTRATA_GGML_DIR. The tag itself is unchanged and still recorded in VERSION.txt; only that half of the pointer is retired."
 
 [[pin]]
 role = "composite_base"
