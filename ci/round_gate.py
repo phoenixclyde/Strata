@@ -230,6 +230,21 @@ def ci():
                      + (ngs.stdout + ngs.stderr).strip().replace("\n", " | ")[-300:])
     else:
         print("  " + ngs.stdout.strip().splitlines()[-1])
+    # W1371/P1606: PIN.toml's header has always named a reader ("recipe_k10.sh --verify").  The script
+    # was there; the flag was not; and the debt had been filed against a path one directory too high.
+    # A pin table whose reader does not run is a list nobody has checked -- this runs it, and its
+    # fixtures, and refuses the round when the header and the data disagree.
+    rk = run([PY, str(HERE / "lcpp_picks" / "recipe_k10.py"), "--verify"])
+    if rk.returncode != 0:
+        fails.append("recipe_k10 --verify: " + (rk.stdout + rk.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + rk.stdout.strip().splitlines()[-1])
+    rks = run([PY, str(HERE / "lcpp_picks" / "recipe_k10.py"), "--self-test"])
+    if rks.returncode != 0:
+        fails.append("recipe_k10 --self-test: "
+                     + (rks.stdout + rks.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + rks.stdout.strip().splitlines()[-1])
     # W1366: the deploy gate's receipt check compared the working tree against a receipt written
     # from `git archive`, so on this host (core.autocrlf=true) every gate script differed and every
     # deploy would have been refused as "stale" -- for a gate nobody had changed.  The verdict now

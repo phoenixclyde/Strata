@@ -17,9 +17,21 @@
 #   from 4c1004c and leaves everything else alone.
 #
 #   recipe_k10.sh <llama.cpp tree at bcb01528> <path to a 4c1004c checkout>
+#
+#   recipe_k10.sh --verify       read the pins in PIN.toml and check what the repository can prove
+#                                (P1606/W1371: PIN.toml's header has always said "read by
+#                                recipe_k10.sh --verify" and this script never had that flag -- the
+#                                file was there all along, the flag was not.  The debt had been
+#                                mis-diagnosed as "the script does not exist" because the check looked
+#                                for ci/recipe_k10.sh, one directory above where it lives.)
 set -u
 
-TREE=${1:?usage: recipe_k10.sh <bcb01528 tree> <4c1004c tree>}
+case "${1:-}" in
+  --verify|--self-test|--help|-h)
+    exec python3 "$(dirname "$0")/recipe_k10.py" "$@" ;;
+esac
+
+TREE=${1:?usage: recipe_k10.sh <bcb01528 tree> <4c1004c tree> | --verify}
 SRC=${2:?usage: recipe_k10.sh <bcb01528 tree> <4c1004c tree>}
 G=ggml/src/ggml-cuda
 

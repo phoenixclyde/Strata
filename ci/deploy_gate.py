@@ -32,7 +32,9 @@ A/B 证据文件（JSON，最小形状）：
   "baseline": {"n": 3, "mean": 532.76, "cv_pct": 0.31},
   "candidate": {"n": 3, "mean": 534.83, "cv_pct": 0.26},
   "guard": [{"name": "decode", "n": 3, "mean_base": 36.32, "mean_cand": 36.30, "cv_pct": 1.2}],
-  "numeric": {"mode": "bitident"}            # 或 {"mode":"kl","kl":0.0021,"top1":99.8}
+  "numeric": {"mode": "bitident", "points": 20, "max_dlogit": 0, "build_floor_bitident": true}
+                                              # 或 {"mode":"kl","kl":0.0021,"top1":99.8}
+                                              # W1371: bitident 不再是"说一句就过"，三件都要有
 }
 容量型证据再加：
   "target_kind": "capacity",
@@ -139,7 +141,23 @@ def numeric_verdict(num):
     every length, plus a bit-identical build floor.
     """
     if num.get("mode") == "bitident":
-        return True, "bit-identical（逐位相同）"
+        # W1371: this branch used to return True on the word alone -- {"mode": "bitident"} passed
+        # D4 with no point count, no difference and no floor.  That is the shape this whole gate
+        # exists to refuse: a claim, not a measurement (the same defect as a ledger row whose
+        # "accept" cell names a verifier that is not there).  Bit-identity now has to carry the
+        # same three things the anchor mode already demanded: how many points, the largest
+        # difference (which is the claim itself), and a build floor that says the zero means
+        # "the environment did not drift" rather than "nothing was compared".
+        pts = num.get("points")
+        mx = num.get("max_dlogit")
+        ok_pts = isinstance(pts, int) and pts >= 4
+        ok_mx = isinstance(mx, (int, float)) and mx == 0
+        ok_floor = num.get("build_floor_bitident") is True
+        return (ok_pts and ok_mx and ok_floor,
+                "bit-identical：%s 点 / max|Δlogit|=%s / floor=%s%s"
+                % (pts, mx, num.get("build_floor_bitident"),
+                   "" if (ok_pts and ok_mx and ok_floor) else
+                   "（要 >=4 点、max|Δlogit|=0、build_floor_bitident=true）"))
     if num.get("mode") == "kl":
         return (num.get("kl", 9) <= KL_MAX and num.get("top1", 0) >= TOP1_MIN,
                 "KL=%.4f (<=%.4f)  top-1=%.1f%% (>=%.1f%%)"
@@ -700,6 +718,15 @@ def self_test():
         ("D4c 依据 sha 不符 -> FAIL", lambda: _cv(_blk(framework_sha256="0" * 64)), False),
         ("D4c 实现 sha 不符 -> FAIL", lambda: _cv(_blk(gate_sha256="0" * 64)), False),
         ("D4c 补偿门 REFUSE -> FAIL", lambda: _cv(_blk(), fake="REFUSE"), False),
+        ("D4d bitident 裸声明 -> FAIL", lambda: numeric_verdict({"mode": "bitident"})[0], False),
+        ("D4d bitident 齐全 -> PASS", lambda: numeric_verdict(
+            {"mode": "bitident", "points": 20, "max_dlogit": 0, "build_floor_bitident": True})[0], True),
+        ("D4d bitident 差非零 -> FAIL", lambda: numeric_verdict(
+            {"mode": "bitident", "points": 20, "max_dlogit": 5.98, "build_floor_bitident": True})[0], False),
+        ("D4d bitident 点太少 -> FAIL", lambda: numeric_verdict(
+            {"mode": "bitident", "points": 3, "max_dlogit": 0, "build_floor_bitident": True})[0], False),
+        ("D4d bitident 无地板 -> FAIL", lambda: numeric_verdict(
+            {"mode": "bitident", "points": 20, "max_dlogit": 0, "build_floor_bitident": False})[0], False),
         ("D4c 原门 kl=0.0139 仍过", lambda: numeric_verdict({"mode": "kl", "kl": 0.0139, "top1": 99.0})[0], True),
         ("D4c 原门 kl=0.0140 仍拒", lambda: numeric_verdict({"mode": "kl", "kl": 0.0140, "top1": 99.0})[0], False),
     ]

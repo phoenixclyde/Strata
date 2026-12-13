@@ -27,3 +27,5 @@ ci/AUDIT_COVERAGE.tsv	W1366: the coverage table the audit face is checked agains
 ci/GATE_FILES.tsv	W1366: the list itself -- otherwise removing a path here would remove it from both sides at once and nothing would notice
 ci/num_gate_check.py	W1370: the numerical-gate evidence table cannot contradict itself
 ci/NUM_GATE_EVIDENCE.tsv	W1370: the table itself, for the same reason this list is on it
+ci/lcpp_picks/recipe_k10.py	W1371: PIN.toml's reader -- the header count vs the data, the declared tag vs VERSION.txt, PICKS naming who applies the overlay
+ci/lcpp_picks/recipe_k10.sh	W1371: the entry point PIN.toml names (apply + --verify)
