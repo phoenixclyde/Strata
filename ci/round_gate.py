@@ -225,6 +225,17 @@ def ci():
                      + (gr.stdout + gr.stderr).strip().replace("\n", " | ")[-300:])
     else:
         print("  " + gr.stdout.strip().splitlines()[-1])
+    # W1367: the tree that was compiled on the GPU host turned out to be 2,607 of 3,015 blobs
+    # different from the commit it was said to come from -- `core.autocrlf=true` on this host, and a
+    # tar of the working tree.  C++ does not care, so the build passed and the claim was false.
+    # src_export reads blobs through `git cat-file --batch`, which takes object ids and therefore
+    # cannot apply a filter, and re-hashes what it wrote before claiming anything.
+    se = run([PY, str(HERE / "src_export.py"), "--self-test"])
+    if se.returncode != 0:
+        fails.append("src_export --self-test: "
+                     + (se.stdout + se.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + se.stdout.strip().splitlines()[-1])
     for payload, expect, label in ((GOOD, True, "positive"), (BAD, False, "negative")):
         ok, last = lint_text(payload, expect)
         if not ok:

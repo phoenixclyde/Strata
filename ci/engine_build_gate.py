@@ -52,6 +52,12 @@ Rules (each has a fixture):
       `[127/127] Linking HIP executable strata` and has zero `error:`, while the *failed* log in
       the same directory (`outA/build.log`) is the only one that carries an error -- so the check
       reads the file named in the row and not the directory.
+      An `artifact_path` beginning with `!` means the row is history: its binary was overwritten by
+      a later build of the same tree (W1367 rebuilt the control arm in the directory an earlier row
+      named, and the old md5 stopped matching).  Declared rather than deleted, because the numbers
+      are still what happened; skipped rather than failed, because a file that was deliberately
+      reused is not a missing file.  New rows put their binary under a directory named for the
+      commit, so this does not happen again.
   R7  an unreadable table, an empty table with a changed engine surface, or a run with no
       repository is a failure with a named reason.
 
@@ -299,6 +305,14 @@ def verify_artifacts(rows, artifact_root=None):
     for row in rows:
         tag = "%s %s" % (row.get("round", "?"), (row.get("src_sha") or "")[:9])
         art = (row.get("artifact_path") or "").strip()
+        if art.startswith("!"):
+            # A historical row whose binary was overwritten by a later build of the same tree (W1367:
+            # the control arm was rebuilt in the directory the earlier row pointed at, so the old
+            # md5 stopped matching).  Declared, not silent: the row keeps its place and its numbers
+            # stay on the record, but it cannot be re-hashed and says so.
+            skips.append("%s: artefact declared gone (%s) -- a later build reused that directory; "
+                         "the row is history, not evidence" % (tag, art[1:]))
+            continue
         if not art:
             art = os.path.join(artifact_root or "", "%s-strata" % (row.get("src_sha") or "")[:9])
         # An absolute path whose directory is not on this machine is a SKIP, not a failure: the
@@ -634,6 +648,17 @@ def self_test():
             return (not f and len(i.get("skips") or []) == 1,
                     (i.get("skips") or [""])[0][:110])
 
+        def artifact_declared_gone(sub):
+            # A historical row whose binary a later build overwrote.  It must be a SKIP with a
+            # reason, not a failure and not a silent pass.
+            r = _repo(sub)
+            h = _commit(r, "engine", "engine/src/a.cu", "// two\n")
+            t = os.path.join(sub, "t.tsv")
+            _write_table(t, [_row(h, artifact_path="!/old/outA/b/strata")])
+            f, o, i = audit(r, t)
+            return (not f and len(i.get("skips") or []) == 1,
+                    (i.get("skips") or [""])[0][:100])
+
         def not_a_repo(sub):
             d = os.path.join(sub, "plain")
             os.makedirs(d)
@@ -674,6 +699,7 @@ def self_test():
                          ("header with a BOM", bom_header),
                          ("named artefact is absent", artifact_path_missing),
                          ("named path not on this host", named_path_offhost),
+                         ("artefact declared gone", artifact_declared_gone),
                          ("not a git work tree", not_a_repo)):
             run_case(name, fn)
     finally:
@@ -735,8 +761,8 @@ def main():
                   "run it on the machine that holds the binaries)" % len(claimed))
             return 0
         if verified < len(claimed):
-            print("ENGINE_BUILD_GATE: ARTIFACTS PARTIAL (%d of %d verified here, %d skipped as "
-                  "off-host)" % (verified, len(claimed), len(claimed) - verified))
+            print("ENGINE_BUILD_GATE: ARTIFACTS PARTIAL (%d of %d verified here, %d skipped: "
+                  "off-host or declared gone)" % (verified, len(claimed), len(claimed) - verified))
             return 0
         print("ENGINE_BUILD_GATE: ARTIFACTS OK (%d of %d claimed build(s) verified on this host; "
               "covers-HEAD is answered where the history is)" % (verified, len(claimed)))

@@ -2,6 +2,7 @@
 # 字段：axis(面)	surface(被审的东西)	checker(判据工具，可多选)	host(github/166/host)	status(covered/partial/none)	evidence(最近一次实测证据)	note
 # 纪律：status=none 或 partial 的行必须在台账里有编号（note 写编号），否则 ci/audit_coverage.py 会红。
 axis	surface	checker	host	status	evidence	note
+代码面	传到远端编译的源码是否是提交的字节	ci/src_export.py	host	covered	W1367 实测：工作树 tar 出的 engine 树 3015 个 blob 里 2607 个与提交不同（本机 autocrlf=true）；src_export 走 git cat-file --batch（只吃对象号，filter 够不着），导出后自验每个成员；LF 版 verify PASS、CRLF 版 FAIL 2607，对照成立；6 夹具	W1367 立（P1614）：字节不一致时编译照样成功，所以只有判据能发现
 代码面	提交的树是否编得出引擎	ci/engine_build_gate.py	host	covered	W1366 实测：W1365 那次 v0.2.30 合并产出的树 20 个 error（首个 `pdl_trigger` 未声明）而四道门全绿；21 夹具；166 上 --artifact-only 核到 54,894,616 B / md5 98068b32… / 日志 0 error 且有链接步；covers 判据按 engine/{src,include,sycl,metal,cmake,CMakeLists.txt,third_party} 的 diff 判	W1366 立（P1607）：判据是 ci/ENGINE_BUILD_EVIDENCE.tsv 里的一行，不是记忆里的"我编过"
 CI 面	我方工具读的文件是否带 BOM	ci/bom_scan.py	github	covered	W1366 实测：4881 文件扫出 37 个带 BOM；2 个我方（ci/GUARD_*_VERDICTS.tsv）已去；2 个上游（weights.hpp、pack_index.py）走 allowlist 且每次运行都向 upstream/main 核对它确实也带；11 夹具	W1366 立（P1609）：22 个工具全用 utf-8 读表，没有一个容忍 BOM
 生产	容器/引擎/config/健康/显存	ci/deploy_gate.py ci/gate_receipt.py	166	covered	W1366：gate_receipt 改取提交 blob 后，本机对 3362f9516 的真回执由假 stale 变 PASS（旧逻辑 worktree 74cb38ef vs 回执 6bc96106，report_lint 同）；2 夹具。round_gate --status 四表第 1 张	每轮现场取值，十四轮 StartedAt 不变；W1366 修掉"本机永远假 stale"
@@ -27,5 +28,5 @@ CI 面	runner 镜像是否跟上推送	ci/mirror_refresh.py	166	covered	本机�
 中间产物面	albus/ 4.1 GB 是否可复算	（无）	host	none	450 个轮次目录	P1591：无保留策略/无索引
 证据链面	每个断言的出处	ci/ledger_check.py	166	covered	P913 六类判据；C4 判 ref 可开	解不出的是 598 行无 ref
 代码面	测试源是否接入构建	ci/test_inventory.py	166	covered	624 源：332 built / 21 glob / 32 允许孤儿	W1355 立；13 夹具
-覆盖面	本表自身是否可校验	ci/audit_coverage.py	166	covered	27 面 23 covered / 3 partial / 1 none	P1592 立；W1366 增引擎可编性面与 BOM 面（21→23）
+覆盖面	本表自身是否可校验	ci/audit_coverage.py	166	covered	28 面 24 covered / 3 partial / 1 none	P1592 立；W1366 增引擎可编性面与 BOM 面（21→23）
 CI 面	验证步是否改动被验证仓库	ci/hook_isolation.py	github	covered	W1362 实测：全量门 33 行输出、16 组件 PASS，10 面（head refs branches tags index worktree config objects reflog gitdir）零变化；6/6 夹具	P1600 已结：此前一次 check 往被检仓库写了 4 个提交、3 个幽灵 blob、删了 2 个受跟踪文件、建了 fork 分支、挪了真 tag、还把 user.name 留成夹具值

@@ -21,6 +21,7 @@ ci/repack_ab/verify.py	the repack A/B artifacts
 ci/prefill_phases/phases.py	prefill phase boundaries
 ci/engine_build_gate.py	W1366: is the committed tree compilable (the gate this file's own round added)
 ci/bom_scan.py	W1366: no BOM in the files our tools read
+ci/src_export.py	W1367: the bytes that travel to the GPU host, checked against the commit
 ci/gate_receipt.py	W1366: this check is part of the gate it certifies
 ci/AUDIT_COVERAGE.tsv	W1366: the coverage table the audit face is checked against
 ci/GATE_FILES.tsv	W1366: the list itself -- otherwise removing a path here would remove it from both sides at once and nothing would notice
