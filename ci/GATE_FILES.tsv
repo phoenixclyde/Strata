@@ -1,0 +1,26 @@
+# GATE_FILES.tsv -- the gate scripts a receipt must vouch for.
+#
+# Why this is a file and not two lists: the pre-receive hook in the 166 gate repo hashes these and
+# writes them into receipts/<sha>.json; ci/gate_receipt.py re-hashes them before a deploy and
+# refuses when they differ.  Both used to carry their own hard-coded list of seven, with a comment
+# saying the duplication was deliberate so a disagreement would surface.  It did surface -- W1366
+# added ci/engine_build_gate.py and ci/bom_scan.py, neither of which was in either list, so a
+# receipt could say "the gate has not changed" while a component of that gate had been rewritten.
+# A list in two places protects nothing it does not also blind.
+#
+# One source now: the hook reads this file out of the pushed tree, gate_receipt.py reads the same
+# file from the checkout.  A path added here is hashed by both on the next push.
+#
+# path	note
+ci/round_gate.py	the whole --ci / --status run
+ci/report_lint.py	the four-section report format
+ci/bundle_budget/bundle.py	the 5% bundle budget
+ci/test_cfg_verdict.py	cfg_apply's verdict arithmetic
+ci/selftest_pin.py	the llama.cpp pin pointer
+ci/repack_ab/verify.py	the repack A/B artifacts
+ci/prefill_phases/phases.py	prefill phase boundaries
+ci/engine_build_gate.py	W1366: is the committed tree compilable (the gate this file's own round added)
+ci/bom_scan.py	W1366: no BOM in the files our tools read
+ci/gate_receipt.py	W1366: this check is part of the gate it certifies
+ci/AUDIT_COVERAGE.tsv	W1366: the coverage table the audit face is checked against
+ci/GATE_FILES.tsv	W1366: the list itself -- otherwise removing a path here would remove it from both sides at once and nothing would notice

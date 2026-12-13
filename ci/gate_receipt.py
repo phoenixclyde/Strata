@@ -28,11 +28,32 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 DEFAULT_RECEIPTS = "/home/albus/strata166/gate/strata-gate.git/receipts"
 
-# The same list the hook hashes.  Keeping it in both places is deliberate: if the two ever
-# disagree the mismatch surfaces here instead of as a silent "no gate ran".
-GATE_FILES = ["ci/round_gate.py", "ci/report_lint.py", "ci/bundle_budget/bundle.py",
-              "ci/test_cfg_verdict.py", "ci/selftest_pin.py", "ci/repack_ab/verify.py",
-              "ci/prefill_phases/phases.py"]
+# The gate files a receipt must vouch for.  Read from ci/GATE_FILES.tsv, not hard-coded: the hook
+# has its own copy of nothing now, it reads the same file out of the pushed tree, so a component
+# added to the gate cannot be left unsigned.  A missing file falls back to the seven that existed
+# before W1366, so an older tree still gets an answer instead of a crash.
+GATE_FILES_TSV = HERE / "GATE_FILES.tsv"
+FALLBACK_GATE_FILES = ["ci/round_gate.py", "ci/report_lint.py", "ci/bundle_budget/bundle.py",
+                       "ci/test_cfg_verdict.py", "ci/selftest_pin.py", "ci/repack_ab/verify.py",
+                       "ci/prefill_phases/phases.py"]
+
+
+def gate_files():
+    if GATE_FILES_TSV.is_file():
+        out = []
+        with open(GATE_FILES_TSV, encoding="utf-8-sig") as f:
+            for line in f.read().splitlines():
+                if not line.strip() or line.startswith("#"):
+                    continue
+                path = line.split("\t")[0].strip()
+                if path:
+                    out.append(path)
+        if out:
+            return out
+    return list(FALLBACK_GATE_FILES)
+
+
+GATE_FILES = gate_files()
 
 
 def _git(args, root):
