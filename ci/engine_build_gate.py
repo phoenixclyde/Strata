@@ -184,7 +184,7 @@ def covers(repo, row, head):
     return True, "covers HEAD's engine surface"
 
 
-def audit(repo, table, base=None, artifact_root=None):
+def audit(repo, table, base=None, artifact_root=None, ggml_proof=None):
     """Returns (fails, oks, info).  Never raises for a data problem."""
     fails, oks, info = [], [], {}
     head_r = git(["rev-parse", "HEAD"], repo)
@@ -289,14 +289,14 @@ def audit(repo, table, base=None, artifact_root=None):
     # R6: the one check a table edit cannot fake.  Runs when a root is given, or when a row
     # names an absolute artefact path (that path can be checked wherever it exists).
     if artifact_root or any((r.get("artifact_path") or "").strip() for r in good):
-        f2, o2, s2 = verify_artifacts(good, artifact_root)
+        f2, o2, s2 = verify_artifacts(good, artifact_root, ggml_proof)
         fails += f2
         oks += o2
         info["skips"] = s2
     return fails, oks, info
 
 
-def verify_artifacts(rows, artifact_root=None):
+def verify_artifacts(rows, artifact_root=None, ggml_proof=None):
     """R6, alone: does each claimed binary actually hash to what the row says, and does its log
     record a finished link?  Split out because the two halves of this gate live on two machines --
     the history is in the source checkout, the binaries are on the GPU host, and neither machine
@@ -385,10 +385,37 @@ def verify_artifacts(rows, artifact_root=None):
                         else:
                             proved = True
                         break
+        # W1373/P1627: asking a tree to attest itself only works if it can answer, and the tree that
+        # ships cannot (`git rev-parse HEAD` -> ambiguous).  Accept a second proof of the same claim:
+        # the commit's own file listing against the tree's bytes, by blob hash (ci/ggml_identity.py).
+        # Not a weaker check -- it is the one that answered P1615, 5012 of 5012 -- but it must name
+        # itself in the output, manifest sha256 included, or the row rests on an un-fingerprinted file.
+        note = "self-proved" if proved else None
+        if not proved and ggml_proof:
+            commit = (ggml_proof.get("commit") or "").lower()
+            want = (row.get("ggml_sha") or "").strip().lower()
+            if commit and want.startswith(commit[:12]):
+                sys.path.insert(0, HERE)
+                import ggml_identity as GI  # noqa: E402
+                man, tree = ggml_proof.get("manifest"), ggml_proof.get("tree")
+                if not (man and os.path.isfile(man) and tree and os.path.isdir(tree)):
+                    skips.append("%s: --ggml-manifest / --ggml-tree not usable; identity not proved" % tag)
+                else:
+                    want_files = GI.load_manifest(man)
+                    res = GI.compare(tree, want_files)
+                    msum = hashlib.sha256(open(man, "rb").read()).hexdigest()
+                    if res["differ"] == 0 and res["missing"] == 0 and res["extra"] == 0:
+                        note = ("self-proved by blob hash against %s (%d/%d files identical; manifest "
+                                "sha256 %s)" % (commit[:12], res["same"], len(want_files), msum[:16]))
+                    else:
+                        first = (res["differ_paths"] + res["missing_paths"] + res["extra_paths"] or ["?"])[0]
+                        fails.append("%s: the tree is not %s by content -- %d differ, %d missing, %d extra "
+                                     "(first: %s)" % (tag, commit[:12], res["differ"], res["missing"],
+                                                      res["extra"], first))
+                        note = "identity REFUTED by blob hash"
         oks.append("verified on disk: %s %d B md5 %s, log clean (0 error, link step present), "
                    "ggml identity %s" % (os.path.basename(art), size, got_md5,
-                                         "self-proved" if proved else "NOT self-proved "
-                                         "(no usable .git in the mounted tree)"))
+                                         note or "NOT self-proved (no usable .git in the mounted tree)"))
     return fails, oks, skips
 
 
@@ -727,6 +754,49 @@ def self_test():
             return (not f and any("NOT self-proved" in x for x in o),
                     (o[-1][-46:] if o else ""))
 
+        def _manifest_pair(sub, mutate=False):
+            """A tree with one file and the manifest that describes it (or does not, after mutate)."""
+            tree = os.path.join(sub, "gtree")
+            os.makedirs(tree, exist_ok=True)
+            data = b"int x;\n"
+            with open(os.path.join(tree, "a.cu"), "wb") as f:
+                f.write(data)
+            h = hashlib.sha1(b"blob %d\0" % len(data))
+            h.update(data)
+            man = os.path.join(sub, "m.tsv")
+            with open(man, "w", encoding="utf-8") as f:
+                f.write("%s\ta.cu\n" % h.hexdigest())
+            if mutate:
+                with open(os.path.join(tree, "a.cu"), "wb") as f:
+                    f.write(b"int y;\n")
+            return man, tree
+
+        def ggml_proved_by_manifest(sub):
+            # P1627: the production tree's situation -- cfg.log says unknown, and the bytes prove it.
+            r = _repo(sub)
+            h = _commit(r, "engine", "engine/src/a.cu", "// two\n")
+            artdir, log, md5 = _art(sub, h, "-- ggml commit:  unknown")
+            t = os.path.join(sub, "t.tsv")
+            _write_table(t, [_row(h, artifact_bytes="64", artifact_md5=md5, log=log)])
+            man, tree = _manifest_pair(sub)
+            f, o, _ = audit(r, t, artifact_root=os.path.join(sub, "out"),
+                            ggml_proof={"manifest": man, "tree": tree,
+                                        "commit": "aa16847d7c49c1094d076dc8e1cdd2413b485a98"})
+            return (not f and any("by blob hash against" in x for x in o),
+                    next((x[-60:] for x in o if "blob hash" in x), ""))
+
+        def ggml_refuted_by_manifest(sub):
+            r = _repo(sub)
+            h = _commit(r, "engine", "engine/src/a.cu", "// two\n")
+            artdir, log, md5 = _art(sub, h, "-- ggml commit:  unknown")
+            t = os.path.join(sub, "t.tsv")
+            _write_table(t, [_row(h, artifact_bytes="64", artifact_md5=md5, log=log)])
+            man, tree = _manifest_pair(sub, mutate=True)
+            f, _, _ = audit(r, t, artifact_root=os.path.join(sub, "out"),
+                            ggml_proof={"manifest": man, "tree": tree,
+                                        "commit": "aa16847d7c49c1094d076dc8e1cdd2413b485a98"})
+            return (len(f) == 1 and "is not" in f[0] and "by content" in f[0], f[0][:120] if f else "")
+
         def not_a_repo(sub):
             d = os.path.join(sub, "plain")
             os.makedirs(d)
@@ -771,6 +841,8 @@ def self_test():
                          ("ggml identity proved", ggml_proved),
                          ("ggml identity disagrees", ggml_disagrees),
                          ("ggml identity unknown", ggml_unknown),
+                         ("ggml proved by manifest", ggml_proved_by_manifest),
+                         ("ggml refuted by manifest", ggml_refuted_by_manifest),
                          ("not a git work tree", not_a_repo)):
             run_case(name, fn)
     finally:
@@ -791,6 +863,11 @@ def main():
                          "Without it a missing table means 'never built', which fails.")
     ap.add_argument("--artifact-root", default=None,
                     help="R6: re-hash the binaries under this directory (the GPU host path)")
+    ap.add_argument("--ggml-manifest", default=None,
+                    help="W1373: a tsv of `<blob sha>\t<path>` for the row's ggml commit; with "
+                         "--ggml-tree it proves a tree whose .git cannot answer (P1615/P1627)")
+    ap.add_argument("--ggml-tree", default=None)
+    ap.add_argument("--ggml-commit", default=None)
     ap.add_argument("--artifact-only", action="store_true",
                     help="the GPU host has the binaries but not the history: verify the bytes and "
                          "the logs and say so, without pretending the covers question was asked")
@@ -814,7 +891,10 @@ def main():
             print("  FAIL %s names no successful build to verify" % a.table)
             print("ENGINE_BUILD_GATE: FAIL (1)")
             return 1
-        fails, oks, skips = verify_artifacts(claimed, a.artifact_root)
+        proof = None
+        if a.ggml_manifest and a.ggml_tree and a.ggml_commit:
+            proof = {"manifest": a.ggml_manifest, "tree": a.ggml_tree, "commit": a.ggml_commit}
+        fails, oks, skips = verify_artifacts(claimed, a.artifact_root, proof)
         for line in oks:
             print("  " + line)
         for line in skips:

@@ -174,9 +174,12 @@ def check(repo):
 
 
 def cannot_prove():
-    print("SKIP the tree-side question (does the build tree contain these commits?) -- it needs "
-          "`git -C <tree> cat-file -e <sha>^{commit}` in a tree with a usable .git; the production tree "
-          "cannot answer that today (P1615). Run it on the host that built the engine, not here.")
+    print("SKIP the tree-side question (does the build tree contain these commits?). Two ways to answer it, "
+          "and this file runs neither: `git -C <tree> cat-file -e <sha>^{commit}` where the tree has a "
+          "usable .git, or -- for the production tree, whose .git is torn (P1615) -- the blob-hash route: "
+          "`ci/engine_build_gate.py --ggml-manifest <tsv> --ggml-tree <tree> --ggml-commit <sha>`, where "
+          "the manifest's sha256 is recorded next to `build_pin` in this file. Run it on the host that "
+          "built the engine, not here.")
 
 
 # ---------------------------------------------------------------------------------------------- selftest
