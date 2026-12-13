@@ -245,6 +245,16 @@ def ci():
                      + (rks.stdout + rks.stderr).strip().replace("\n", " | ")[-300:])
     else:
         print("  " + rks.stdout.strip().splitlines()[-1])
+    # W1372/P1615: the production ggml tree cannot answer `git rev-parse HEAD`, so the question
+    # "which llama.cpp is this engine built from" had been answered by documents.  ggml_identity
+    # answers it from bytes instead (blob hash per file against the commit own listing).  Only the
+    # fixtures run here -- the tree check needs a tree and a manifest, which a CI runner has neither.
+    gi = run([PY, str(HERE / "ggml_identity.py"), "--self-test"])
+    if gi.returncode != 0:
+        fails.append("ggml_identity --self-test: "
+                     + (gi.stdout + gi.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  GGML_IDENTITY SELF-TEST: " + gi.stdout.strip().splitlines()[-1])
     # W1366: the deploy gate's receipt check compared the working tree against a receipt written
     # from `git archive`, so on this host (core.autocrlf=true) every gate script differed and every
     # deploy would have been refused as "stale" -- for a gate nobody had changed.  The verdict now
