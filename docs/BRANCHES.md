@@ -511,3 +511,19 @@ A 类分支连 tag 都不需要，直接 `git checkout -b <名> <sha>` 即可 �
 | **换镜像落地** | 镜像 `mi50-u0.2.29-3d23de26-b13085-101`：tag == label == JSON == ROCm 101，ENV 三字段 `b13085 / aa16847d7c49 / 94863d4d9498`，CMD 起服务。D8 四行 PASS 后换容器：stop+rename（旧容器留 `strata166-407.swap-20261208T154938Z`）→ run（参数**从被换容器的 HostConfig 读出**，不手抄）→ 等 `/health` ⇒ **停机 59 s**、restarts=0。引擎件一字未动：`/proc/21/exe -> /data/bin/strata-0.1.77-w1322-1eecfa29`，盘上/容器内/运行进程三方 md5 `1eecfa29`。 |
 | **编译门用的是 9 天前的组合** | gpu-gate 自己的注释就写「Moving the production image means updating COMPILE_IMAGE here」，而生产镜像 12-08 动了两次，`COMPILE_IMAGE` 还停在 `mi50-u0.2.23-1854a8ca-b12830-101`、`COMPILE_GGML=/home/ghrunner/llama-b12830`。已改到在产镜像 + `/home/albus/w1322/ggml13085`（270 MB，`sudo -u ghrunner test -r` 实测可读）。 |
 | **两处自伤（记规则）** | ① `crates.io` 的 API 与稀疏索引在本机 TLS 直接断（`UNEXPECTED_EOF`）：改从 `static.crates.io` 下 `.crate` **自己算 sha256**，再经 `rsproxy.cn` 索引核版本没被 yank —— 比抄 checksum 更硬的证据链。② 把主线推到 166 的 `gate/strata-gate.git` 被 `non-fast-forward` 拒（那是 pre-rebase 的旧 tip，rebase 后必然如此）：用 `--force-with-lease=<ref>:<旧tip>`，而不是裸 `--force`。 |
+
+## W1363：主线合入上游 v0.2.30 · 分支面重排 · 远端保护禁止改写
+
+| 问题 | 答案（机械证据） |
+|---|---|
+| **主线还落后吗** | `git rev-list --count upstream/main..HEAD` = **0**，反向 907；上游头 `68d642db5` 与 `git rev-parse v0.2.30^{commit}` 逐字相同，距 v0.2.29 基线 **181** 提交（`v0.2.30..upstream/main` = 0，即 v0.2.30 就是尖端） |
+| **为什么 merge 不 rebase** | 本线自带 **1765** 个 merge 提交；replay 会重写全部 SHA，而 `mi50-*` 标签指的就是那些 SHA，生产镜像按该身份命名引擎（`strata-0.1.77-w1322-1eecfa29`）。改写 ⇒ 标签表与在产引擎互相矛盾，正是 D1 拒绝的状态 |
+| **两个冲突怎么解** | `terminal/data/settings-register.json` 与 `docs/SETTINGS.md` 都是 `tools/settings_register.py` 的产物 ⇒ 在合并后的树上**重生成**（2078 条，`--check` 干净，`test_settings_register.py` 17/17），不手选边 |
+| **98 个新设置的状态** | 用扫描器自己的判据赋：`default_state=off` → opt-in 36；`=on` 或无 gfx906 读取点 → default 26；我方后端上默认态读不出 → research 36。每条 note 写明规则 + 首个读取点，可复核 |
+| **8 个快照分支** | 均为 A 类：`git rev-list --left-right --count gfx906/mi50...<b>` 的 ahead 全为 0、behind 264–270 ⇒ 已移到 `56eef88f4`，原坐标由 `snap/<名>@<sha>` 标签保留（9 个标签） |
+| **两个不能动** | `workbuddy/gfx906-mi50-f971e2f2` 被独立 worktree（`C:/Users/clyde/WorkBuddy/Worktrees/strata_ws/gfx906-mi50-f971e2f2`）占用 ⇒ 不动。它 991 提交里 82 个是非等价补丁，对应的都是 W1303 期实现，主线在 12-08 之后已用别的提交重做 ⇒ 重放等于把已重做的实现再叠一遍 |
+| **夹具产物清理** | `sync/v0.2.30`（`3fd7550d3`）的树里只有 `ours.txt`/`shared.txt` ⇒ 那是夹具的 merge 测试落进了真仓库，不是"已解决的上游同步干跑"。删 |
+| **远端保护** | `gfx906/mi50` 禁 force-push（`GH006 ... Cannot force-push to this branch`）。重建后的历史与已发布的 `becff5b8c` 分叉 ⇒ 用 `git merge -s ours becff5b8c` 把它作为第二父并入（树零变化：`git diff 56eef88f4 ce27ac1e0 --name-only` 为空），再快进推送 `becff5b8c..ce27ac1e0` |
+| **llama.cpp「最新 b 号」** | 全量 `ls-remote --tags refs/tags/b*`（8355 个 b 标签）⇒ 最高 **b13235 = 6790357d4**，提交时间 2026-12-13T02:39Z。`build_pin` **不动**：它是已发布引擎（`1eecfa29`）的编译树，指到没人编译过的树就是 D1 要拦的那种假身份；升级走候选件（生产 flags + D4 + bench_isolation 下的 ms/tok A/B） |
+| **vX.Y.Z 不是尖端** | 最新 milestone 仍是 `v1.1.1 = b12977`（12-04）⇒ 按"跟随最新 release"读会**倒退 258 个 build**。b 号一天动几次，任何一行都是时间戳而不是常量 |
+| **门为什么涨了** | 合并后三个门必须跟上，都写明理由而不是开例外：`backend_guard_baseline.tsv` 320→357（38 条全在 merge 触及的 13 个文件里，逐文件对过 `git diff --name-only b498dc0bd`）、`TEST_INVENTORY_ALLOW.tsv` +4（`git grep` 在 `upstream/main` 上也找不到命名它们的构建文件，上游自己的孤儿）、`ci_wiring.py` 对 `opt_in` workflow 的未固定 action 由 FAIL 改为报告（`intel-runner.yml` 来自上游，改它等于每次 merge 都冲突） |
