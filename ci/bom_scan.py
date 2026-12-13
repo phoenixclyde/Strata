@@ -101,20 +101,32 @@ def clean_env(base=None):
 
 
 def tracked(root):
+    """The file list, from git when there is a repository and from the filesystem when there is
+    not.  The second path is not a convenience: the receiving gate (`strata-gate.git`'s
+    pre-receive) unpacks a pushed commit with `git archive` into a temp directory that has no
+    .git at all, and it runs this file *from that tree*.  W1355 lost a push to exactly this --
+    `ci/test_inventory.py` answered "not a git work tree" there and blocked a commit that was
+    fine.  Returns (paths, source)."""
     r = subprocess.run(["git", "ls-files"], cwd=str(root), capture_output=True, text=True,
                        encoding="utf-8", errors="replace", env=clean_env())
-    if r.returncode != 0:
-        return None
-    return [p for p in r.stdout.splitlines() if p]
+    if r.returncode == 0:
+        return [p for p in r.stdout.splitlines() if p], "git"
+    skip = {".git", "node_modules", "__pycache__", "albus", "build", ".venv", "venv"}
+    out = []
+    for dirpath, dirnames, filenames in os.walk(str(root)):
+        dirnames[:] = [d for d in dirnames if d not in skip]
+        rel_dir = os.path.relpath(dirpath, str(root))
+        for name in filenames:
+            rel = name if rel_dir == "." else os.path.join(rel_dir, name)
+            out.append(rel.replace(os.sep, "/"))
+    return sorted(out), "walk"
 
 
 def scan(root, allow=None, check_allow=True):
     """Returns (fails, stats).  Paths are repo-relative."""
-    files = tracked(root)
-    if files is None:
-        return None, {}
+    files, source = tracked(root)
     allow = read_allow() if allow is None else allow
-    fails, checked, excluded, excused = [], 0, 0, 0
+    fails, checked, excluded, excused, unverified = [], 0, 0, 0, 0
     seen = set()      # met, with a BOM
     no_bom = set()    # the file exists but has no BOM -- already reported, do not report twice
     for rel in files:
@@ -147,7 +159,13 @@ def scan(root, allow=None, check_allow=True):
             seen.add(rel)
             ref = allow[rel]
             ok = upstream_carries_bom(root, ref, rel) if check_allow else True
-            if ok is True or ok is None:
+            if ok is None:
+                # No history here (the receiving gate unpacks a tree with no .git), so the excuse
+                # cannot be checked.  Counted, printed, and never silently equal to "verified".
+                unverified += 1
+                excused += 1
+                continue
+            if ok:
                 excused += 1
                 continue
             fails.append("%s: excused against %s, but %s no longer carries the BOM -- the excuse "
@@ -163,7 +181,8 @@ def scan(root, allow=None, check_allow=True):
         if rel not in seen and rel not in no_bom:
             fails.append("BOM_ALLOW.tsv names %s (%s) but the scan never met it -- the row is "
                          "stale" % (rel, ref))
-    stats = {"checked": checked, "excluded": excluded, "total": len(files), "excused": excused}
+    stats = {"checked": checked, "excluded": excluded, "total": len(files), "excused": excused,
+             "source": source, "unverified": unverified}
     return fails, stats
 
 
@@ -211,6 +230,18 @@ def self_test():
              allow={"ci/gone.tsv": "origin/main", "ci/a.tsv": "origin/main"},
              check_allow=False)
 
+        # The receiving gate unpacks a pushed commit with `git archive` into a temp dir with no
+        # .git and runs this file from there.  If the scan needs `git ls-files`, that gate blocks
+        # every push -- W1355 lost one to exactly this.
+        def no_git_tree(sub):
+            d = os.path.join(sub, "unpacked")
+            os.makedirs(os.path.join(d, "ci"))
+            with open(os.path.join(d, "ci", "a.tsv"), "wb") as f:
+                f.write(BOM + b"# note\n")
+            fails, stats = scan(d, allow={})
+            return (len(fails) == 1 and stats.get("source") == "walk",
+                    "source=%s, %d fail" % (stats.get("source"), len(fails)))
+
         # R4: a scan that looked at nothing must not read as a clean scan.
         sub = tempfile.mkdtemp(dir=tmp)
         subprocess.run(["git", "init", "-q", "."], cwd=sub, env=clean_env(), capture_output=True)
@@ -231,6 +262,12 @@ def self_test():
             bad += 1
         print("  %-30s %-5s excluded=%s" % ("exclusions counted", "ok" if ok else "MISS",
                                             stats.get("excluded")))
+
+        ok, detail = no_git_tree(tempfile.mkdtemp(dir=tmp))
+        cases.append(("scan without .git", ok))
+        if not ok:
+            bad += 1
+        print("  %-30s %-5s %s" % ("scan without .git", "ok" if ok else "MISS", detail))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     total = len(cases)
@@ -247,10 +284,6 @@ def main():
     if a.self_test:
         return self_test()
     fails, stats = scan(a.repo)
-    if fails is None:
-        print("  FAIL %s is not a git work tree, so there is no file list to scan" % a.repo)
-        print("BOM_SCAN: FAIL (1)")
-        return 1
     for line in fails:
         print("  FAIL " + line)
     if fails:
@@ -261,9 +294,12 @@ def main():
         print("  FAIL scanned 0 file(s) -- an empty scan is not a clean scan")
         print("BOM_SCAN: FAIL (1)")
         return 1
-    print("BOM_SCAN: PASS (%d file(s) clean; %d excused as upstream, %d under docs/ excluded as "
-          "evidence, kept byte-exact)"
-          % (stats["checked"], stats["excused"], stats["excluded"]))
+    print("BOM_SCAN: PASS (%d file(s) clean via %s; %d excused as upstream%s, %d under docs/ "
+          "excluded as evidence, kept byte-exact)"
+          % (stats["checked"], stats["source"], stats["excused"],
+             " (%d of them unchecked: no history here)" % stats["unverified"]
+             if stats["unverified"] else "",
+             stats["excluded"]))
     return 0
 
 
