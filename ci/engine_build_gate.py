@@ -337,11 +337,11 @@ def verify_artifacts(rows, artifact_root=None):
         with open(art, "rb") as f:
             for blk in iter(lambda: f.read(1 << 20), b""):
                 h.update(blk)
-        got = h.hexdigest()
+        got_md5 = h.hexdigest()
         size = os.path.getsize(art)
-        if got != (row.get("artifact_md5") or "").strip().lower():
+        if got_md5 != (row.get("artifact_md5") or "").strip().lower():
             fails.append("%s: %s hashes to %s, the row says %s"
-                         % (tag, art, got, (row.get("artifact_md5") or "").strip().lower()))
+                         % (tag, art, got_md5, (row.get("artifact_md5") or "").strip().lower()))
             continue
         if str(size) != (row.get("artifact_bytes") or "").strip():
             fails.append("%s: %s is %d B, the row says %s B"
@@ -363,8 +363,32 @@ def verify_artifacts(rows, artifact_root=None):
             fails.append("%s: %s has no `[n/n] Linking HIP executable` line, so it does not "
                          "record a completed link" % (tag, log))
             continue
-        oks.append("verified on disk: %s %d B md5 %s, log clean (0 error, link step present)"
-                   % (os.path.basename(art), size, got))
+        # W1368/P1608: the row's ggml_sha was, until now, the cloner's word.  It can be checked when
+        # the mounted tree has a usable .git -- cmake prints `-- ggml commit: <sha>` and both W1367
+        # arms recorded it.  Measured: /home/albus/w1365/ggml13235 (a clone) prints 6790357, while
+        # /home/albus/w1322/ggml13085 prints `unknown` because its .git exists but HEAD does not
+        # resolve (`git rev-parse HEAD` -> "ambiguous argument 'HEAD'", a partial repository).  So a
+        # missing line is not a failure of the tree under test -- but it must not read as a pass
+        # either, and it is counted.
+        cfg = os.path.join(os.path.dirname(log), "cfg.log")
+        proved = False
+        if os.path.exists(cfg):
+            with open(cfg, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    m = re.search(r"ggml commit:\s*([0-9a-f]{7,40})", line)
+                    if m:
+                        want = (row.get("ggml_sha") or "").strip().lower()
+                        seen = m.group(1).lower()
+                        if not want.startswith(seen) and not seen.startswith(want[:len(seen)]):
+                            fails.append("%s: the build says ggml commit %s, the row says %s"
+                                         % (tag, seen, want[:12]))
+                        else:
+                            proved = True
+                        break
+        oks.append("verified on disk: %s %d B md5 %s, log clean (0 error, link step present), "
+                   "ggml identity %s" % (os.path.basename(art), size, got_md5,
+                                         "self-proved" if proved else "NOT self-proved "
+                                         "(no usable .git in the mounted tree)"))
     return fails, oks, skips
 
 
@@ -659,6 +683,50 @@ def self_test():
             return (not f and len(i.get("skips") or []) == 1,
                     (i.get("skips") or [""])[0][:100])
 
+        def _art(sub, h, cfg_line=None):
+            artdir = os.path.join(sub, "out", "b-" + h[:9])
+            os.makedirs(artdir)
+            payload = b"y" * 64
+            with open(os.path.join(artdir, "strata"), "wb") as f:
+                f.write(payload)
+            log = os.path.join(artdir, "build.log")
+            with open(log, "w", encoding="utf-8") as f:
+                f.write("[127/127] Linking HIP executable strata\n")
+            if cfg_line is not None:
+                with open(os.path.join(artdir, "cfg.log"), "w", encoding="utf-8") as f:
+                    f.write(cfg_line + "\n")
+            return artdir, log, hashlib.md5(payload).hexdigest()
+
+        def ggml_proved(sub):
+            r = _repo(sub)
+            h = _commit(r, "engine", "engine/src/a.cu", "// two\n")
+            artdir, log, md5 = _art(sub, h, "-- ggml commit:  aa16847d7c49")
+            t = os.path.join(sub, "t.tsv")
+            _write_table(t, [_row(h, artifact_bytes="64", artifact_md5=md5, log=log)])
+            f, o, _ = audit(r, t, artifact_root=os.path.join(sub, "out"))
+            return (not f and any("ggml identity self-proved" in x for x in o),
+                    (o[-1][-40:] if o else ""))
+
+        def ggml_disagrees(sub):
+            r = _repo(sub)
+            h = _commit(r, "engine", "engine/src/a.cu", "// two\n")
+            artdir, log, md5 = _art(sub, h, "-- ggml commit:  6790357d4f99")
+            t = os.path.join(sub, "t.tsv")
+            _write_table(t, [_row(h, artifact_bytes="64", artifact_md5=md5, log=log)])
+            f, _, _ = audit(r, t, artifact_root=os.path.join(sub, "out"))
+            return (len(f) == 1 and "the build says ggml commit" in f[0], f[0][:110] if f else "")
+
+        def ggml_unknown(sub):
+            # The production tree's state: cfg.log says unknown.  Not a pass, not a failure.
+            r = _repo(sub)
+            h = _commit(r, "engine", "engine/src/a.cu", "// two\n")
+            artdir, log, md5 = _art(sub, h, "-- ggml commit:  unknown")
+            t = os.path.join(sub, "t.tsv")
+            _write_table(t, [_row(h, artifact_bytes="64", artifact_md5=md5, log=log)])
+            f, o, _ = audit(r, t, artifact_root=os.path.join(sub, "out"))
+            return (not f and any("NOT self-proved" in x for x in o),
+                    (o[-1][-46:] if o else ""))
+
         def not_a_repo(sub):
             d = os.path.join(sub, "plain")
             os.makedirs(d)
@@ -700,6 +768,9 @@ def self_test():
                          ("named artefact is absent", artifact_path_missing),
                          ("named path not on this host", named_path_offhost),
                          ("artefact declared gone", artifact_declared_gone),
+                         ("ggml identity proved", ggml_proved),
+                         ("ggml identity disagrees", ggml_disagrees),
+                         ("ggml identity unknown", ggml_unknown),
                          ("not a git work tree", not_a_repo)):
             run_case(name, fn)
     finally:
