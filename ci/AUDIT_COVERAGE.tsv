@@ -25,4 +25,5 @@ CI 面	runner 镜像是否跟上推送	ci/mirror_refresh.py	166	covered	本机�
 中间产物面	albus/ 4.1 GB 是否可复算	（无）	host	none	450 个轮次目录	P1591：无保留策略/无索引
 证据链面	每个断言的出处	ci/ledger_check.py	166	covered	P913 六类判据；C4 判 ref 可开	解不出的是 598 行无 ref
 代码面	测试源是否接入构建	ci/test_inventory.py	166	covered	624 源：332 built / 21 glob / 32 允许孤儿	W1355 立；13 夹具
-覆盖面	本表自身是否可校验	ci/audit_coverage.py	166	covered	24 面 20 covered / 3 partial / 1 none	P1592 立
+覆盖面	本表自身是否可校验	ci/audit_coverage.py	166	covered	25 面 21 covered / 3 partial / 1 none	P1592 立
+CI 面	验证步是否改动被验证仓库	ci/hook_isolation.py	github	covered	W1362 实测：全量门 33 行输出、16 组件 PASS，10 面（head refs branches tags index worktree config objects reflog gitdir）零变化；6/6 夹具	P1600 已结：此前一次 check 往被检仓库写了 4 个提交、3 个幽灵 blob、删了 2 个受跟踪文件、建了 fork 分支、挪了真 tag、还把 user.name 留成夹具值

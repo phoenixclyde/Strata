@@ -49,8 +49,24 @@ branch @ 304bd3be · mi50-0.2.10-r32 · 落后 0 / 领先 16 · 上游 ffa80d73 
 BAD = "conclusion only, no four sections"
 
 
+# W1361: a git hook runs with GIT_DIR (and friends) exported, and every child this gate starts inherits
+# them -- so a fixture doing `git init` in a temp dir or `git -C <tmp> add` silently targets the REAL
+# repository.  On 2026-12-13 that wrote four commits ("base", "next", "m", "m") and phantom blobs into
+# the branch being committed, and deleted tracked files out of the working tree, from a *check*.
+# A verification step must not be able to change what it verifies.  One place, so every component gets it.
+GIT_ENV_DROP = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_NAMESPACE")
+
+
+def clean_env(base=None):
+    env = dict(os.environ if base is None else base)
+    for k in GIT_ENV_DROP:
+        env.pop(k, None)
+    return env
+
+
 def run(args, cwd=None):
-    return subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, env=clean_env())
 
 
 def lint_text(payload, expect_pass):
@@ -95,6 +111,16 @@ def ci():
         fails.append("selftest_pin.py: " + (sp.stdout + sp.stderr).strip().replace("\n", " | "))
     else:
         print("  " + sp.stdout.strip().splitlines()[-1])
+    # W1362: dropping GIT_DIR (above) fixes the mechanism; this is the proof that no component in
+    # this gate can write into the repository it is checking.  The fixtures run in a temp repo, so
+    # the check is safe to run from inside a git hook -- and the gate proving it cannot edit what it
+    # approves is exactly the kind of claim that should not be prose.
+    hi = run([PY, str(HERE / "hook_isolation.py"), "--self-test"])
+    if hi.returncode != 0:
+        fails.append("hook_isolation --self-test: "
+                     + (hi.stdout + hi.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + hi.stdout.strip().splitlines()[-1])
     # W1315: the ledger had no completeness gate, so a round that was never written in did not
     # make the denominator grow and the completion rate stayed self-consistent.  The self-test
     # runs on synthetic fixtures here (a GitHub runner has no ledger); the real run is in
@@ -435,7 +461,20 @@ def main():
                     help="the same fixture corpus --ci runs, announced as a self-test so a ledger "
                          "row can name it as its acceptance (it runs no host-only check)")
     ap.add_argument("--report")
+    ap.add_argument("--self-proof", action="store_true",
+                    help="run this gate's own fixtures under the repository snapshot, and fail if the "
+                         "repository moved: the check that proves every check is read-only (W1362)")
     a = ap.parse_args()
+    if a.self_proof:
+        hp = HERE / "hook_isolation.py"
+        if not hp.is_file():
+            print("ROUND_GATE SELF-PROOF: FAIL (ci/hook_isolation.py is missing)")
+            return 1
+        r = run([PY, str(hp), "--", PY, str(HERE / "round_gate.py"), "--self-test"])
+        out = (r.stdout + r.stderr).strip()
+        print("\n".join(out.splitlines()[-4:]))
+        print("ROUND_GATE SELF-PROOF: " + ("PASS" if r.returncode == 0 else "FAIL"))
+        return r.returncode
     if a.report:
         r = run([PY, str(HERE / "report_lint.py"), a.report])
         print(r.stdout.strip() or r.stderr.strip())
