@@ -554,9 +554,13 @@ def status():
         fails.append("upstream_gap: " + (ugg.stdout + ugg.stderr).strip().replace("\n", " | ")[-300:])
     else:
         print("  " + ugg.stdout.strip().splitlines()[-1])
+    # W1379/P1637: the third root, same as accept_spec gets -- the matrix anchors into albus/,
+    # whose root on the deploy host is /home/albus, not strata166.  Without it every albus/ anchor
+    # was "not under any given root" even after the file was mirrored there.
+    _evroot0 = os.environ.get("STRATA_EVIDENCE_ROOT", "/home/albus")
     ev = run([PY, str(ROOT / "tools" / "audit_round_evidence.py"),
               "--matrix", str(dep / "ROUND_INTEGRITY.tsv"), "--ledger", led,
-              "--root", _src, "--root", str(dep.parent),
+              "--root", _src, "--root", str(dep.parent), "--root", _evroot0,
               # the W1072..W1159 anchors live in the governance archive (4.1 GB, workspace host), so on the
               # deploy host A1 can only be reported as UNVERIFIABLE -- a count in the summary line, never a pass
               "--allow-missing-anchors"])
