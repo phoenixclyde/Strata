@@ -618,6 +618,11 @@ def main():
         # but its __file__ is the repository.  Re-exec there when STRATA_REPO names one.
         want = ROOT / "ci" / "round_gate.py"
         if want.is_file() and want.resolve() != pathlib.Path(__file__).resolve():
+            # chdir too: a checker that shells out to git without an explicit cwd (mirror_refresh
+            # --check does) otherwise reads whichever directory the caller happened to stand in --
+            # on 166 that was the deploy root, not a repository, and it reported "not a git
+            # repository" as a data failure.
+            os.chdir(str(ROOT))
             os.execv(sys.executable, [sys.executable, str(want)] + sys.argv[1:])
     if a.self_proof:
         hp = HERE / "hook_isolation.py"
