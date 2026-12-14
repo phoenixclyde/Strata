@@ -207,14 +207,23 @@ def main():
     if not sha:
         print("GH_GATE: FAIL (no sha, not a git tree?)")
         return 8
+    # P1631: the repository is public, so the Actions API answers without a credential.
+    # This used to FAIL outright when no token was on disk, which turned "no token" into
+    # "no CI evidence" -- the same defect as the missing CI_RUNS reader (W1375's candidate
+    # was refused while its run 49277149780 had been green for a day).  A rate-limited
+    # anonymous read is UNCONFIRMED, never PASS and never a verdict.
     tok = token()
     if not tok:
-        print("GH_GATE: FAIL no token (set GITHUB_TOKEN or deploy/tmp/_tok.txt)")
-        return 8
+        print("GH_GATE: note: unauthenticated read (no token on disk; %s is public, 60 req/h)"
+              % a.repo)
 
     deadline = time.time() + max(0, a.wait)
     while True:
         st, runs = runs_for(a.repo, a.workflow, sha, tok)
+        if st in (403, 429):
+            print("GH_GATE: UNCONFIRMED API %s for %s (%s)" % (st, a.repo, str(runs)[:160]))
+            print("  a rate limit is not a verdict: set GITHUB_TOKEN and retry")
+            return 9
         if st != 200:
             print("GH_GATE: FAIL API %s for %s (%s)" % (st, a.repo, str(runs)[:160]))
             return 8

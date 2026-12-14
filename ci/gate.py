@@ -633,6 +633,40 @@ def check_tag_cli(repo, tag):
     return 0 if (deref and typ == "tag") else 1
 
 
+def ledger_path():
+    """Where prod_history.tsv lives.  P1581/W1376: this used to climb FOUR dirnames from ci/gate.py,
+    which lands one level ABOVE the repository root (`/home/albus/strata166/ci/gate.py` -> dirname x4
+    = `/home`, then join("ci","state",...) = `/home/ci/state/prod_history.tsv`), so the check failed
+    with "cannot read /home/ci/state/prod_history.tsv" on 166 and with `D:/ci/state/...` on the
+    checkout -- a READ path bug that reads like missing evidence.  The ledger sits next to this file.
+    """
+    p = os.environ.get("DEPLOY_LEDGER")
+    if p:
+        return p
+    here = os.path.dirname(os.path.abspath(__file__))
+    for c in (os.path.join(here, "state", "prod_history.tsv"),
+              "/home/albus/strata166/ci/state/prod_history.tsv"):
+        if os.path.isfile(c):
+            return c
+    return os.path.join(here, "state", "prod_history.tsv")
+
+
+def host_bin_dir(repo):
+    """The host path of the container's /data/bin.  P1581/W1376: it used to be built as
+    dirname(dirname(repo))/data/bin -- with repo=/home/albus/w1376/repo that is
+    /home/albus/data/bin, so a check whose whole job is "the config points at bytes we know"
+    failed on a path that never existed.  The deploy host keeps them under /home/albus/strata166.
+    """
+    p = os.environ.get("STRATA_DATA_BIN")
+    if p:
+        return p
+    for c in ("/home/albus/strata166/data/bin",
+              os.path.join(os.path.dirname(os.path.abspath(repo)), "data", "bin")):
+        if os.path.isdir(c):
+            return c
+    return "/home/albus/strata166/data/bin"
+
+
 def check_provenance(cfg_path, build_strata, ledger, repo, strict_tree=False):
     """[R80/W1060] 3 provenance checks (fail-closed):
     1) config exe md5 == ledger-last exe_md5
@@ -658,8 +692,7 @@ def check_provenance(cfg_path, build_strata, ledger, repo, strict_tree=False):
     try:
         cfg = json.load(open(cfg_path, encoding="utf-8-sig"))
         exe = cfg.get("exe") or cfg.get("engine")
-        host_bin = os.environ.get("STRATA_DATA_BIN") or os.path.join(
-            os.path.dirname(os.path.dirname(os.path.abspath(repo))), "data", "bin")
+        host_bin = host_bin_dir(repo)
         exe_host = exe.replace("/data/bin/", host_bin.rstrip("/") + "/") if exe else ""
         cfg_md5 = md5_file(exe_host)
     except Exception as e:
@@ -880,10 +913,7 @@ def main():
         if a.config:
             check_prod(a.config, None, a.health)
             check_provenance(a.config, os.path.join(a.build, "strata"),
-                             os.environ.get("DEPLOY_LEDGER",
-                                            os.environ.get("DEPLOY_LEDGER",
-                                                           os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
-                                                                        "ci", "state", "prod_history.tsv"))),
+                             ledger_path(),
                              a.repo, strict_tree=a.strict_tree)
 
     fails = [r for r in rows if r[0] == FAIL]

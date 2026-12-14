@@ -59,6 +59,19 @@ python3 "$HERE/gh_gate.py" --sha "$(git -C "$REPO" rev-parse HEAD)" \
 python3 "$HERE/gate_receipt.py" --sha "$(git -C "$REPO" rev-parse HEAD)" \
   || echo "note: no local gate receipt for HEAD (GitHub run is what gates this deploy)"
 
+# ---------------------------------------------------------------- 0.5 preflight
+# W1376/P1628 实测：这一次真装机走到 6.5/8 才停 —— 因为 ci/argface.py 从来没被镜像到 166。
+# 那时二进制已经换掉、config 已经改过、容器已经重启，账本却还没写：生产与账本脱节两分钟，
+# 下一次 prov/1 才把它抓出来（"config exe md5 f03ca624 != ledger-last 1eecfa29"）。
+# 装机前把所有后面要调用的 helper 点一遍，缺一个就在**动任何东西之前**停。
+say "0.5/8 preflight (helpers this run will call)"
+MISSING=""
+for f in deploy_gate.py argface.py gate.py engine_paths.py prov_write.sh; do
+  [ -f "$HERE/$f" ] || MISSING="$MISSING $f"
+done
+[ -z "$MISSING" ] || fail "装机前缺 helper：$MISSING —— 它们不在 $HERE；先同步 ci/ 镜像，否则会在换完件、重启完之后才停"
+echo "preflight: 5 helpers present in $HERE"
+
 # ---------------------------------------------------------------- 1 gate
 say "1/7 gate"
 # W1349/P1565: at deploy time the binary must be the tree of HEAD, so T3 is strict here; the same
@@ -117,7 +130,10 @@ print("")
 PYEOF
 )
 if [ -n "$PTR_BUILD" ]; then
-  [ "$(basename "$SRCDIR")" = "$PTR_BUILD" ] \
+  # W1376: compare BASENAMES.  The pointer stores a full path (/home/albus/w1322/build_13085)
+  # while SRCDIR may be passed either way, so the old comparison refused a build directory the
+  # pointer did name -- a false D34 with the same shape as the false D7 of W1375.
+  [ "$(basename "$SRCDIR")" = "$(basename "$PTR_BUILD")" ] \
     || fail "SRCDIR=$(basename "$SRCDIR") 与 CANDIDATE_POINTER.build_dir=$PTR_BUILD 不一致：身份检查会哈希到另一个二进制（D34）"
 fi
 git -C "$REPO" merge-base --is-ancestor "$BASELINE" "$HEAD_SHA" \

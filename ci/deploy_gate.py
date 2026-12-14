@@ -308,7 +308,10 @@ def ci_run_ok(exe, runs_path=None, recipe_path=None):
                 if m:
                     sha = m.group(1)
                 break
-    for line in io.open(runs_path, encoding="utf-8", errors="replace"):
+    # P1631: the table is written with a BOM (it is edited on Windows too).  Reading it as
+    # plain utf-8 left the first data row prefixed with \ufeff, so a coverage row placed
+    # there was invisible to this loop while `--verify` (which strips the BOM) saw it.
+    for line in io.open(runs_path, encoding="utf-8-sig", errors="replace"):
         if not line.strip() or line.startswith("#"):
             continue
         f = line.rstrip("\n").split("\t")
