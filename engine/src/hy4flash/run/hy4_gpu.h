@@ -366,6 +366,20 @@ __device__ __forceinline__ const void* shfl_ptr(const void* p, int src) {
 #else
 #define HY4_HAVE_SDOT4 0
 #endif
+// P1618/W1374: HY4_MMA can be on for a target that has no WMMA at all.  gfx906, gfx908 and gfx90a are
+// neither RDNA2 (which the list above switches MMA off for) nor matrix-core parts, so the default
+// leaves MMA on, HY4_DEV_WMMA is 0, and every `wmma_f16()` in that image compiles to `return c`.
+// Attention then computes zeros: the model answers any prompt with one fixed string, and nothing is
+// logged, because a no-op inline function is legal code.  Refuse to build it instead of shipping it.
+//   * Device pass only, on purpose: the arch macros exist only there (clang --cuda-device-only -E -dM
+//     shows __gfx906__; the host pass sees no arch macro at all), so only the device pass knows that
+//     this image has no WMMA.
+//   * Do not "fix" this by adding these archs to the RDNA2 list above.  HY4_MMA=0 deletes the
+//     matrix-core kernels from that image while the host still picks them (hy4_is_rdna2() is a "gfx10"
+//     prefix test and gfx906 does not match), which converts a wrong answer into "no kernel image".
+#if defined(__HIP_DEVICE_COMPILE__) && HY4_MMA && !HY4_DEV_WMMA && !HY4_RDNA2
+#error "hy4: this target has no WMMA (gfx906/gfx908/gfx90a) but HY4_MMA is on -- wmma_f16() would return c and attention would compute zeros. Build hy4 for gfx11xx/gfx12xx, or port the attention and the GEMM to a non-WMMA path first."
+#endif
 #include <hip/hip_fp16.h>
 #include <hip/hip_runtime.h>
 

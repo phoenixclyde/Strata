@@ -255,6 +255,22 @@ def ci():
                      + (gi.stdout + gi.stderr).strip().replace("\n", " | ")[-300:])
     else:
         print("  GGML_IDENTITY SELF-TEST: " + gi.stdout.strip().splitlines()[-1])
+    # W1374/P1618: hy4's capability macros are computed by the preprocessor from arch macros, and for
+    # gfx906 that computation said "matrix-core kernels, no WMMA" -- a pair that builds and computes
+    # zeros.  This runs the real preprocessor over the real header for a row of targets and refuses
+    # the round when any target ends up in that cell.  Both invocations matter: the fixtures prove the
+    # judgement, the table proves the header.
+    hm = run([PY, str(HERE / "hy4_arch_matrix.py"), "--self-test"])
+    if hm.returncode != 0:
+        fails.append("hy4_arch_matrix --self-test: "
+                     + (hm.stdout + hm.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  HY4_ARCH_MATRIX SELF-TEST: " + hm.stdout.strip().splitlines()[-1])
+    ht = run([PY, str(HERE / "hy4_arch_matrix.py")])
+    if ht.returncode != 0:
+        fails.append("hy4_arch_matrix: " + (ht.stdout + ht.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  HY4_ARCH_MATRIX: " + ht.stdout.strip().splitlines()[-1])
     # W1366: the deploy gate's receipt check compared the working tree against a receipt written
     # from `git archive`, so on this host (core.autocrlf=true) every gate script differed and every
     # deploy would have been refused as "stale" -- for a gate nobody had changed.  The verdict now

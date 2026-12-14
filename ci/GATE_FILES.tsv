@@ -30,3 +30,4 @@ ci/NUM_GATE_EVIDENCE.tsv	W1370: the table itself, for the same reason this list 
 ci/lcpp_picks/recipe_k10.py	W1371: PIN.toml's reader -- the header count vs the data, the declared tag vs VERSION.txt, PICKS naming who applies the overlay
 ci/lcpp_picks/recipe_k10.sh	W1371: the entry point PIN.toml names (apply + --verify)
 ci/ggml_identity.py	W1372: what a llama.cpp tree contains, by blob hash -- replaces asking the tree dot git, which the production tree cannot answer (P1615)
+ci/hy4_arch_matrix.py	W1374: which capability macros each target really ends up with -- the check that caught HY4_MMA=1 on a WMMA-less target (P1618)
