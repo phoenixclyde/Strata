@@ -157,9 +157,6 @@ P280	DONE	retro: no artefact contract was recorded
 P281	DONE	retro: no artefact contract was recorded
 P283	DONE	retro: no artefact contract was recorded
 P284	DONE	retro: no artefact contract was recorded
-P285	DONE	ref-untouched: the round's own commit never touched ci/repack_ab/WIDTH_SWEEP.tsv
-P286	DONE	ref-untouched: the round's own commit never touched ci/repack_ab/PORT_STATUS.md
-P287	DONE	ref-untouched: the round's own commit never touched ci/repack_ab/PORT_STATUS.md
 P288	DONE	retro: no artefact contract was recorded
 R86-C1	DONE_NEG	retro: no artefact contract was recorded
 R86-C2	DONE_NEG	retro: no artefact contract was recorded
@@ -172,7 +169,6 @@ P294	DONE	retro: no artefact contract was recorded
 P295	DONE	retro: no artefact contract was recorded
 P296	DONE	retro: no artefact contract was recorded
 P297	DONE	retro: no artefact contract was recorded
-P298	DONE	ref-untouched: the round's own commit never touched ci/prefill_phases/README.md
 P299	DONE	retro: no artefact contract was recorded
 P300	DONE	retro: no artefact contract was recorded
 P301	DONE	retro: no artefact contract was recorded
@@ -183,11 +179,7 @@ P304	DONE	retro: no artefact contract was recorded
 P305	DONE	retro: no artefact contract was recorded
 P306	DONE	retro: no artefact contract was recorded
 P307	DONE	retro: no artefact contract was recorded
-P308	DONE	ref-untouched: the round's own commit never touched ci/prefill_phases/kernel_curve.py
-P310	DONE	ref-untouched: the round's own commit never touched ci/prefill_phases/kernel_curve.py
 P311	DONE	retro: no artefact contract was recorded
-P312	DONE	ref-untouched: the round's own commit never touched ci/repack_ab/GROUP_SWEEP.tsv
-P313	DONE	ref-untouched: the round's own commit never touched ci/prefill_phases/kernel_curve.py
 P314	DONE_NEG	retro: no artefact contract was recorded
 P315	DONE	retro: no artefact contract was recorded
 P316	DONE_NEG	retro: no artefact contract was recorded
@@ -196,13 +188,9 @@ P318	DONE_NEG	retro: no artefact contract was recorded
 P319	DONE	retro: no artefact contract was recorded
 P320	DONE	retro: no artefact contract was recorded
 P321	DONE_NEG	retro: no artefact contract was recorded
-P322	DONE	ref-untouched: the round's own commit never touched ci/cfg_apply.py
-P323	DONE	ref-untouched: the round's own commit never touched ci/bundle_budget/bundle.py
-P324	DONE_NEG	ref-untouched: the round's own commit never touched ci/bundle_budget/BUNDLE.tsv
 P325	DONE	retro: no artefact contract was recorded
 P326	DONE_NEG	retro: no artefact contract was recorded
 P327	DONE_NEG	retro: no artefact contract was recorded
-P328	DONE_NEG	ref-untouched: the round's own commit never touched ci/bundle_budget/BUNDLE.tsv
 P329	DONE	retro: no artefact contract was recorded
 P330	DONE_NEG	retro: no artefact contract was recorded
 P331	DONE_NEG	retro: no artefact contract was recorded
@@ -211,13 +199,10 @@ P333	DONE_NEG	retro: no artefact contract was recorded
 P334	DONE	retro: no artefact contract was recorded
 P335	DONE_NEG	retro: no artefact contract was recorded
 P336	DONE	retro: no artefact contract was recorded
-P337	DONE	ref-untouched: the round's own commit never touched ci/build.sh
-P338	DONE_NEG	ref-untouched: the round's own commit never touched ci/prefill_phases/PREFILL_PHASES.tsv
-P339	DONE	ref-untouched: the round's own commit never touched ci/bundle_budget/bundle.py
+P338	DONE_NEG	evidence-lost: DONE_NEG kept: W1018 upstream Q5_0/GFX12_RING note has no committed artefact
 P340	DONE	retro: no artefact contract was recorded
 P342	DONE	retro: no artefact contract was recorded
 P343	DONE	retro: no artefact contract was recorded
-P344	DONE	ref-untouched: the round's own commit never touched ci/build.sh
 P345	DONE	retro: no artefact contract was recorded
 P346	DONE	retro: no artefact contract was recorded
 P347	DONE	retro: no artefact contract was recorded
@@ -237,12 +222,9 @@ P361	DONE	retro: no artefact contract was recorded
 R99	DONE_NEG	retro: no artefact contract was recorded
 P362	DONE_NEG	retro: no artefact contract was recorded
 P363	DONE_NEG	retro: no artefact contract was recorded
-P365	DONE	ref-untouched: the round's own commit never touched ci/selftest_pin.py
 P366	DONE_NEG	retro: no artefact contract was recorded
 P369	DONE_NEG	retro: no artefact contract was recorded
-P370	DONE	ref-untouched: the round's own commit never touched ci/README.md
 P371	DONE	retro: no artefact contract was recorded
-P372	DONE	ref-untouched: the round's own commit never touched ci/release_check.py
 P374	DONE_NEG	retro: no artefact contract was recorded
 P375	DONE	retro: no artefact contract was recorded
 R100	DONE_NEG	retro: no artefact contract was recorded
@@ -283,7 +265,7 @@ P407	DONE	retro: no artefact contract was recorded
 P408	DONE	retro: no artefact contract was recorded
 P416	DONE	retro: no artefact contract was recorded
 P417	DONE	retro: no artefact contract was recorded
-P418	DONE	ref-untouched: the round's own commit never touched ci/prefill_phases/w1005_probe.py
+P418	DONE_NEG	evidence-lost: DONE->DONE_NEG: W1035 linear-fit analysis had no committed artefact; ref cell held prose; no w1035 dir on 166
 P410	DONE	retro: no artefact contract was recorded
 P412	DONE	retro: no artefact contract was recorded
 P413	DONE	retro: no artefact contract was recorded
@@ -523,7 +505,6 @@ P654	DONE	retro: no artefact contract was recorded
 P655	DONE	retro: no artefact contract was recorded
 P656	DONE	retro: no artefact contract was recorded
 P657	DONE	retro: no artefact contract was recorded
-P658	DONE	ref-untouched: the round's own commit never touched docs/DOWNSTREAM.md
 P659	DONE	retro: no artefact contract was recorded
 P660	DONE	retro: no artefact contract was recorded
 P661	DONE	retro: no artefact contract was recorded
@@ -612,7 +593,6 @@ P855	DONE	retro: no artefact contract was recorded
 P729	DONE	retro: no artefact contract was recorded
 P730	DONE	retro: no artefact contract was recorded
 P731	DONE	retro: no artefact contract was recorded
-P732	DONE	ref-untouched: the round's own commit never touched ci/pipeline.yml
 P733	DONE	retro: no artefact contract was recorded
 P734	DONE	retro: no artefact contract was recorded
 P735	DONE	retro: no artefact contract was recorded
@@ -732,7 +712,6 @@ P881	DONE	retro: no artefact contract was recorded
 P882	DONE	retro: no artefact contract was recorded
 P883	DONE	retro: no artefact contract was recorded
 P887	DONE_NEG	retro: no artefact contract was recorded
-P888	DONE	ref-untouched: the round's own commit never touched docs/KVA.md
 P889	DONE	retro: no artefact contract was recorded
 P890	DONE	retro: no artefact contract was recorded
 P891	DONE	retro: no artefact contract was recorded
@@ -740,7 +719,6 @@ P892	DONE_NEG	retro: no artefact contract was recorded
 P896	DONE	retro: no artefact contract was recorded
 P897	DONE	retro: no artefact contract was recorded
 P898	DONE	retro: no artefact contract was recorded
-P899	DONE	ref-untouched: the round's own commit never touched engine/include/strata/prefill/kva.hpp
 P900	DONE	retro: no artefact contract was recorded
 P901	DONE	retro: no artefact contract was recorded
 P902	DONE	retro: no artefact contract was recorded
@@ -773,7 +751,6 @@ P948	DONE	retro: no artefact contract was recorded
 P951	DONE	retro: no artefact contract was recorded
 P953	DONE	retro: no artefact contract was recorded
 P954	DONE	retro: no artefact contract was recorded
-P955	DONE	ref-untouched: the round's own commit never touched engine/cmake/strata_gpu_engine.cmake
 P956	DONE	retro: no artefact contract was recorded
 P960	DONE	retro: no artefact contract was recorded
 P961	DONE	retro: no artefact contract was recorded
@@ -800,7 +777,6 @@ P1001	DONE	retro: no artefact contract was recorded
 P1003	DONE	retro: no artefact contract was recorded
 P1004	DONE	retro: no artefact contract was recorded
 P1005	DONE_NEG	retro: no artefact contract was recorded
-P1006	DONE	ref-untouched: the round's own commit never touched engine/src/kernels/cuda/qsa_decode_attn.cu
 P1007	DONE	retro: no artefact contract was recorded
 P1008	DONE	retro: no artefact contract was recorded
 P1009	DONE	retro: no artefact contract was recorded
@@ -1066,25 +1042,17 @@ P1306	DONE	retro: no artefact contract was recorded
 P1307	DONE	retro: no artefact contract was recorded
 P1309	DONE	retro: no artefact contract was recorded
 P1313	DONE_NEG	retro: no artefact contract was recorded
-P1314	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
-P1315	DONE_NEG	ref-untouched: the round's own commit never touched engine/include/strata/spec/window_rule.hpp
 P1310	DONE	retro: no artefact contract was recorded
 P1311	DONE	retro: no artefact contract was recorded
 P1312	DONE	retro: no artefact contract was recorded
-P1316	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
 C100	DONE	retro: no artefact contract was recorded
 C101	DONE	retro: no artefact contract was recorded
-P1317	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/prefill/prefill.cpp
 C102	DONE	retro: no artefact contract was recorded
-P1318	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/prefill/prefill.cpp
 C103	DONE	retro: no artefact contract was recorded
 C104	DONE	retro: no artefact contract was recorded
 C105	DONE	retro: no artefact contract was recorded
 C106	DONE	retro: no artefact contract was recorded
 C107	DONE	retro: no artefact contract was recorded
-P1319	DONE	ref-untouched: the round's own commit never touched engine/src/prefill/prefill.cpp
-C108	DONE	ref-untouched: the round's own commit never touched engine/src/core/nv_defaults.cpp
-P1403	DONE	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
 P1404	DONE	retro: no artefact contract was recorded
 P1405	DONE_NEG	retro: no artefact contract was recorded
 P1407	DONE	retro: no artefact contract was recorded
@@ -1093,8 +1061,6 @@ P1409	DONE	retro: no artefact contract was recorded
 C202	DONE	retro: no artefact contract was recorded
 P1410	DONE	retro: no artefact contract was recorded
 P1411	DONE_NEG	retro: no artefact contract was recorded
-P1412	DONE	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
-P1413	DONE	ref-untouched: the round's own commit never touched terminal/serve/server.py
 P1414	DONE	retro: no artefact contract was recorded
 P1415	DONE_NEG	retro: no artefact contract was recorded
 P1416	DONE	retro: no artefact contract was recorded
@@ -1102,13 +1068,8 @@ C203	DONE	retro: no artefact contract was recorded
 P1417	DONE_NEG	retro: no artefact contract was recorded
 P1418	DONE	retro: no artefact contract was recorded
 P1419	DONE	retro: no artefact contract was recorded
-P1420	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
-P1421	DONE	ref-untouched: the round's own commit never touched terminal/strata_control/drafting.py
 P1422	DONE_NEG	retro: no artefact contract was recorded
 P1423	DONE	retro: no artefact contract was recorded
-P1424	DONE_NEG	ref-untouched: the round's own commit never touched docs/BATCHING.md
-C204	DONE	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
-P1425	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/prefill/rocblas_tuning.hpp
 P1426	DONE_NEG	retro: no artefact contract was recorded
 P1428	DONE	retro: no artefact contract was recorded
 C205	DONE	retro: no artefact contract was recorded
@@ -1120,38 +1081,22 @@ P1327	DONE	retro: no artefact contract was recorded
 P1328	DONE	retro: no artefact contract was recorded
 P1329	DONE_NEG	retro: no artefact contract was recorded
 C111	DONE	retro: no artefact contract was recorded
-P1330	DONE	ref-untouched: the round's own commit never touched engine/src/prefill/gdn_chunk.cu
 C112	DONE	retro: no artefact contract was recorded
 P1331	DONE	retro: no artefact contract was recorded
 C113	DONE	retro: no artefact contract was recorded
 P1332	DONE	retro: no artefact contract was recorded
 C114	DONE	retro: no artefact contract was recorded
-P1367	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/prefill/moe_mmq.cu
+P1367	DONE_NEG	evidence-lost: DONE_NEG kept: W1296 b12830->b12897 GitHub API query result never committed
 P1368	DONE_NEG	retro: no artefact contract was recorded
 C115	DONE	retro: no artefact contract was recorded
-C116	DONE	ref-untouched: the round's own commit never touched tools/check_vendored.py
 P1329B	DONE_NEG	retro: no artefact contract was recorded
-P1369	DONE	ref-untouched: the round's own commit never touched engine/src/inkling2/CMakeLists.txt
-P1337	DONE	ref-untouched: the round's own commit never touched ci/build.sh
-C117	DONE	ref-untouched: the round's own commit never touched engine/src/prefill/moe_mmq.cu
-C118	DONE	ref-untouched: the round's own commit never touched engine/cmake/strata_gpu_engine.cmake
-P1340	DONE	ref-untouched: the round's own commit never touched engine/cmake/strata_gpu_engine.cmake
-P1370	DONE	ref-untouched: the round's own commit never touched engine/cmake/strata_gpu_engine.cmake
-P1371	DONE	ref-untouched: the round's own commit never touched engine/cmake/backends/cuda.cmake
 P1342	DONE	retro: no artefact contract was recorded
 C119	DONE	retro: no artefact contract was recorded
-P1344	DONE	ref-untouched: the round's own commit never touched engine/src/kernels/pf_wmma_parity.cpp
-P1345	DONE	ref-untouched: the round's own commit never touched engine/cmake/strata_gpu_engine.cmake
-P1348	DONE	ref-untouched: the round's own commit never touched ci/bench.py
-P1349	DONE	ref-untouched: the round's own commit never touched ci/prefill_probe.py
 P1350	DONE	retro: no artefact contract was recorded
 C120	DONE	retro: no artefact contract was recorded
-P1351	DONE	ref-untouched: the round's own commit never touched ci/bench.py
-P1352	DONE	ref-untouched: the round's own commit never touched ci/prefill_scale.py
 P1353	DONE	retro: no artefact contract was recorded
 P1354	DONE	retro: no artefact contract was recorded
 P1355	DONE	retro: no artefact contract was recorded
-P1356	DONE	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
 P1358	DONE	retro: no artefact contract was recorded
 P1359	DONE	retro: no artefact contract was recorded
 P1362	DONE	retro: no artefact contract was recorded
@@ -1163,28 +1108,16 @@ P1449	DONE	retro: no artefact contract was recorded
 P1450	DONE	retro: no artefact contract was recorded
 P1451	DONE	retro: no artefact contract was recorded
 P1457	DONE	retro: no artefact contract was recorded
-P1474	DONE	ref-untouched: the round's own commit never touched docs/BRANCHES.md
-P1475	DONE	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
-P1476	DONE	ref-untouched: the round's own commit never touched engine/src/kernels/cuda/verify_kernels.cu
 P1477	DONE	retro: no artefact contract was recorded
-P1478	DONE	ref-untouched: the round's own commit never touched ci/lcpp_picks/PIN.toml
-P1482	DONE_NEG	ref-untouched: the round's own commit never touched engine/include/strata/sycl_compat/cuda_runtime.h
-P1483	DONE_NEG	ref-untouched: the round's own commit never touched ci/rebase_oracle.py
+P1482	DONE_NEG	evidence-lost: DONE_NEG kept: W1325 'SYCL port pre-dates 0.2.29' conclusion never committed (no sycl_compat mention in docs)
 P1484	DONE_NEG	retro: no artefact contract was recorded
 P1487	DONE	retro: no artefact contract was recorded
 P1492	DONE_NEG	retro: no artefact contract was recorded
 P1496	DONE	retro: no artefact contract was recorded
 P1503	DONE_NEG	retro: no artefact contract was recorded
 P1511	DONE	retro: no artefact contract was recorded
-P1512	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/quant/x86/dot_avx2.cpp
 P1513	DONE	retro: no artefact contract was recorded
-P1515	DONE	ref-untouched: the round's own commit never touched docs/DETAILS.md
 P1519	DONE_NEG	retro: no artefact contract was recorded
-P1520	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
-P1522	DONE_NEG	ref-untouched: the round's own commit never touched engine/src/core/dflash2.cpp
-P1523	DONE	ref-untouched: the round's own commit never touched engine/src/program/generate.cpp
-P1526	DONE	ref-untouched: the round's own commit never touched engine/src/prefill/mmq_nvfp4_w4a4.cu
-P1527	DONE	ref-untouched: the round's own commit never touched engine/src/prefill/ggml_cuda_host.cu
 W1332	DONE	retro: no artefact contract was recorded
 W1333	DONE	retro: no artefact contract was recorded
 W1334	DONE	retro: no artefact contract was recorded
@@ -1201,5 +1134,4 @@ P1537	DONE_NEG	retro: no artefact contract was recorded
 P1546	DONE	retro: no artefact contract was recorded
 P1549	DONE	retro: no artefact contract was recorded
 P1554	DONE	retro: no artefact contract was recorded
-W1352-A	DONE	ref-untouched: the round's own commit never touched docs/BRANCHES.md
 W1352-B	DONE	retro: no artefact contract was recorded

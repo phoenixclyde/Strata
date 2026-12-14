@@ -1,0 +1,69 @@
+id	block	predicate	why
+C108	度量更正	grep:engine/src/core/nv_defaults.cpp::reads its prompt on	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/core/nv_defaults.cpp::reads its prompt on
+C116	交付门	grep:ci/report_lint.py::ids = re.findall(r"[RPG]\d+", q)	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/report_lint.py::ids = re.findall(r"[RPG]\d+", q)
+C117	度量更正	grep:w1297/run4.sh::ggml.h blob	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:w1297/run4.sh::ggml.h blob
+C118	交付门	grep:engine/cmake/strata_gpu_engine.cmake::which let gfx906 through	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/cmake/strata_gpu_engine.cmake::which let gfx906 through
+C204	度量更正	grep:docs/DOWNSTREAM.md::min_prompt 4096	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/DOWNSTREAM.md::min_prompt 4096
+P1006	B5本机缺口	grep:engine/src/kernels/cuda/qsa_decode_attn.cu::qflip ^ 4	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/kernels/cuda/qsa_decode_attn.cu::qflip ^ 4
+P1314	B5本机缺口	grep:w1279/drafter.py::W1279f	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:w1279/drafter.py::W1279f
+P1315	B5本机缺口	grep:engine/include/strata/spec/window_rule.hpp::in.draft_conf > 0.0	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/include/strata/spec/window_rule.hpp::in.draft_conf > 0.0
+P1316	B5本机缺口	grep:engine/include/strata/spec/draft_policy.hpp::void set_robust(bool on)	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/include/strata/spec/draft_policy.hpp::void set_robust(bool on)
+P1317	B5本机缺口	grep:engine/src/prefill/prefill.cpp::and P1317	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/prefill/prefill.cpp::and P1317
+P1318	B5本机缺口	grep:engine/src/prefill/prefill.cpp::const int64_t planned_C = forced > 0 ? 0 : plan_chunk(n);	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/prefill/prefill.cpp::const int64_t planned_C = forced > 0 ? 0 : plan_chunk(n);
+P1319	B5本机缺口	grep:engine/src/prefill/prefill.cpp::W1283/P1319	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/prefill/prefill.cpp::W1283/P1319
+P1330	B8工程	grep:engine/src/prefill/gdn_chunk.cu::66,048 B	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/prefill/gdn_chunk.cu::66,048 B
+P1337	B8工程	grep:w1297/build4/ninja.log::[191/191] Linking HIP executable strata	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:w1297/build4/ninja.log::[191/191] Linking HIP executable strata
+P1340	B8工程	grep:engine/cmake/strata_gpu_engine.cmake::target_link_libraries(strata-load PRIVATE strata_core strata_kernels strata_kernels_cpu)	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/cmake/strata_gpu_engine.cmake::target_link_libraries(strata-load PRIVATE strata_core strata_kernels strata_kernels_cpu)
+P1344	交付门	grep:engine/src/kernels/pf_wmma_parity.cpp::not launched on this card (no coverage)	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/kernels/pf_wmma_parity.cpp::not launched on this card (no coverage)
+P1345	交付门	grep:engine/cmake/strata_gpu_engine.cmake::hence CUDA lane only	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/cmake/strata_gpu_engine.cmake::hence CUDA lane only
+P1348	B8工程	grep:w1300/A_bench.txt::tok/s: median 84.02	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:w1300/A_bench.txt::tok/s: median 84.02
+P1349	度量更正	grep:w1300/A_prefill.txt::18651	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:w1300/A_prefill.txt::18651
+P1351	交付门	grep:ci/bench.py::STRATA_CFG	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/bench.py::STRATA_CFG
+P1352	度量更正	grep:ci/prefill_scale.py::cache_n	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/prefill_scale.py::cache_n
+P1356	度量更正	grep:engine/src/program/generate.cpp::const double prompt_ms = std::chrono::duration<double, std::milli>(Clock::now() - r0).count();	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/program/generate.cpp::const double prompt_ms = std::chrono::duration<double, std::milli>(Clock::now() - r0).count();
+P1369	B8工程	grep:engine/src/inkling2/CMakeLists.txt::W1297/P1247	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/inkling2/CMakeLists.txt::W1297/P1247
+P1370	B8工程	grep:engine/cmake/strata_gpu_engine.cmake::target_link_libraries(strata_core PUBLIC strata_plan strata_warnings strata_kernels_cpu	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/cmake/strata_gpu_engine.cmake::target_link_libraries(strata_core PUBLIC strata_plan strata_warnings strata_kernels_cpu
+P1371	B8工程	grep:engine/cmake/backends/cuda.cmake::W1298/P1339	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/cmake/backends/cuda.cmake::W1298/P1339
+P1403	B8工程	grep:engine/src/program/generate.cpp::Decode about 3%% slower	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/program/generate.cpp::Decode about 3%% slower
+P1412	B6判定探针	grep:docs/BRANCHES.md::950 ms 的真身	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/BRANCHES.md::950 ms 的真身
+P1413	B6判定探针	grep:terminal/serve/server.py::parallel requests:	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:terminal/serve/server.py::parallel requests:
+P1420	B1参数轴	grep:engine/src/program/generate.cpp::int64_t mtp_window = 32768;	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/program/generate.cpp::int64_t mtp_window = 32768;
+P1421	B1参数轴	grep:terminal/strata_control/drafting.py::CONF_STEPS = ((12000, 0.35), (7500, 0.5), (3000, 0.7), (0, 0.8))	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:terminal/strata_control/drafting.py::CONF_STEPS = ((12000, 0.35), (7500, 0.5), (3000, 0.7), (0, 0.8))
+P1424	B1参数轴	grep:docs/DOWNSTREAM.md::26.02	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/DOWNSTREAM.md::26.02
+P1425	B1参数轴	grep:docs/BRANCHES.md::外推 T=16384	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/BRANCHES.md::外推 T=16384
+P1474	B10环境与版本	grep:docs/BRANCHES.md::W1322：主线 rebase 到上游 0.2.29	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/BRANCHES.md::W1322：主线 rebase 到上游 0.2.29
+P1475	B10环境与版本	grep:docs/BRANCHES.md::git merge-tree --write-tree backup/pre-w1322 upstream/main	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/BRANCHES.md::git merge-tree --write-tree backup/pre-w1322 upstream/main
+P1476	B10环境与版本	grep:engine/src/kernels/cuda/verify_kernels.cu::W1322c: was !__HIPCC__	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/kernels/cuda/verify_kernels.cu::W1322c: was !__HIPCC__
+P1478	B10环境与版本	grep:ci/lcpp_picks/PIN.toml::b13085	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/lcpp_picks/PIN.toml::b13085
+P1483	B10环境与版本	grep:ci/rebase_oracle.py::reverted wholesale	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/rebase_oracle.py::reverted wholesale
+P1512	B8工程	grep:engine/src/quant/x86/dot_avx2.cpp::dot_{q8_0_q8_0, q4_K_q8_K, iq4_xs_q8_K}_x4_avx2	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/quant/x86/dot_avx2.cpp::dot_{q8_0_q8_0, q4_K_q8_K, iq4_xs_q8_K}_x4_avx2
+P1515	B1参数轴	grep:docs/DETAILS.md::STRATA_ADAPT_OVERLAP=1	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/DETAILS.md::STRATA_ADAPT_OVERLAP=1
+P1520	B1参数轴	grep:deploy/albus/w1329/ab_lookup2.json::lookup-max-t 12	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:deploy/albus/w1329/ab_lookup2.json::lookup-max-t 12
+P1522	B1参数轴	grep:deploy/albus/w1328/ab_prio.json::20.2380859375	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:deploy/albus/w1328/ab_prio.json::20.2380859375
+P1523	B1参数轴	grep:engine/include/strata/core/nv8211.hpp::never takes them	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/include/strata/core/nv8211.hpp::never takes them
+P1526	B8工程	grep:engine/src/prefill/mmq_nvfp4_w4a4.cu::strata_mmq_w4a4	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/prefill/mmq_nvfp4_w4a4.cu::strata_mmq_w4a4
+P1527	B8工程	grep:engine/src/prefill/ggml_cuda_host.cu::ggml_cuda_kernel_can_use_pdl	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/prefill/ggml_cuda_host.cu::ggml_cuda_kernel_can_use_pdl
+P285	B4上游移植	grep:ci/repack_ab/WIDTH_SWEEP.tsv::2.9763	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/repack_ab/WIDTH_SWEEP.tsv::2.9763
+P286	B4上游移植	grep:ci/repack_ab/PORT_STATUS.md::K=640 不是 QK_K=256 的整数倍	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/repack_ab/PORT_STATUS.md::K=640 不是 QK_K=256 的整数倍
+P287	B4上游移植	grep:ci/repack_ab/PORT_STATUS.md::Q5_1 dn **中性**	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/repack_ab/PORT_STATUS.md::Q5_1 dn **中性**
+P298	B8工程	grep:ci/prefill_phases/README.md::phases.py --check	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/prefill_phases/README.md::phases.py --check
+P308	B6判定探针	grep:ci/prefill_phases/kernel_curve.py::the rest is outside	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/prefill_phases/kernel_curve.py::the rest is outside
+P310	B8工程	grep:ci/prefill_phases/kernel_curve.py::EXPECT = {"gu": 1.06, "dn": 1.00}	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/prefill_phases/kernel_curve.py::EXPECT = {"gu": 1.06, "dn": 1.00}
+P312	B6判定探针	grep:ci/repack_ab/GROUP_SWEEP.tsv::0.000434	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/repack_ab/GROUP_SWEEP.tsv::0.000434
+P313	B8工程	grep:ci/prefill_phases/kernel_curve.py::EXPECT_GROUP = 1.27	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/prefill_phases/kernel_curve.py::EXPECT_GROUP = 1.27
+P322	B8工程	grep:ci/cfg_apply.py::compare_arms	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/cfg_apply.py::compare_arms
+P323	B8工程	grep:ci/bundle_budget/bundle.py::claims ADOPT but its measured sum	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/bundle_budget/bundle.py::claims ADOPT but its measured sum
+P324	B4上游移植	grep:ci/bundle_budget/BUNDLE.tsv::GDN-chunk	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/bundle_budget/BUNDLE.tsv::GDN-chunk
+P328	B4上游移植	grep:docs/DOWNSTREAM.md::sdot4;grep:engine/include/strata/kernels/gfx_arch.hpp::v_mfma are not	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/DOWNSTREAM.md::sdot4;grep:engine/include/strata/kernels/gfx_arch.hpp::v_mfma are not
+P337	B8工程	grep:ci/build.sh::COMPILE LINE NOT FOUND	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/build.sh::COMPILE LINE NOT FOUND
+P339	B8工程	grep:ci/bundle_budget/bundle.py::NOT tracked by git (CI cannot see it)	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/bundle_budget/bundle.py::NOT tracked by git (CI cannot see it)
+P344	B8工程	grep:engine/src/prefill/ggml_cuda_host.cu::new_pool_for_device(ggml_backend_cuda_context &, int, int)	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/src/prefill/ggml_cuda_host.cu::new_pool_for_device(ggml_backend_cuda_context &, int, int)
+P365	B8工程	grep:ci/selftest_pin.py::core.bare	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/selftest_pin.py::core.bare
+P370	B8工程	grep:ci/README.md::Allow all actions and reusable workflows	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/README.md::Allow all actions and reusable workflows
+P372	B8工程	grep:ci/release_check.py::SKIP (needs the live box)	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/release_check.py::SKIP (needs the live box)
+P658	B8工程	grep:docs/DOWNSTREAM.md::0307837be	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/DOWNSTREAM.md::0307837be
+P732	B8工程	grep:ci/pipeline.yml::auto_advance_next_stage_including_deploy	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:ci/pipeline.yml::auto_advance_next_stage_including_deploy
+P888	B8工程	grep:docs/KVA.md::no DFlash2 drafter	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:docs/KVA.md::no DFlash2 drafter
+P899	B8工程	grep:engine/include/strata/prefill/kva.hpp::W1172 (P899 route a)	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/include/strata/prefill/kva.hpp::W1172 (P899 route a)
+P955	B10环境与版本	grep:engine/cmake/strata_gpu_engine.cmake::add_executable(strata src/program/generate.cpp)	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:engine/cmake/strata_gpu_engine.cmake::add_executable(strata src/program/generate.cpp)
+W1352-A	CI与治理	grep:.github/workflows/check.yml::cron: '47 4 * * *'	ref-untouched 处置：本轮提交 diff 确实含 ref；grep:.github/workflows/check.yml::cron: '47 4 * * *'
