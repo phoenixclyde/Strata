@@ -74,7 +74,7 @@ fail() { write_partial_row "$*"; printf '\nDEPLOY STOPPED: %s\n' "$*" >&2; exit 
 # W1029: the gate that counts is the one that runs where the change lands.  GitHub Actions
 # must have a completed, successful run for THIS commit; the local round gate is convenience.
 say "0/8 github gate"
-python3 "$HERE/gh_gate.py" --sha "$(git -C "$REPO" rev-parse HEAD)" \
+python3 "$HERE/gh_gate.py" --sha "$(git -C "$REPO" rev-parse HEAD)" --repo-dir "$REPO" \
   || fail "GitHub CI has no green run for HEAD (push it, then: ci/gh_gate.py --wait 300)"
 # Secondary, and deliberately non-fatal: the receiving-end receipt from W1028.  It is a
 # second pair of eyes, not the record of truth (that is the GitHub run above).

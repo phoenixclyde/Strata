@@ -197,13 +197,18 @@ def main():
     ap.add_argument("--no-ancestor-chain", action="store_true",
                     help="turn off the non-engine-descendant leg (old behaviour: this sha must have a run)")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--repo-dir", default=None,
+                    help="P1635: the checkout to ask for HEAD/branch.  deploy.sh runs this from the "
+                         "ci/ mirror on 166, where ROOT is not a repository, so the ancestor leg "
+                         "reported \"detached HEAD: no branch\" instead of the branch it was on")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
 
     if a.self_test:
         return self_test()
 
-    sha = a.sha or head_sha(ROOT)
+    root = a.repo_dir or ROOT
+    sha = a.sha or head_sha(root)
     if not sha:
         print("GH_GATE: FAIL (no sha, not a git tree?)")
         return 8
@@ -246,7 +251,7 @@ def main():
         else:
             if time.time() >= deadline:
                 if not a.no_ancestor_chain:
-                    got, why = ancestor_chain(a.repo, a.workflow, sha, tok, head_branch(ROOT), ROOT)
+                    got, why = ancestor_chain(a.repo, a.workflow, sha, tok, head_branch(root), root)
                     if got is not None:
                         green, run, changed = got
                         hits = engine_paths_changed(changed)
