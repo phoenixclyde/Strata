@@ -20,6 +20,7 @@ statement rather than a paragraph:
                                   file has, so every threshold is one notch too lenient (P1613)
     rowid:<relpath>::<id>         a TSV has a row whose `id` column is exactly that value
     round:<W####>::<relpath>      git history has a commit whose subject starts with that round id
+                                  (or ends with it in parentheses, the older "... (W1005)" style)
                                   and which touched that path -- the change the row claims, located
     selftest:<relpath>            python <relpath> --self-test exits 0 and prints PASS
     <p>;<q>                       all of them
@@ -208,7 +209,12 @@ def run_one(pred, roots):  # noqa: D401
             if not lines:
                 continue
             subjects += 1
-            if __import__("re").match(r"^%s\b" % want, lines[0]) and len(lines) > 1:
+            # W1385/P1646: older rounds wrote the id as a suffix, e.g.
+            # "ci: measure the prompt path instead of quoting it (W1005)".  Accept that spelling too,
+            # anchored at the end so "(W1005) again" is not a match.
+            _re = __import__("re")
+            if (_re.match(r"^%s\b" % want, lines[0])
+                    or _re.search(r"\(%s\)\s*$" % want, lines[0])) and len(lines) > 1:
                 hit = True
                 break
         res = (hit, "%s %s %s (%d commits touch it)" % (want, "touched" if hit else "never touched",
@@ -477,6 +483,22 @@ def self_test():
          any("R2 P1" in f for f in audit(ledger([("P1", "DONE", "round:W901::f.txt")]), [repo])[0]))
     case("round: refuses a value that is not a round id",
          any("R3 P1" in f for f in audit(ledger([("P1", "DONE", "round:abc::f.txt")]), [repo])[0]))
+    # W1385/P1646: the old suffix spelling "... (W902)" is the same round; a suffix in the middle
+    # of the subject is not, and a different round still fails.
+    open(os.path.join(repo, "g.txt"), "w").write("y\n")
+    for cmd in (["git", "add", "g.txt"],
+                ["git", "commit", "-qm", "ci: suffix form (W902)"]):
+        subprocess.run(cmd, cwd=repo, env=env, check=True, capture_output=True)
+    open(os.path.join(repo, "h.txt"), "w").write("z\n")
+    for cmd in (["git", "add", "h.txt"],
+                ["git", "commit", "-qm", "ci: middle (W903) is not a suffix"]):
+        subprocess.run(cmd, cwd=repo, env=env, check=True, capture_output=True)
+    case("round: accepts the old suffix spelling (W####) at the end of the subject",
+         audit(ledger([("P1", "DONE", "round:W902::g.txt")]), [repo])[0] == [])
+    case("round: suffix in the middle of the subject is not accepted",
+         any("R2 P1" in f for f in audit(ledger([("P1", "DONE", "round:W903::h.txt")]), [repo])[0]))
+    case("round: a different suffix round still fails",
+         any("R2 P1" in f for f in audit(ledger([("P1", "DONE", "round:W902::h.txt")]), [repo])[0]))
 
     print("SELFTEST: %d/%d cases pass" % (n[1], n[0]))
     return 0 if n[1] == n[0] else 1

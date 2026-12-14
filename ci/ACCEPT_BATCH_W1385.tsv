@@ -1,0 +1,52 @@
+id	block	predicate	why
+P0a	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::0.0548;grep:deploy/W832_OPT_PLAN_V2.md::0.0527	B1参数轴 W1385 判据：spec-min-p / pcie-frac 同实例重判
+P0b	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::7551 / 22.04 GiB	B1参数轴 W1385 判据：0.1.53 vs 0.1.54n2 同源 A/B
+P1a	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::non-finite logits (#879)	B1参数轴 W1385 判据：gfx1151 十项 mega-arm
+P1b	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::51.75 tok/s	B1参数轴 W1385 判据：--pool-workers 默认 vs 13
+R19	B1参数轴	grep:deploy/W860_BLOCK_AND_REAL_TRAFFIC.md::19 447	B1参数轴 W1385 判据：短档（≤128 token）的固定开销：每 token 19.4 s/1k，是 4–16K 档的 9.5×
+R20	B1参数轴	grep:deploy/W860_BLOCK_AND_REAL_TRAFFIC.md::78.8 / 79.5;grep:deploy/W860_BLOCK_AND_REAL_TRAFFIC.md::77.4 / 76.5	B1参数轴 W1385 判据：长上下文长生成时 MTP 接受率衰减：120K prompt + 4480 gen 时只有 59.9%
+R21	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::683.46	B1参数轴 W1385 判据：hyper-connection read 的 v3 路径（STRATA_GR_V3=1）
+R22	B1参数轴	grep:deploy/W863_R22_DENSE_BYTES.md::4263.24 MiB	B1参数轴 W1385 判据：decode dense GEMV 的每 token 字节数从未核过（原「22–75%」口径作废，见 AUDIT17 P0-1/P0-2）
+R23	B1参数轴	grep:deploy/W863_R23_DEPLOY.md::46.75;grep:deploy/W863_R23_DEPLOY.md::3.96%	B1参数轴 W1385 判据：Q8_0 wave kernel 每波只算 R=1 行，多列时激活载入与 dp4a 不跨行共享（34 字节块 + qs 偏移 2 ⇒ 每 8 字节 4 次 u16 载入）
+R24	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::48.9 vs 49.0 tok/s	B1参数轴 W1385 判据：草稿链长度：--spec-min-p 0.40 是否比 0.70 快
+R25	B1参数轴	grep:deploy/AUDIT19_ROOFLINE_REMEDIATION.md::11.1%;grep:deploy/AUDIT19_ROOFLINE_REMEDIATION.md::6.89	B1参数轴 W1385 判据：HC（hyper-connection）读：6.89 ms 搬 644 MiB = 98 GB/s，只有峰值的 14%
+R27	B1参数轴	grep:deploy/AUDIT19_ROOFLINE_REMEDIATION.md::176 blocks	B1参数轴 W1385 判据：HC 读的并行度：down 176 blocks / up 160 blocks，60 CU ⇒ 占用率 ~37%/~33%
+R28	B1参数轴	grep:deploy/AUDIT19_ROOFLINE_REMEDIATION.md::q8_ld16;grep:deploy/AUDIT19_ROOFLINE_REMEDIATION.md::每条 32 字节负载要发 32 条 2 字节 load	B1参数轴 W1385 判据：HC down 内核用 2 字节标量 load 读 Q8_0 权重（q8_ld16），半个 sector 被浪费
+R29	B1参数轴	grep:deploy/AUDIT19_ROOFLINE_REMEDIATION.md::884 GB/s;grep:deploy/AUDIT19_ROOFLINE_REMEDIATION.md::86.3%	B1参数轴 W1385 判据：这卡的可达读屋顶（所有「占峰值」的分母）
+R30	B1参数轴	grep:deploy/W863_BANDWIDTH_METHODS.md::621 GB/s;grep:deploy/W863_BANDWIDTH_METHODS.md::553	B1参数轴 W1385 判据：native_mmvq 受控并行度：只改 grid、不动 rows/block
+R31	B1参数轴	grep:deploy/W863_R32_R33_PER_BYTE_COST.md::708→98	B1参数轴 W1385 判据：HC 的 load 指令吞吐：32 条 2B load / 32B 负载 → 宽读 + LDS 重排
+R32	B1参数轴	grep:deploy/W863_PARAM_COMBO.md::260 → 458	B1参数轴 W1385 判据：量清融合内核的 5.6×：生产 98 GB/s vs 朴素读 553 GB/s
+R33	B1参数轴	grep:deploy/W863_PARAM_COMBO.md::119 VGPR	B1参数轴 W1385 判据：占用率/寄存器审计：VGPR 数与 waves/SIMD
+R34	B1参数轴	grep:deploy/W863_R32_R33_PER_BYTE_COST.md::sub = lane & 7	B1参数轴 W1385 判据：xs 的 LDS bank 冲突（v mod 32 与 lane 无关）
+R35	B1参数轴	grep:deploy/W863_PARAM_COMBO.md::673	B1参数轴 W1385 判据：HC 的 dp4a（v_dot4_i32_i8）：32 条 FMA → 8 条
+R39	B1参数轴	grep:deploy/W863_PARAM_COMBO.md::只有 2 个真有钱;grep:deploy/W863_PARAM_COMBO.md::generate.cpp:806	B1参数轴 W1385 判据：生产参数组合：16 个参数里只有 2 个真有钱，且 --pcie-frac 不是默认值
+R40	B1参数轴	grep:deploy/W863_PREFILL_TTFT.md::1867/2336	B1参数轴 W1385 判据：prefill 增量前缀复用整段失效（每轮全量重算）
+R38	B1参数轴	grep:deploy/W890_TSUM_AB_CLOSES_R38.md::41.01;grep:deploy/W890_TSUM_AB_CLOSES_R38.md::7.67	B1参数轴 W1385 判据：HC：占用率杠杆实测为负（down −19.5% 但 up +26%，净 +2.8%）；原「2.7×」作废
+R42	B1参数轴	grep:deploy/W870_ITEM1_BLOCKED.md::156.0 / 122.9 / 106.0	B1参数轴 W1385 判据：多轮续写的固定开销：停放已定位；**move-only 形态落地（rest 226→~120 ms）**；异步因 VRAM 门不可行
+R43	B1参数轴	grep:deploy/W879_DECODE_CEILING.md::608.7 GB/s;grep:deploy/W879_DECODE_CEILING.md::238 GB/s	B1参数轴 W1385 判据：decode 窗口长度：`--spec` 阶梯判否；**专家 GEMV 到顶（W879：M 决定，不是带宽）**
+R47	B1参数轴	grep:deploy/W892_EXTERNAL_CROSSCHECK_V6.md::N0b 46.9 / T1b 46.9	B1参数轴 W1385 判据：专家内核 `STRATA_EXPERT_V2K=1`：W824 已三次无差异；W892 初版误重开，V6.1 关闭
+P252	B1参数轴	grep:deploy/W986_PLAN_V3.md::TTFT +3.87%，判否	B1参数轴 W1385 判据：`--pool-tasks` 6（每 GU/Down 阶段批任务数，默认 3）
+P253	B1参数轴	grep:deploy/W986_PLAN_V3.md::0.10/0.20/0.35 无差别（n=10）	B1参数轴 W1385 判据：`--pcie-frac` 双向（0.10 / 0.35 对 0.20）
+P259x	B1参数轴	grep:deploy/params/PARAM_REGISTER.tsv::decode +1.53	B1参数轴 W1385 判据：`pcie_frac_auto`（去 --pcie-frac + STRATA_PCIE_FRAC_DEFAULT=auto）
+P265	B1参数轴	grep:deploy/params/PARAM_REGISTER.tsv::524.45;grep:deploy/params/PARAM_REGISTER.tsv::511.73	B1参数轴 W1385 判据：`--pool-workers 10`（CPU 专家池，默认 20=每物理核一个）
+P472	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::reserve/create/map/setaccess;grep:deploy/W832_OPT_PLAN_V2.md::4096 B	B1参数轴 W1385 判据：gfx906 的 `--kv-grow` 不是硬件不支持，是**编译期假设**：`vmm.cpp:167` 的 `!defined(STRATA_HIP_GFX906)` 把它关掉，而实现里本来就有运行时属性检查
+P473	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::nm -D | grep hipMemAddressReserve	B1参数轴 W1385 判据：同族第四次：补丁「打上了但没编进去」——gfx906 那个 TU **没有 `-DSTRATA_USE_HIP`**，只去掉 gfx906 排除等于没改
+P474	B1参数轴	grep:deploy/params/PARAM_REGISTER.tsv::a85743d7f554159e8ac1e2d432d2e5ea	B1参数轴 W1385 判据：候选 `strata-0.1.57-kvg`：生产源码树 + 一行 VMM 条件，静态证明 VMM 真进链；预期 +746 专家槽（+10.0%），待窗口
+P475	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::FlexInfer;grep:deploy/W832_OPT_PLAN_V2.md::ROCm 6.4.1	B1参数轴 W1385 判据：外部文档说「gfx906 没有 VMM，任何 ROCm 版本都修不了」，与本卡实测相反：那是 ROCm 6.4 时代的结论，我们这套 10.1 自建树上 VMM 与 `hipMemGetInfo` 都正常
+P476	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::kv-resident 4096;grep:deploy/W832_OPT_PLAN_V2.md::+804	B1参数轴 W1385 判据：零代码备选 `--kv-resident`：同一笔显存、不用 VMM、也不用改一行；代价是超出窗口的 K/V 走 pinned RAM（PCIe），作者只承诺「同样 token」，没承诺同样速度
+P477	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::+767;grep:deploy/W832_OPT_PLAN_V2.md::149 MiB	B1参数轴 W1385 判据：kv-grow 的真实代价曲线比「借了就少」轻得多：默认每次请求结束就 trim 回本请求长度（`STRATA_KV_GROW_HOLD` 关），**16K 上下文只占 149 MiB，仍让出 2.24 GiB ≈ +767 槽**；只有 128K 以上才减半
+P478	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::elastic K/V:;grep:deploy/W832_OPT_PLAN_V2.md::kvg.on	B1参数轴 W1385 判据：`kvg.on` 与「弹性 K/V 已开」是**两组**条件：前者为假时 `kvg_ensure` 不增长却返回成功，长请求会踩未映射地址 ⇒ 窗口必须先验一行日志再发长请求
+P482	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::39.76 ms;grep:deploy/W832_OPT_PLAN_V2.md::35.89	B1参数轴 W1385 判据：decode 的真实分解（400 个窗口样本）：verify 90.3%（GPU 69.4% + host 13.6%）、**draft 只占 5.1%**；而 host 里 **CPU 专家占 86% = 全窗 11.7%**（p90 17.11 ms = 43%）⇒ decode 有一
+P484	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::225 µs;grep:deploy/W832_OPT_PLAN_V2.md::2.4×	B1参数轴 W1385 判据：把「missed 专家交给 CPU 算」与「走 PCIe 读」按**本机实测量**对比：CPU 约 190–215 µs/个，PCIe 一个 2.97 MB blob 在 13.2 GB/s 上是 225 µs ⇒ **只差 1.05–1.2×**，不是引擎模型假设的 2.9×；所以改 `
+P485	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::两个中位数相除	B1参数轴 W1385 判据：模型常数 81 µs 与实测 190–215 µs 的 2.3× 缺口是**池的尾延迟**（10 worker × 24.5 个 ⇒ 每窗约 2.5 轮，每轮按最慢 worker 计），不是算力不够——但它已不在可优化路径上，只记不追
+P486	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::3.7%@2.5K	B1参数轴 W1385 判据：A/B 协议的隐形偏差：**同一臂内 pass2 比 pass1 快 3.7%（2.5K）**，与是否重启无关（不重启的 ctl 也是 −3.70%）；16K 无此效应；8K 只在偶发窗口出现 6.65% 的双峰事件
+P487	B1参数轴	grep:deploy/W832_OPT_PLAN_V2.md::109,738	B1参数轴 W1385 判据：逐请求拟合把 CPU 段钉死：`cpu_ms = 95 µs × missed_experts + 2.7 ms`，**R² = 1.000**（342 个请求）；且 miss 数的分布极重尾（p50 222、p90 7102、max 109,738 个/请求）
+P1405	B1参数轴	grep:engine/include/strata/core/tap_plan.hpp::RadixArk Qwen4-35B-A3B-DFlash2 checkpoint and SGLang's DFLASH taps	B1参数轴 W1385 判据：`--draft-tap` 用源码否掉
+P1414	B1参数轴	grep:docs/DOWNSTREAM.md::794 ms;grep:docs/DOWNSTREAM.md::677 ms	B1参数轴 W1385 判据：`STRATA_ROCBLAS_TUNING` 生产漏设，补回后 100-token prefill −14.7%
+P1415	B1参数轴	grep:docs/DOWNSTREAM.md::P512（`ATTN_DP4A`）从 ADOPTED 改成 SUPERSEDED	B1参数轴 W1385 判据：`STRATA_GFX906_ATTN_DP4A` 复测无可测收益，已回滚
+P1417	B1参数轴	grep:docs/DOWNSTREAM.md::1660 / 1735 / 2028 / 2773 / 4732 ms;grep:docs/DOWNSTREAM.md::1693 / 1730 / 2068 / 2806 / 4756 ms	B1参数轴 W1385 判据：四个未登记 env（ADAPT_MID/ATTN_F16D/ATTN_DPP/ROUTE_TAIL_SKIP）移除后无可测影响
+P1419	B1参数轴	grep:docs/DOWNSTREAM.md::5650 ms;grep:docs/DOWNSTREAM.md::7872 ms	B1参数轴 W1385 判据：rocBLAS 表在 4k/6k 的效应：人工配对得 −3.8% / −9.7%
+P1422	B1参数轴	grep:docs/DOWNSTREAM.md::45.29 vs 44.57	B1参数轴 W1385 判据：`--draft-conf` 0.5 vs 0.7 不可判
+P1423	B1参数轴	grep:docs/DOWNSTREAM.md::1.204 / 1.207;grep:docs/DOWNSTREAM.md::1.106 / 1.108	B1参数轴 W1385 判据：prefill chunk 上限有最优：16384；32768 使 GDN recurrence 变二次
+P1426	B1参数轴	grep:docs/DOWNSTREAM.md::19045 / 19088	B1参数轴 W1385 判据：`STRATA_GFX906_ATTN_QUERY_SWIZZLE` 对 prefill 无效
+P1511	B1参数轴	grep:deploy/albus/w1328/df2_vs_mtp.tsv::23.158;grep:deploy/albus/w1328/df2_vs_mtp.tsv::43.20	B1参数轴 W1385 判据：草稿策略三臂：DFlash2（现状）/ MTP / 无草稿，第一次直接对照；config 的 --mtp 在 drafting:auto 下从未加载
