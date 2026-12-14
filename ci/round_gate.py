@@ -154,6 +154,17 @@ def ci():
     else:
         print("  " + acc.stdout.strip().splitlines()[-1])
     print("  ACCEPT_SPEC: SKIP (reads the ledger; run with --status on 166)")
+    # W1378/P1636: the ledger cites evidence under albus/, and `.gitignore:151` has claimed since
+    # W1323 that albus/ is "mirrored to 166 (/home/albus/albus)".  On 2026-12-15 that mirror held
+    # w1321 and w1323 and nothing else, so two predicates (a selftest and a grep) were unreadable
+    # on the host that is supposed to verify them.  Fixtures here; the real mirror in --status.
+    evm = run([PY, str(HERE / "evidence_mirror.py"), "--self-test"])
+    if evm.returncode != 0:
+        fails.append("evidence_mirror --self-test: "
+                     + (evm.stdout + evm.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + evm.stdout.strip().splitlines()[-1])
+    print("  EVIDENCE_MIRROR: SKIP (the ledger's evidence mirror is on the GPU host; run with --status on 166)")
     # W1358/P1583: the runner mirror was only ever refreshed by hand, and `--check` answered rc=2 on the
     # one host that could answer it (no ssh key from albus to itself).  A check that cannot answer is
     # read as a pass by every hook that calls it.  Fixtures here; the real question in --status.
@@ -555,12 +566,25 @@ def status():
         print("  " + ev.stdout.strip().splitlines()[-1])
     # W1358: read the real ledger's accept column on the host that owns it.  Two roots because the ledger
     # lives in deploy/ and the code in the checkout -- a predicate may name either.
+    # W1378/P1636: the third root.  Evidence cited as albus/... lives in the deploy host's mirror
+    # /home/albus/albus, so its root is /home/albus -- NOT dep.parent (/home/albus/strata166),
+    # which is where this used to look, making every albus/ predicate "under no given root".
+    _evroot = os.environ.get("STRATA_EVIDENCE_ROOT", "/home/albus")
     ac = run([PY, str(HERE / "accept_spec.py"), "--ledger", led,
-              "--root", _src, "--root", str(dep.parent)])
+              "--root", _src, "--root", str(dep.parent), "--root", _evroot])
     if ac.returncode != 0:
         fails.append("accept_spec: " + (ac.stdout + ac.stderr).strip().replace("\n", " | ")[-400:])
     else:
         print("  " + [l for l in ac.stdout.strip().splitlines() if l.startswith("ACCEPT:")][-1])
+    # W1378/P1636: existence leg only -- the deploy host holds the mirror, not the source, so it
+    # can say "the cited file is here" and not "and it is the byte that was written".  The compare
+    # leg runs where the evidence is written (Windows): ci/evidence_mirror.py --check / --sync.
+    evc = run([PY, str(HERE / "evidence_mirror.py"), "--ledger", led,
+               "--dest-only", "--dest", _evroot, "--quiet"])
+    if evc.returncode != 0:
+        fails.append("evidence_mirror: " + (evc.stdout + evc.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + evc.stdout.strip().splitlines()[-1])
     mr2 = run([PY, str(HERE / "mirror_refresh.py"), "--check"])
     if mr2.returncode != 0:
         fails.append("mirror_refresh --check: " + (mr2.stdout + mr2.stderr).strip().replace("\n", " | ")[-300:])

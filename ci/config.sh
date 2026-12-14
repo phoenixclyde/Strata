@@ -38,6 +38,10 @@ HEALTH=http://127.0.0.1:8090/health
 CI=/home/albus/strata166/ci
 STATE=$CI/state
 HISTORY=$STATE/prod_history.tsv
+# W1378/P1636: the task ledger (round rows), distinct from HISTORY (production install rows).
+# deploy.sh preflight reads it to assert that every evidence file a closed row cites is
+# present in the deploy host's mirror; PROGRESS names it here so no other file hardcodes it.
+PROGRESS=${PROGRESS:-$(dirname "$CI")/deploy/PROGRESS.tsv}
 BACKUPS=$STATE/backups
 
 # --- gates ---------------------------------------------------------------------

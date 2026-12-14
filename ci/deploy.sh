@@ -88,11 +88,11 @@ python3 "$HERE/gate_receipt.py" --sha "$(git -C "$REPO" rev-parse HEAD)" \
 # 装机前把所有后面要调用的 helper 点一遍，缺一个就在**动任何东西之前**停。
 say "0.5/8 preflight (helpers this run will call)"
 MISSING=""
-for f in deploy_gate.py argface.py gate.py engine_paths.py prov_write.sh mirror_check.py; do
+for f in deploy_gate.py argface.py gate.py engine_paths.py prov_write.sh mirror_check.py evidence_mirror.py; do
   [ -f "$HERE/$f" ] || MISSING="$MISSING $f"
 done
 [ -z "$MISSING" ] || fail "装机前缺 helper：$MISSING —— 它们不在 $HERE；先同步 ci/ 镜像，否则会在换完件、重启完之后才停"
-echo "preflight: 6 helpers present in $HERE"
+echo "preflight: 7 helpers present in $HERE"
 # W1377/P1632：存在还不够，**得是同一份**。166 上的 gate.py 曾落后 8,040 B（缺 P1561 的
 # flag/value 配对），于是两条判据在检出里绿、在部署机上恒红；argface.py 则从来没镜像过。
 # 判据不能有两份实现，镜像也不能靠人记得——所以这里直接比整棵 ci/ 树（CRLF 归一后）。
@@ -110,6 +110,13 @@ else
   [ -z "$MM" ] || fail "部署机的 ci/ 与检出不一致：$MM（CRLF 归一后仍不同）"
   echo "preflight: helper md5 一致（无 mirror_check.py，逐个比）"
 fi
+# W1378/P1636：账本里被当作「做完了」证据的文件，必须在部署机上真的在（/home/albus/albus）。
+# 只在动任何东西之前查一次存在性——比字节的那条腿在写证据的机器（Windows）上跑，
+# 因为 166 上没有源件：它能说「这份文件在这」，不能说「它就是当时写的那份字节」。
+EV_ROOT=${STRATA_EVIDENCE_ROOT:-/home/albus}
+python3 "$HERE/evidence_mirror.py" --ledger "$PROGRESS" --dest-only --dest "$EV_ROOT" --quiet \
+  || fail "账本引用的证据件不在 $EV_ROOT 的镜像里（上面列出的 MISSING）：先跑 ci/evidence_mirror.py --sync（在写证据的机器上）"
+echo "preflight: ledger-cited evidence present under $EV_ROOT"
 
 # ---------------------------------------------------------------- 1 gate
 say "1/7 gate"
