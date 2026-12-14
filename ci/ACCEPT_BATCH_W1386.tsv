@@ -1,0 +1,43 @@
+id	block	predicate	why
+P954	CI与治理	grep:deploy/AUDIT97_W1180.md::46,582,720	CI与治理 W1386 判据：R98 真编译门落地：gpu-gate 内编 strata（160 步 / 3m19s / 46,582,720 B）
+P1442	CI与治理	grep:deploy/albus/w1315/ledger_w1315.py::补 5 个历史轮次的行：W1274/W1275/W1276/W1284/W1319	CI与治理 W1386 判据：补 5 个历史轮次的行：W1274/W1275/W1276/W1284/W1319
+P1046	CI与治理	grep:deploy/AUDIT125_W1209.md::d7271c68	CI与治理 W1386 判据：页面 carrier W1208：doc3 按原文 measured、删「本轮不复核页面」
+P1052	CI与治理	grep:deploy/AUDIT126_W1210.md::7ea928a2;grep:deploy/AUDIT126_W1210.md::6493b9be	CI与治理 W1386 判据：页面两端点重记：doc3/doc2 各按本轮原文 measured；descriptor 拆静态/动态；`d7271c68` 退役
+P942	CI与治理	grep:deploy/AUDIT95_W1178.md::A94-1;grep:deploy/AUDIT94_W1163_W1176.md::5cdbed93e	CI与治理 W1386 判据：AUDIT94 八条发现整改闭环：7 闭 1 转受控只读
+P1440	CI与治理	grep:docs/BRANCHES.md::138 轮	CI与治理 W1386 判据：W1315 五空间普查：同类缺口一次清点（全部机械计数，无估算）
+P1048	CI与治理	grep:deploy/AUDIT125_W1209.md::965/942/899	CI与治理 W1386 判据：六处收死：E1/E2 标静态结构证据 / P309 ≥0.95 语义 / §二残留 / 分母定义 / +5·+6 分账 / ggml 区间
+P963	CI与治理	grep:.github/workflows/gpu-gate.yml::cancel-in-progress	CI与治理 W1386 判据：邮件面复盘点：还有哪些路径会在失败时发信
+P1022	CI与治理	grep:deploy/AUDIT118_W1202.md::version_identity_r53.sh	CI与治理 W1386 判据：version_identity_r53.sh 超时拆因：本地纯读段可跑、远端段（docker/ssh 轮询）超时；六身份人工核只作留痕
+P1546	CI与治理	grep:deploy/albus/w1341/patch_p1546.py::QuarantineEx.db	CI与治理 W1386 判据：火绒反复隔离 tool_flow_e2e.py（签名 TrojanDownloader/Python.NetL）：机理已定位，待机主加信任区
+P1035	CI与治理	grep:deploy/AUDIT123_W1207.md::b6c519f	CI与治理 W1386 判据：流程核定：W1206 五处异常修复是否发生在 FREEZE 后（判「FREEZE 前完成」）+ 回迁方向/起轮 + master 误建留痕核无 force
+P937	CI与治理	grep:deploy/AUDIT95_W1178.md::848/791	CI与治理 W1386 判据：台账 P928/P929 写在同一物理行：P929 从分母消失而门恒绿（P1，已修+加门）
+P1028	CI与治理	grep:deploy/AUDIT121_W1205.md::u-drift	CI与治理 W1386 判据：version_identity 三类拆分：六身份 PASS、u 单列、声明同步单列
+P1030	CI与治理	grep:deploy/AUDIT120_W1204.md::65d36ec9	CI与治理 W1386 判据：AUDIT120 两条 P3 处置 + 支线逐条实测
+P1041	CI与治理	grep:deploy/AUDIT124_W1208.md::S 四主节	CI与治理 W1386 判据：报告归位：四主节（生产/主线/落生产/进度）+ report_lint 结构门
+P1033	CI与治理	grep:deploy/AUDIT122_W1206.md::0 缺件;grep:deploy/AUDIT122_W1206.md::45 件	CI与治理 W1386 判据：治理镜像回迁：本地 `deploy/` 落后 166（3 件内容 + 45 件缺件）+ `plan_lint` A3/E1 修至全绿
+P1050	CI与治理	grep:deploy/AUDIT125_W1209.md::e2508d5c	CI与治理 W1386 判据：页面 carrier：descriptor 取样字段写死（fp 可复算）+ doc2 真采（跨端点 partial diff=0）
+P1059	CI与治理	grep:deploy/AUDIT126_W1210.md::2db62ad7	CI与治理 W1386 判据：页面两端点按本轮 user_doc 分记（doc3=175 组 + Nov22–23；doc2=340 组 + Nov18–20），静态 5 字段 fp 与动态快照 fp 分离
+P1503	CI与治理	grep:albus/w1326/reply_w1326.md::P1503 判 DONE_NEG	CI与治理 W1386 判据：SYCL 端口的 src/core 副本与主 src 漂移：session.cpp 没有 0.2.29 的 deferred-GDN，layer.cpp 行数也不等
+P938	CI与治理	grep:deploy/AUDIT122_W1206.md::3d87de605eba	CI与治理 W1386 判据：§0.1「唯一事实块」重复键 3 组 + 生产四行仍是 W1166 值（P1，已重钉）
+P1037	CI与治理	grep:deploy/AUDIT123_W1207.md::同号后写	CI与治理 W1386 判据：VERDICT 做进 audit_outputs 常设门：补「重复号 / 畸形行 / 未解析行」三条判据 + 自测负例
+P1053	CI与治理	grep:deploy/AUDIT137_W1221.md::FREEZE-RW	CI与治理 W1386 判据：流程账：原子重启 / FREEZE-RW / 实验上限 三个数分开记；FREEZE-RW 定上限 1
+P970	CI与治理	grep:deploy/AUDIT101_W1184.md::队列只许引用	CI与治理 W1386 判据：队列幽灵引用纠正：§0.1 的「R96 rebase 收尾验证」在方案与台账都不存在
+P1067	CI与治理	grep:deploy/AUDIT128_W1212.md::53f9459d	CI与治理 W1386 判据：页面双端点只读复核：4 个 fp 全部可复算 match，Featured 12/12 全不同，新登记「两端点 activity 句柄数不同 ⇒ fp_snapshot 字段集不对称」
+P928	CI与治理	grep:deploy/AUDIT101_W1184.md::P928 该由原行结案	CI与治理 W1386 判据：存量异常（已结）：166 本地 gfx906/mi50 与 GitHub 主线分叉
+P1054	CI与治理	grep:deploy/AUDIT123_W1207.md::b12653	CI与治理 W1386 判据：口径补全：未实测项单列表 / 审计判级入 §四 / llama 两口径回补 / env 19→31 复现命令
+P1026	CI与治理	grep:deploy/AUDIT120_W1204.md::R46_FIRST_CUT	CI与治理 W1386 判据：R46 归类收死 + 计数口径/file:line 回填
+P1496	CI与治理	grep:docs/BRANCHES.md::1.0.157;grep:docs/BRANCHES.md::48097314709	CI与治理 W1386 判据：OPEN：Dependency scan 红 —— OSV / cargo locks 扫描失败（c93f122a7）
+P1492	CI与治理	grep:docs/BRANCHES.md::取 `Used` 那行并轮询 60 s	CI与治理 W1386 判据：DONE_NEG：两次停机窗口被预检自身报废 —— rocm-smi 取错列、bench 配置路径写错目录
+P1025	CI与治理	grep:deploy/AUDIT120_W1204.md::version_identity	CI与治理 W1386 判据：version_identity 远端段超时修复、自动门首次跑完
+P1047	CI与治理	grep:deploy/AUDIT125_W1209.md::九类标签	CI与治理 W1386 判据：四项报告改「全实测口径」：字段表（值+标签+命令+落盘+UTC+复算）+ 未实测项单列表
+P1042	CI与治理	grep:deploy/AUDIT124_W1208.md::plan_single_source	CI与治理 W1386 判据：plan_single_source 判据 4 全量行号锚点扫描（含无 `W832:` 前缀的自指指针）
+P948	CI与治理	grep:deploy/AUDIT96_W1179.md::D1–D5	CI与治理 W1386 判据：rebase 纪律入权威方案 §0.4（D1–D5）
+P1019	CI与治理	grep:deploy/AUDIT116_W1200.md::PENDING_RELOCATE	CI与治理 W1386 判据：AUDIT116/117 连续两轮各 1 P1 的处置留痕（不消则显式记录）
+P1034	CI与治理	grep:deploy/FOUR_ITEM_REPORT_W1205.md::gh-index-443	CI与治理 W1386 判据：页面 carrier 分档：doc3 按本轮原文实测、doc2 carried、跨端点 diff 标 [需补·未确认]
+P1404	CI与治理	grep:docs/BRANCHES.md::47829877699	CI与治理 W1386 判据：D7 六天红的真因：仓库 Actions 被停用（dispatch 全 422，GET permissions 说 enabled、PUT 204 无效）
+P951	CI与治理	grep:deploy/AUDIT96_W1179.md::41684dfa0	CI与治理 W1386 判据：GPU gate 镜像竞态修复：守卫改轮询 300 s，同一提交转绿
+P965	CI与治理	grep:deploy/AUDIT100_W1183.md::tolerable_risk	CI与治理 W1386 判据：glib 告警处置：已发布组合无兼容修复，按 tolerable_risk 驳回并写明重访条件
+P961	CI与治理	grep:deploy/AUDIT99_W1182.md::45008467655	CI与治理 W1386 判据：GPU 门镜像守卫语义修正：包含提交而非等于分支头 + 并发取消
+P1484	CI与治理	grep:docs/BRANCHES.md::autocrlf	CI与治理 W1386 判据：跨机传源码树一律 git archive：Windows clone（autocrlf=true）的工作树打成 tar 会整棵变 CRLF
+P960	CI与治理	grep:deploy/AUDIT99_W1182.md::15 封	CI与治理 W1386 判据：报错邮件溯源：7 天 15 封全是 Actions Run failed，无 Dependabot 邮件
+P1487	CI与治理	grep:docs/BRANCHES.md::b982a26c7	CI与治理 W1386 判据：主线 force-push 落地：origin b982a26c7 -> c93f122a7

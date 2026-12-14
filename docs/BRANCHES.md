@@ -542,3 +542,11 @@ W1370 在追"MI50 上还有谁在做"的时候撞到一个同名仓库，先把�
 | **它的结构性障碍** | 所有 rdna2 内核在 `#if !HY4_CUDA` 里，而 `HY4_CUDA` 由 `__CUDACC__` 决定；它是从 wave32 HIP 车道进的，而我方 gfx906 车道强制 `STRATA_ENABLE_CUDA=ON` 且与 `STRATA_ENABLE_HIP` 互斥（`engine/CMakeLists.txt:103-108`）⇒ 移植等于另立第二套 gfx906 配方，与"单一 gfx906 配方"铁律冲突 |
 | **它反倒帮我们发现什么** | `engine/src/hy4flash/run/hy4_gpu.h:330` 的"无 WMMA 列表"只列 gfx103x，gfx906 于是 `HY4_MMA=1` 而 `HY4_DEV_WMMA=0` ⇒ `mla_attn.hip.cpp:420` 的 `wmma_f16()` 是空操作（`return c`）。我方同样中招，只是 `STRATA_BUILD_HY4` 默认 OFF、生产无该二进制 ⇒ 潜在未武装（台账 P1618） |
 | **归因细节** | 全量归因表（3 PORT / 4 ADAPT / 3 NO + 6 项证据缺口）在 `albus/w1370/KI_GFX906_PORT.md` |
+
+## W1386：三条登记裁定（tag 类型 / 历史 run JSON 的 git_head / 治理归档仓 deploy 副本）
+
+| 项 | 裁定与依据 |
+|---|---|
+| **P1643 发布 tag 类型** | `mi50-0.2.31-r111` 是 lightweight tag（`git cat-file -t` = `commit`，指向 5374f8917；r103/r110/r112 为 `tag`）。**不移动、不重建既有 tag**（规矩），只登记为已知例外；**今后发布 tag 一律 annotated（`git tag -a`）**，与 `docs/DOWNSTREAM.md` 发布配方一致。W1316 把 r92 从 lightweight 改成 annotated 是旧例，不适用于 r111。 |
+| **P1641 历史 run JSON 的 git_head** | W1380 实测 `/home/albus/strata166/ci/state/runs/*.json` 102 条里 30 条 `git_head=db22b7bb3`，是当时 `ci/bench.py` 硬编码旧检出的产物，与实测引擎（exe md5 `f03ca624` / 构建树 `6c294c010`）不符。历史 run JSON 是证据，不重写；引用那 30 条时以 exe md5 + `ENGINE_BUILD_EVIDENCE.tsv` + 侧车 `.prov` 为准，不引用其 git_head。`ci/bench.py` 已改为 `STRATA_REPO` > `host.local.sh` > 规范检出解析（W1380）。 |
+| **P1645 治理归档仓 deploy 副本** | 治理归档仓 deploy 副本是冻结历史副本（最后提交 W1279 `72061d9`：PROGRESS 1515 行 / ROUND_INTEGRITY 85 行）——不是活账本、也不每轮同步；活账本是 166 `deploy/PROGRESS.tsv`（W1386 收口 1669 行）。W1089 已定「治理仓属于历史遗留归档资产，不介入日常开发流程」，本机收尾门不读它；`ci/ledger_check.py` 的 `ARCHIVE_SNAPSHOT.txt` 自报 + `--require-live` 判 C0 是这条裁定的机器形态。 |

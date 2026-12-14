@@ -40,5 +40,6 @@
 | W1383 | CI与治理 | 28（P926/P927/P957/P959/P966/P973/P1017/P1021/P1443/P1497/P1500/P1501/P1506/P1507/P1508/P1509/P1510/P1518/P1530/P1538/P1540/P1541/P1542/P1543/P1556/P1558/P1559/P1578） | `ci/ACCEPT_BATCH_W1383.tsv`；dry-run 28/28 found, bad=0（`albus/w1383/pred_dryrun_166.txt`） | 163→193（含 P1587/P1644 收口） | 1229→1201 |
 | W1384 | ref-untouched 族（跨 B4/B8/B6/B5/B1/B10/交付门/度量更正） | 68（见 `ci/ACCEPT_BATCH_W1384.tsv`） | 逐行核 git 本轮提交 diff（旧式 subject 后缀 (W####) 或无 W 号被 round: 前缀判据误报）；4 行证据已失（P418/P338/P1367/P1482）；dry-run 69 条判据 69/69 ok（`albus/w1384/pred_dryrun_166.txt`） | 193→261（+P1594 收口=262） | 1201→1133 |
 | W1385 | B1参数轴 | 51（见 `ci/ACCEPT_BATCH_W1385.tsv`） | 结果级字面量指向 `deploy/W832_OPT_PLAN_V2.md` / `W86x_*.md` / `AUDIT19_*.md` / `PARAM_REGISTER.tsv` / `docs/DOWNSTREAM.md`；P1c/P264/P489 3 条无独立结果件留在 legacy；dry-run 51/51 rows、74/74 predicates、bad=0（`albus/w1385/pred_dryrun_166.txt`） | 262→314（含 P1646 收口） | 1133→1082 |
+| W1386 | CI与治理 | 42（见 `ci/ACCEPT_BATCH_W1386.tsv`） | 结果级字面量指向 `deploy/AUDIT*.md` / `FOUR_ITEM_REPORT_*.md` / `deploy/albus/w1315、w1326、w1341` 产物 / `docs/BRANCHES.md` / `.github/workflows/gpu-gate.yml`；W1352-B/P932 2 条无独立结果件留在 legacy（新开 P1648）；dry-run 42/42 rows、46/46 predicates、bad=0（`albus/w1386/pred_dryrun_166.txt`） | 314→359（含 P1641/P1643/P1645 收口） | 1082→1040 |
 
-B1参数轴 余 3 条（P1c/P264/P489）、B10 余 61 条、CI与治理 余 44 条仍在 `ACCEPT_LEGACY.tsv`（共 1082 条跨块待补），P1595 保持 OPEN；后续批次按同模板续补。
+B1参数轴 余 3 条（P1c/P264/P489）、B10 余 61 条、CI与治理 余 2 条（W1352-B/P932）仍在 `ACCEPT_LEGACY.tsv`（共 1040 条跨块待补），P1595 保持 OPEN；后续批次按同模板续补。
