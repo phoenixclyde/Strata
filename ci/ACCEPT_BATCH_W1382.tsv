@@ -1,0 +1,28 @@
+id	block	predicate	why
+P1495	B10环境与版本	grep:docs/BRANCHES.md::mi50-u0.2.29-3d23de26-b13085-101	docs/BRANCHES.md records the b13085 image tag mi50-u0.2.29-3d23de26-b13085-101 (W1324 close)
+P1494	B10环境与版本	grep:w1322/build_13085/rc::1eecfa29f3181444b4fb963126d0a27e;grep:albus/w1321/s30_build13085.py::b13032 -> b13085 is 53 upstream commits	W1322 b13085 build output rc md5 1eecfa29 + the build script that records b13032->b13085=53 commits
+P1493	B10环境与版本	grep:albus/w1323/patch_tool.py::--spec T (T >= 2)	patch_tool.py records the spec>=2 / suffix-draft 0 mutual exclusion that made the arm exit 2
+P1491	B10环境与版本	grep:albus/w1323/s07_install.py::/data/bin/strata-0.1.77-w1322-1eecfa29	s07_install.py installs /data/bin/strata-0.1.77-w1322-1eecfa29 and proves exe md5 via /proc
+P1490	B10环境与版本	grep:albus/w1323/s05_ab.py::interleaved A,B,A,B,A,B	s05_ab.py target line: decode ms/tok, 3 runs, interleaved A,B,A,B,A,B
+P1489	B10环境与版本	grep:albus/w1323/s03_verdict.py::full-vocabulary float32 logits	s03_verdict.py docstring: three arms of 20 full-vocabulary float32 logits points
+P908	B10环境与版本	grep:r65/w1172_build_result.txt::BUILD_OK md5=c5f8f0a582ab44f33c3a55df3f477955	r65 build result: BUILD_OK md5=c5f8f0a582ab44f33c3a55df3f477955
+P911	B10环境与版本	grep:deploy/FOUR_ITEM_REPORT_W1172.md::68.0 → 60.7 s;grep:p859/w1172_kva_df2/ab_w1172.json::"delta_pct": -0.16	FOUR_ITEM_REPORT_W1172 68.0 -> 60.7 s and ab_w1172 delta_pct -0.16 (short-request neutrality)
+P1073	B10环境与版本	grep:deploy/AUDIT129_W1213.md::6a6db7ff58c2	AUDIT129 records the live compare rerun with Niko1221 head 6a6db7ff58c2
+P1074	B10环境与版本	grep:deploy/AUDIT129_W1213.md::PID20 strata-host	AUDIT129 PID20 strata-host 31/14/44 three-process env probe
+P1080	B10环境与版本	grep:deploy/AUDIT130_W1214.md::1 可执行 + 43 参数	AUDIT130: argv = 44 fields = 1 executable + 43 arguments
+P1087	B10环境与版本	grep:deploy/AUDIT131_W1215.md::镜像 10 / 容器 10 / config 13 / 进程 31	AUDIT131: env totals/subset side by side (image 10 / container 10 / config 13 / process 31)
+X14	B10环境与版本	grep:deploy/W847_FULL_029_IMAGE.md::7905395d	W847_FULL_029_IMAGE.md records image strata-gfx906:0.2.9 sha256 7905395d
+X13	B10环境与版本	grep:deploy/W846_SERVE_029.md::strata-gfx906:0.2.9s1	W846_SERVE_029.md records image strata-gfx906:0.2.9s1
+X12	B10环境与版本	grep:deploy/AUDIT16_W844_W853.md::0.1.55g	AUDIT16_W844_W853.md records engine /data/bin/strata-0.1.55g
+X15	B10环境与版本	grep:deploy/ROCM_STACK_LEDGER.tsv::7.16.26323-0000000	ROCM_STACK_LEDGER.tsv current row has HIP 7.16.26323-0000000 (ROCm 10.1.0)
+R83	B10环境与版本	grep:deploy/W938_REBASE_AND_CONTAINER.md::5267df6d	W938_REBASE_AND_CONTAINER.md records image strata-gfx906:0.2.10-101 sha256 5267df6d
+R56	B10环境与版本	grep:deploy/AUDIT23_W886_W897_AND_W708_REMAINDER.md::8.975;grep:deploy/AUDIT23_W886_W897_AND_W708_REMAINDER.md::14.079	AUDIT23 records the MMQ vs FP16 A/B: 8.975 s vs 14.079 s
+R48	B10环境与版本	grep:deploy/W892_EXTERNAL_CROSSCHECK_V6.md::1725 MHz	W892_EXTERNAL_CROSSCHECK_V6.md: sclk stays 1725 MHz during decode
+R78	B10环境与版本	grep:deploy/W935_PLE_RAISE_LIMIT_ADOPT.md::5a13c34f	W935_PLE_RAISE_LIMIT_ADOPT.md records adoption of 5a13c34f
+P293	B10环境与版本	grep:deploy/W974_UPSTREAM_090.md::cd959bae	W974_UPSTREAM_090.md records v0.9.0 source cd959bae
+P437	B10环境与版本	grep:deploy/artifact_ledger.tsv::e0a6987f732a401f780f5dad5812812f	artifact_ledger.tsv row strata-0.1.57-k10p md5 e0a6987f732a401f780f5dad5812812f
+P440	B10环境与版本	grep:deploy/artifact_ledger.tsv::d24f8293b575fbcee6c097239d9599cb	artifact_ledger.tsv row strata-0.1.57-b12180 md5 d24f8293b575fbcee6c097239d9599cb
+P533	B10环境与版本	grep:deploy/params/PARAM_REGISTER.tsv::STRATA_HC_DOWN_DP4A	PARAM_REGISTER.tsv P527 STRATA_HC_DOWN_DP4A ADOPTED
+P536	B10环境与版本	grep:deploy/params/PARAM_REGISTER.tsv::STRATA_GFX906_ATTN_LDS_PAD	PARAM_REGISTER.tsv P536 STRATA_GFX906_ATTN_LDS_PAD ADOPTED
+P907	B10环境与版本	grep:engine/include/strata/prefill/kva.hpp::tap_first	kva.hpp decline() carries tap_first (W1172 route a)
+P950	B10环境与版本	grep:deploy/AUDIT96_W1179.md::A95-4	AUDIT96_W1179.md records the A95-4 judgement

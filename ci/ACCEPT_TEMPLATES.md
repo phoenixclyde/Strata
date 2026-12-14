@@ -1,0 +1,41 @@
+# accept 判据模板（P1595；W1382 起）
+
+`ci/accept_spec.py` 的 `accept` 列是「这一行凭什么算做完了」的机器判据；R4 用
+`ci/ACCEPT_FLOOR.tsv` 把它做成只升不降的 ratchet。P1595 处理的是 W1358 开出时
+**1256 条闭合行只有 `NO_ACCEPT`**（`ci/ACCEPT_LEGACY.tsv` 按 id 逐个记账，只能减不能增）。
+
+## 一条合格判据的最低要求
+
+- 只用 `accept_spec` 支持的谓词：`exists` / `grep` / `sha256` / `minrows` / `rowid` /
+  `round` / `selftest`；同一行多条用 `;` 连接，全部成立才算 real。
+- 判据必须指向**该行自己的产物或结果记录**，且取**结果级字面量**：
+  - 制品/版本落地 → 专项台账（`deploy/artifact_ledger.tsv`、`deploy/IMAGE_LEDGER.tsv`、
+    `deploy/ROCM_STACK_LEDGER.tsv`、`deploy/params/PARAM_REGISTER.tsv`）或该轮
+    `deploy/W###_*.md` / `AUDIT###_*.md` 里记录的结果 hash/tag/数值；
+  - 实测/判否 → 该轮证据文件（`albus/w####/*`、`/home/albus/<round>/*`、
+    `deploy/` 专项文档）里的**唯一测量值**（不是泛词）；
+  - 源码改动 → 在源码里 grep 该符号/行为字面量（例：`kva.hpp::tap_first`）。
+- 不接受的写法：引用 `PROGRESS.tsv` 自证；只 grep 一个到处都有的泛词；
+  没有任何结果字面量只写 `exists:`；为了把数涨上去往 `ACCEPT_LEGACY.tsv` 加行；
+  先把 id 从 legacy 删掉再补判据（顺序必须是**先让判据在 166 三根上 dry-run 通过**）。
+- 每批先在一台目标机用 `accept_spec.run_one` 对三根
+  （`pr/strata-fork` / `strata166` / `/home/albus`）dry-run，把 `bad=0` 的输出留档，
+  再改账本；`floor` 升到新的 real 数（不是只 +20）。
+
+## 分块模板
+
+| 块 | 模板（状态） | 示例（W1382/B10） |
+|---|---|---|
+| B10环境与版本 | **已定**：版本/镜像/制品 → 专项账本或该轮结果文档里的 hash/tag；实测/判否 → 该轮证据文件里的唯一测量值；源码 → grep 源码符号 | `grep:deploy/artifact_ledger.tsv::e0a6987f732a401f780f5dad5812812f`；`grep:albus/w1323/s07_install.py::/data/bin/strata-0.1.77-w1322-1eecfa29`；`grep:engine/include/strata/prefill/kva.hpp::tap_first` |
+| CI与治理 | 待做（下一步）：门脚本符号 / `selftest:` / `round:W####::path` | — |
+| B1参数轴 | 待做：`PARAM_REGISTER.tsv` 行或 config 派生 md5 | — |
+| B2数值债 | 待做：先建结论表，再用 `rowid:` / `grep:` 指到表里的行 | — |
+| B8工程 / B6判定探针 | 待做：同上（一次性实测结论 → 结论表 + 行字面量） | — |
+
+## 批次记录（累计 floor）
+
+| batch | block | rows | 处理 | floor 前→后 | legacy 前→后 |
+|---|---|---|---|---|---|
+| W1382 | B10环境与版本 | 27（P1495/P1494/P1493/P1491/P1490/P1489/P908/P911/P1073/P1074/P1080/P1087/X14/X13/X12/X15/R83/R56/R48/R78/P293/P437/P440/P533/P536/P907/P950） | `ci/ACCEPT_BATCH_W1382.tsv`；dry-run 27/27 found（`albus/w1382/pred_dryrun_166.txt`） | 96→162 | 1256→1229 |
+
+B10 剩余 67 条仍在 `ACCEPT_LEGACY.tsv`，P1595 保持 OPEN；后续批次按同模板续补。
