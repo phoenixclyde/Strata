@@ -18,6 +18,7 @@ Exit code 0 on success; the JSON path is printed last.
 import argparse
 import json
 import os
+import shlex
 import statistics
 import subprocess
 import time
@@ -29,6 +30,31 @@ import urllib.request
 # environment, default to whatever the production config currently is.
 CFG = os.environ.get("STRATA_CFG") or "/home/albus/strata166/data/strata-qwen38flash-udq4kxl-v2.json"
 RUNS = "/home/albus/strata166/ci/state/runs"
+
+
+def _bench_repo():
+    """W1380/P1640: the git identity stamped into every run JSON used to come from a
+    hard-coded checkout (/home/albus/strata166/pr/strata-fork) while the deploy path used
+    another (/home/albus/w1376/repo).  The hard-coded one sat at W1359b (db22b7bb3), so
+    runs after W1376 recorded a git_head 257 commits behind the engine they measured.
+    Resolve the same way ci/config.sh does: STRATA_REPO wins, then the host-local
+    override next to this file, then the canonical checkout."""
+    r = os.environ.get("STRATA_REPO")
+    if r:
+        return r
+    hl = os.path.join(os.path.dirname(os.path.abspath(__file__)), "host.local.sh")
+    try:
+        with open(hl, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line.startswith("REPO="):
+                    return line.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return "/home/albus/strata166/pr/strata-fork"
+
+
+REPO = _bench_repo()
 # W1305: two prompt kinds, because the one below flatters the drafter.  "Count from 1 to 40" is a
 # near-deterministic continuation, so the spec chain accepts almost everything (measured 2026-12-07:
 # 4.9-5.3 tokens/window, 86.9 tok/s).  Prose gets 2.6-2.9 tokens/window and ~44 tok/s on the same
@@ -111,10 +137,10 @@ def main():
         "run_id": time.strftime("%Y%m%dT%H%M%S") + "-" + a.label,
         "label": a.label,
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-        "git_head": sh("git -C /home/albus/strata166/pr/strata-fork rev-parse HEAD"),
-        "git_branch": sh("git -C /home/albus/strata166/pr/strata-fork rev-parse --abbrev-ref HEAD"),
-        "git_tag": sh("git -C /home/albus/strata166/pr/strata-fork describe --exact-match --tags HEAD") or None,
-        "dirty": bool(sh("git -C /home/albus/strata166/pr/strata-fork status --porcelain --untracked-files=no")),
+        "git_head": sh("git -C %s rev-parse HEAD" % shlex.quote(REPO)),
+        "git_branch": sh("git -C %s rev-parse --abbrev-ref HEAD" % shlex.quote(REPO)),
+        "git_tag": sh("git -C %s describe --exact-match --tags HEAD" % shlex.quote(REPO)) or None,
+        "dirty": bool(sh("git -C %s status --porcelain --untracked-files=no" % shlex.quote(REPO))),
         "exe": cfg.get("exe"),
         "exe_md5": sh("md5sum %s | cut -d' ' -f1" % cfg.get("exe", "").replace(
             "/data", "/home/albus/strata166/data")),
