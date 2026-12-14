@@ -31,6 +31,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/config.sh"
 
 SRCDIR=$BUILD
+# W1377：STRATA_HISTORY 覆盖账本路径，只用于端到端验证 PARTIAL 行（测试缝，不改变默认行为）
+[ -n "${STRATA_HISTORY:-}" ] && HISTORY=$STRATA_HISTORY
 EXENAME=""
 APPLY=0
 ALLOW_UNTAGGED=0
@@ -46,7 +48,27 @@ while [ $# -gt 0 ]; do
 done
 
 say() { printf '\n=== %s ===\n' "$*"; }
-fail() { printf '\nDEPLOY STOPPED: %s\n' "$*" >&2; exit 1; }
+# W1377/P1633：一旦生产被改过（装件/改 config/重启），失败也必须留一行账本。
+# W1376 实测：第一次 --apply 在 6.5/8 因缺 argface.py 停下，那时二进制已换、config 已改、
+# 容器已重启，账本却还是上一版 —— 生产与账本脱节，直到下一轮的 prov/1 才被
+# "config exe md5 f03ca624 != ledger-last 1eecfa29" 抓出来。发现得太晚。
+# 这一行不是"成功"，是"生产已经变了、这一轮没收口"，所以 health/vram 写 -，weights 列写
+# PARTIAL@<stage> 与原因；成功行由第 7 步照旧写。
+write_partial_row() {
+  [ "${APPLY:-0}" = "1" ] || return 0
+  [ "${MUTATED:-0}" = "1" ] || return 0
+  [ "${PARTIAL_WRITTEN:-0}" = "1" ] && return 0
+  PARTIAL_WRITTEN=1
+  _cfgmd5=$(md5sum "${CFG:-/dev/null}" 2>/dev/null | cut -d' ' -f1)
+  if [ ! -f "${HISTORY:-/dev/null}" ]; then
+    printf 'ts\texe\texe_md5\tcfg_md5\tgit_head\ttag\thealth_s\tvram_used\tweights\n' > "${HISTORY:-/dev/null}" 2>/dev/null
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$(date -Is)" "${EXENAME:-?}" "${NEW_MD5:-?}" "${_cfgmd5:-?}" "${HEAD_SHA:-?}" "${TAG:--}" \
+    "-" "-" "PARTIAL@${STAGE:-unknown}: $*" >> "${HISTORY:-/dev/null}" 2>/dev/null
+  printf 'ledger: partial row written to %s (stage=%s)\n' "${HISTORY:-?}" "${STAGE:-unknown}" >&2
+}
+fail() { write_partial_row "$*"; printf '\nDEPLOY STOPPED: %s\n' "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- 0 github
 # W1029: the gate that counts is the one that runs where the change lands.  GitHub Actions
@@ -66,11 +88,28 @@ python3 "$HERE/gate_receipt.py" --sha "$(git -C "$REPO" rev-parse HEAD)" \
 # 装机前把所有后面要调用的 helper 点一遍，缺一个就在**动任何东西之前**停。
 say "0.5/8 preflight (helpers this run will call)"
 MISSING=""
-for f in deploy_gate.py argface.py gate.py engine_paths.py prov_write.sh; do
+for f in deploy_gate.py argface.py gate.py engine_paths.py prov_write.sh mirror_check.py; do
   [ -f "$HERE/$f" ] || MISSING="$MISSING $f"
 done
 [ -z "$MISSING" ] || fail "装机前缺 helper：$MISSING —— 它们不在 $HERE；先同步 ci/ 镜像，否则会在换完件、重启完之后才停"
-echo "preflight: 5 helpers present in $HERE"
+echo "preflight: 6 helpers present in $HERE"
+# W1377/P1632：存在还不够，**得是同一份**。166 上的 gate.py 曾落后 8,040 B（缺 P1561 的
+# flag/value 配对），于是两条判据在检出里绿、在部署机上恒红；argface.py 则从来没镜像过。
+# 判据不能有两份实现，镜像也不能靠人记得——所以这里直接比整棵 ci/ 树（CRLF 归一后）。
+# 缺 mirror_check.py 时退回逐个比 helper，绝不跳过这一步。
+if [ -f "$HERE/mirror_check.py" ]; then
+  python3 "$HERE/mirror_check.py" --repo "$REPO" --dest "$HERE" --check --quiet \
+    || fail "部署机的 ci/ 与检出不一致（上面列出的 DRIFT/MISSING）：同一条判据会有两个答案，先跑 ci/mirror_check.py --sync"
+else
+  MM=""
+  for f in deploy_gate.py argface.py gate.py engine_paths.py prov_write.sh; do
+    a=$(tr -d '\r' < "$HERE/$f" | md5sum | cut -d' ' -f1)
+    b=$(tr -d '\r' < "$REPO/ci/$f" | md5sum | cut -d' ' -f1)
+    [ "$a" = "$b" ] || MM="$MM $f"
+  done
+  [ -z "$MM" ] || fail "部署机的 ci/ 与检出不一致：$MM（CRLF 归一后仍不同）"
+  echo "preflight: helper md5 一致（无 mirror_check.py，逐个比）"
+fi
 
 # ---------------------------------------------------------------- 1 gate
 say "1/7 gate"
@@ -253,6 +292,10 @@ if [ "$APPLY" = "1" ]; then
     || fail "install of $EXENAME (binary + .prov) failed"
   echo "installed: $(md5sum "$TARGET")"
   echo "sidecar  : $TARGET.prov (head=$(sed -n 's/^head=//p' "$TARGET.prov"))"
+  MUTATED=1; STAGE="4-install"
+  # 测试缝：STRATA_FAIL_AFTER=install 在装件之后立刻走失败路径，用来验证 PARTIAL 账本行真的落地。
+  # 今天装的是同 md5，cp+mv 是原子且字节相同，不重启、不改 config，对生产零影响。
+  [ "${STRATA_FAIL_AFTER:-}" = "install" ] && fail "STRATA_FAIL_AFTER=install（测试缝：验证 PARTIAL 行）"
 else
   echo "[dry-run] cp $NEW $TARGET.new && mv $TARGET.new $TARGET"
   echo "[dry-run] cp $NEW.prov $TARGET.new.prov && mv $TARGET.new.prov $TARGET.prov"
@@ -276,6 +319,7 @@ d["exe"] = "/data/bin/" + name
 json.dump(d, open(p, "w"), indent=2, ensure_ascii=False)
 print("exe:", old, "->", d["exe"])
 PY
+  MUTATED=1; STAGE="5-config"
 else
   echo "[dry-run] backup config, set exe = /data/bin/$EXENAME"
 fi
@@ -287,6 +331,7 @@ echo "weights before: ${W_BEFORE:-<unknown>}"
 T0=$(date +%s)
 if [ "$APPLY" = "1" ]; then
   docker restart "$CONTAINER" >/dev/null 2>&1 || fail "docker restart $CONTAINER failed"
+  MUTATED=1; STAGE="6-restart"
 else
   echo "[dry-run] docker restart $CONTAINER"
   echo
