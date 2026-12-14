@@ -1,0 +1,29 @@
+id	block	predicate	why
+P926	CI与治理	grep:.github/workflows/gpu-gate.yml::Checkout source is canonical	gpu-gate.yml carries the Checkout source is canonical guard step
+P927	CI与治理	grep:.github/workflows/upstream-watch.yml::git log --oneline -n 30 HEAD..upstream/main;grep:.github/workflows/upstream-watch.yml::No pipefail/SIGPIPE traps in this workflow	upstream-watch.yml uses git log -n 30 and the no pipefail/SIGPIPE self-guard; report goes to job summary
+P957	CI与治理	grep:ci/rebase_oracle.py::M = git merge-tree --write-tree A U	rebase_oracle.py header: M = git merge-tree --write-tree A U
+P959	CI与治理	grep:.github/workflows/rebase-oracle.yml::git fetch --tags --force "$upstream" || true	rebase-oracle.yml: fetch tags from origin, fall back to upstream tags when a ref is missing
+P966	CI与治理	grep:.github/workflows/desktop-gate.yml::cargo check --locked --manifest-path app/desktop/src-tauri/Cargo.toml	desktop-gate.yml runs cargo check --locked on app/desktop/src-tauri
+P973	CI与治理	grep:.github/workflows/gpu-gate.yml::paths: ["engine/**", "CMakeLists.txt", ".github/workflows/gpu-gate.yml"]	gpu-gate.yml paths no longer include ci/**
+P1017	CI与治理	grep:deploy/ARTIFACT_MANIFEST.tsv::strata_governance.git@2cfd0bb	ARTIFACT_MANIFEST locate column is bare@commit:path (strata_governance.git@2cfd0bb)
+P1021	CI与治理	grep:deploy/W832_OPT_PLAN_V2.md::4032f06a	W832 doc references PERF_METRIC_SPEC sha 4032f06a
+P1443	CI与治理	minrows:deploy/RELEASE_TAGS.tsv::77	deploy/RELEASE_TAGS.tsv (ls-remote index) has at least the 77 rows it claims
+P1497	CI与治理	round:W1324::ci/mirror_refresh.py	round W1324 touched ci/mirror_refresh.py
+P1500	CI与治理	grep:.github/workflows/gpu-gate.yml::COMPILE_IMAGE: strata-gfx906:mi50-u0.2.29-3d23de26-b13085-101	gpu-gate.yml COMPILE_IMAGE is the production u0.2.29-3d23de26-b13085-101 image
+P1501	CI与治理	grep:.github/workflows/gpu-gate.yml::COMPILE_GGML: /home/ghrunner/llama-b13085	gpu-gate.yml COMPILE_GGML is /home/ghrunner/llama-b13085
+P1506	CI与治理	grep:terminal/data/settings-register.json::STRATA_GFX906_ROUTE_DPP	settings-register.json carries the gfx906 knob STRATA_GFX906_ROUTE_DPP
+P1507	CI与治理	grep:engine/tests/core/nv8211_rule_test.cpp::#include <initializer_list>	nv8211_rule_test.cpp includes <initializer_list> for the range-for
+P1508	CI与治理	grep:app/host/tests/qwen4-card-controls.test.mjs::replace(/\r\n/g, '\n')	qwen4-card-controls.test.mjs normalises CRLF before locating the card block
+P1509	CI与治理	round:W1329::engine/cmake/backends/hip.cmake	round W1329 touched engine/cmake/backends/hip.cmake
+P1510	CI与治理	grep:terminal/tools/mtp_fetch.py::watch.stop.set()	mtp_fetch.py stops its watchdog (watch.stop.set()) so exit 6 no longer fires in the test process
+P1518	CI与治理	grep:ci/report_lint.py::F3b 运行面（argv + 差集）;round:W1328::ci/report_lint.py	report_lint.py has the F3b argv face and W1328 touched it
+P1530	CI与治理	round:W1345::.github/workflows/snapshot.yml	round W1345 touched .github/workflows/snapshot.yml
+P1538	CI与治理	round:W1339::terminal/tools/mtp_fetch.py	round W1339 touched terminal/tools/mtp_fetch.py
+P1540	CI与治理	round:W1339::terminal/tools/test_exit_with_parent.py	round W1339 touched terminal/tools/test_exit_with_parent.py
+P1541	CI与治理	round:W1340::terminal/tools/test_source_nul_bytes.py	round W1340 touched terminal/tools/test_source_nul_bytes.py
+P1542	CI与治理	round:W1341::terminal/tools/test_setup_qwen4_mac.py	round W1341 touched terminal/tools/test_setup_qwen4_mac.py
+P1543	CI与治理	round:W1341::app/host/server/visual-browser.mjs	round W1341 touched app/host/server/visual-browser.mjs
+P1556	CI与治理	round:W1345::.github/workflows/check.yml	round W1345 touched .github/workflows/check.yml
+P1558	CI与治理	grep:.github/workflows/snapshot.yml::{ os: windows-2022, shard: 1, of: 2, timeout_scale: 2 }	snapshot.yml carries the two-shard windows-2022 matrix entries
+P1559	CI与治理	round:W1346::terminal/tests/snapshot/test_config_snapshot.py	round W1346 touched terminal/tests/snapshot/test_config_snapshot.py
+P1578	CI与治理	round:W1353::ci/r26_gguf_moe.py	round W1353 touched ci/r26_gguf_moe.py

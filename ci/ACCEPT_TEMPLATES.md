@@ -27,7 +27,7 @@
 | 块 | 模板（状态） | 示例（W1382/B10） |
 |---|---|---|
 | B10环境与版本 | **已定**：版本/镜像/制品 → 专项账本或该轮结果文档里的 hash/tag；实测/判否 → 该轮证据文件里的唯一测量值；源码 → grep 源码符号 | `grep:deploy/artifact_ledger.tsv::e0a6987f732a401f780f5dad5812812f`；`grep:albus/w1323/s07_install.py::/data/bin/strata-0.1.77-w1322-1eecfa29`；`grep:engine/include/strata/prefill/kva.hpp::tap_first` |
-| CI与治理 | 待做（下一步）：门脚本符号 / `selftest:` / `round:W####::path` | — |
+| CI与治理 | **已定（W1383）**：门脚本/工作流里的结果字面量（`grep:`）或 `round:W####::path`（该轮提交确实改过那个文件）；台账/索引类用 `minrows:` / `grep:` 结果值 | `grep:.github/workflows/gpu-gate.yml::Checkout source is canonical`；`round:W1345::.github/workflows/check.yml`；`minrows:deploy/RELEASE_TAGS.tsv::77` |
 | B1参数轴 | 待做：`PARAM_REGISTER.tsv` 行或 config 派生 md5 | — |
 | B2数值债 | 待做：先建结论表，再用 `rowid:` / `grep:` 指到表里的行 | — |
 | B8工程 / B6判定探针 | 待做：同上（一次性实测结论 → 结论表 + 行字面量） | — |
@@ -37,5 +37,6 @@
 | batch | block | rows | 处理 | floor 前→后 | legacy 前→后 |
 |---|---|---|---|---|---|
 | W1382 | B10环境与版本 | 27（P1495/P1494/P1493/P1491/P1490/P1489/P908/P911/P1073/P1074/P1080/P1087/X14/X13/X12/X15/R83/R56/R48/R78/P293/P437/P440/P533/P536/P907/P950） | `ci/ACCEPT_BATCH_W1382.tsv`；dry-run 27/27 found（`albus/w1382/pred_dryrun_166.txt`） | 96→162 | 1256→1229 |
+| W1383 | CI与治理 | 28（P926/P927/P957/P959/P966/P973/P1017/P1021/P1443/P1497/P1500/P1501/P1506/P1507/P1508/P1509/P1510/P1518/P1530/P1538/P1540/P1541/P1542/P1543/P1556/P1558/P1559/P1578） | `ci/ACCEPT_BATCH_W1383.tsv`；dry-run 28/28 found, bad=0（`albus/w1383/pred_dryrun_166.txt`） | 163→193（含 P1587/P1644 收口） | 1229→1201 |
 
-B10 剩余 67 条仍在 `ACCEPT_LEGACY.tsv`，P1595 保持 OPEN；后续批次按同模板续补。
+B10 剩余 67 条、CI与治理 剩余 45 条仍在 `ACCEPT_LEGACY.tsv`，P1595 保持 OPEN；后续批次按同模板续补。
