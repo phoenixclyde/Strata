@@ -102,6 +102,35 @@ def cited_paths(ledger, prefixes=EVIDENCE_PREFIXES):
     return sorted(out)
 
 
+def ref_paths(ledger, prefixes=EVIDENCE_PREFIXES):
+    """Evidence paths named by the ledger's `ref` column (where the work lives).
+
+    W1379/P1637: ledger_check C4 asks that every ref open in some known root, and on 166 the
+    refs into albus/ failed ("opens in no known root") because the mirror only carried files the
+    accept column cited.  Only paths that EXIST in the checkout are returned: 585 of 597 ref
+    paths are historical and absent everywhere (they are grandfathered in ledger_check's
+    baseline), and asking the deploy host to hold a file nobody has is not a criterion.
+    """
+    rows = [l.rstrip("\n").split("\t") for l in
+            io.open(ledger, encoding="utf-8-sig", errors="replace")
+            if l.strip() and not l.startswith("#")]
+    if not rows:
+        return []
+    head = rows[0]
+    col = head.index("ref") if "ref" in head else (9 if len(head) > 9 else None)
+    if col is None:
+        return []
+    out = set()
+    for r in rows[1:]:
+        if len(r) <= col:
+            continue
+        for tok in re.split(r"[;,\s]+", r[col]):
+            t = tok.strip().rstrip("/")
+            if t and not t.startswith("/") and "\\" not in t and t.split("/")[0] in prefixes:
+                out.add(t)
+    return sorted(out)
+
+
 def compare(local_root, dest_root, rels):
     """[(status, rel, detail)] with status in OK / MISSING / DRIFT / NO_LOCAL.
 
@@ -382,16 +411,22 @@ def main():
         print("EVIDENCE_MIRROR: FAIL no ledger at %s" % a.ledger)
         return 2
     rels = cited_paths(a.ledger, prefixes)
-    if not rels:
+    # W1379/P1637: refs that exist in the checkout join the compare/sync set; absent refs are
+    # history (see ref_paths).  The dest-only leg keeps to the cited set: it has no checkout to
+    # filter by, and ledger_check C4 is the check that owns refs on that host.
+    refs = [r for r in ref_paths(a.ledger, prefixes)
+            if os.path.isfile(os.path.join(a.local, r))]
+    checked = rels if a.dest_only else sorted(set(rels) | set(refs))
+    if not checked:
         print("EVIDENCE_MIRROR: PASS (no evidence path cited by %s)" % a.ledger)
         return 0
 
     if a.dest_only:
-        rows = dest_only(a.dest, rels)
+        rows = dest_only(a.dest, checked)
     else:
         def _cmp():
-            return (compare_remote(a.local, a.dest, rels) if _is_remote(a.dest)
-                    else compare(a.local, a.dest, rels))
+            return (compare_remote(a.local, a.dest, checked) if _is_remote(a.dest)
+                    else compare(a.local, a.dest, checked))
         rows = _cmp()
         if a.sync:
             todo = [rel for st, rel, _ in rows if st in ("MISSING", "DRIFT")]

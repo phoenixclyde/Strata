@@ -15,7 +15,7 @@ ModuleNotFoundError —— **同一道门，在检出差绿的，在部署机上
   --list    只打印清单
 
 白名单（宿主局部，按设计两边不同，永不比较、永不推）：
-  config.sh        每台机器的路径都在这里（REPO/STATE/BIN），它必须不同
+  host.local.sh    每台机器的差异都在这里（W1379：配置拆出去后 config.sh 两边一致，可比）
   state/**         运行期产物（账本、备份、ab/ 窗口）
   __pycache__/**   pyc
   *.bak* / *.log / *.out / *.tmp  备份与日志
@@ -30,7 +30,7 @@ import os
 import shutil
 import sys
 
-ALLOW_EXACT = {"config.sh"}
+ALLOW_EXACT = {"host.local.sh"}
 ALLOW_PREFIX = ("state/", "__pycache__/")
 ALLOW_SUFFIX = (".bak", ".log", ".out", ".tmp", ".pyc")
 
@@ -185,7 +185,8 @@ def self_test():
     def eq(name, got, want):
         cases.append((name, got == want, got, want))
 
-    eq("config.sh 白名单", is_allowed("config.sh"), True)
+    eq("config.sh 不再白名单（W1379 拆出 host.local.sh）", is_allowed("config.sh"), False)
+    eq("host.local.sh 白名单", is_allowed("host.local.sh"), True)
     eq("state 前缀", is_allowed("state/ab/latest.json"), True)
     eq("bak 后缀", is_allowed("gate.py.bak_w1376"), True)
     eq("普通 py 不在白名单", is_allowed("gate.py"), False)
@@ -203,6 +204,7 @@ def self_test():
     io.open(os.path.join(dest, "only_dest.py"), "w").write("y")
     io.open(os.path.join(repo, "ci", "config.sh"), "w").write("REPO=/src")
     io.open(os.path.join(dest, "config.sh"), "w").write("REPO=/home/albus")
+    io.open(os.path.join(dest, "host.local.sh"), "w").write("REPO=/home/albus/w1376/repo")
     io.open(os.path.join(repo, "ci", "lcpp_picks", "PIN.toml"), "w").write("pin")
     io.open(os.path.join(dest, "lcpp_picks", "PIN.toml"), "w").write("pin")
 
@@ -212,16 +214,22 @@ def self_test():
     eq("不同字节判 DRIFT", k.get("drift.py"), "DRIFT")
     eq("只在源判 MISSING", k.get("only_src.py"), "MISSING")
     eq("只在目标判 EXTRA", k.get("only_dest.py"), "EXTRA")
-    eq("config.sh 走白名单（宿主局部，不判漂移）", k.get("config.sh"), "ALLOW")
+    eq("config.sh 现在被比较（宿主差异在 host.local.sh）", k.get("config.sh"), "DRIFT")
+    # host.local.sh 只在部署机存在、不在 git 索引里：compare 只走源清单，所以它的白名单效果
+    # 体现在「不报 EXTRA」，而不是一条 ALLOW 行
+    eq("host.local.sh 不在 EXTRA（白名单）", [r[0] for r in rows if r[1] == "host.local.sh"], [])
     eq("子目录也覆盖", k.get("lcpp_picks/PIN.toml"), "OK")
 
     moved = sync(repo, dest, rows)
-    eq("sync 只推 DRIFT+MISSING", sorted(moved), ["drift.py", "only_src.py"])
+    eq("sync 只推 DRIFT+MISSING（config.sh 现在也算漂移）", sorted(moved),
+       ["config.sh", "drift.py", "only_src.py"])
     rows2 = compare(repo, dest)
     k2 = {rel: kind for kind, rel, _ in rows2}
     eq("sync 后 drift 没了", k2.get("drift.py"), "OK")
     eq("sync 后 missing 没了", k2.get("only_src.py"), "OK")
-    eq("sync 没碰 config.sh", io.open(os.path.join(dest, "config.sh")).read(), "REPO=/home/albus")
+    eq("sync 同步了 config.sh", io.open(os.path.join(dest, "config.sh")).read(), "REPO=/src")
+    eq("sync 没碰 host.local.sh",
+       io.open(os.path.join(dest, "host.local.sh")).read(), "REPO=/home/albus/w1376/repo")
 
     # W1377: 换行风格与内容漂移必须分开（实测 26 条 DRIFT 里绝大多数只是 CRLF）
     io.open(os.path.join(repo, "ci", "eol.py"), "wb").write(b"a\nb\n")

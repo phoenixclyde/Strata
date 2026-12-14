@@ -3,6 +3,11 @@
 # Nothing else in ci/ may hardcode these -- that is how the old one-off scripts drifted.
 
 # --- repo / build ---------------------------------------------------------------
+# W1379/P1639: host-local values live in ci/host.local.sh (untracked, never mirrored), sourced at
+# the end of this file.  REPO used to be a plain value here, which is why mirror_check had to
+# allowlist config.sh -- and a bulk `scp ci/*` then overwrote 166's REPO (w1376/repo) back to this
+# default, so the dry-run asked GitHub about pr/strata-fork's HEAD at 0/8.  From now on this file
+# is byte-identical on both hosts and the host difference is one visible line in host.local.sh.
 REPO=/home/albus/strata166/pr/strata-fork
 # r15: BUILD must be the directory the CANDIDATE_POINTER points at.  It said r34-2 while the
 # pointer said build-pipeline-r35, so deploy.sh hashed the WRONG binary (631b5c97 = r34-2) and
@@ -72,4 +77,11 @@ fi
 # /…/strata", which reads like a broken build rather than "there is no candidate".  Say it here.
 if [ -n "${BUILD:-}" ] && [ ! -f "$BUILD/strata" ]; then
   echo "WARN(config.sh): BUILD=$BUILD 下没有 strata —— 没有可装的候选；要么显式 BUILD=<这轮构建目录>，要么先走完一次构建（deploy.sh 会停在第 3 步）" >&2
+fi
+
+# --- host-local overrides (W1379/P1639) -----------------------------------------
+# Not tracked, not mirrored, not compared: this is where REPO=/home/albus/w1376/repo and any
+# other per-host path belongs.  Last, so it overrides everything above.
+if [ -f "$_CONFIG_DIR/host.local.sh" ]; then
+  . "$_CONFIG_DIR/host.local.sh"
 fi

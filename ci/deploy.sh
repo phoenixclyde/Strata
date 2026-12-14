@@ -110,6 +110,18 @@ else
   [ -z "$MM" ] || fail "部署机的 ci/ 与检出不一致：$MM（CRLF 归一后仍不同）"
   echo "preflight: helper md5 一致（无 mirror_check.py，逐个比）"
 fi
+# W1379/P1638：mirror_check 只证明「部署机 == 检出」。检出自己若落后于主线 tip，CLEAN 只是
+# 「与旧检出一致」——本轮实测：w1376/repo 停在 d3b3a5034、主线已 9705a2085，mirror_check 照样 CLEAN。
+# W1379/P1639：config.sh 曾经是宿主局部的（REPO 在里头），一份整包 scp 就把它盖回了默认值。
+# 这里先用两条断言把「$REPO 是主线分支上的检出、且等于 origin tip」钉住，报错才能指向真正的原因。
+_PRE_BR=$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+[ "$_PRE_BR" = "gfx906/mi50" ] || fail "config.sh 的 REPO=$REPO 不在 gfx906/mi50（branch=${_PRE_BR:-none}）—— REPO 是宿主局部的：别把仓库里的 config.sh 整份 scp 上来，差异写进 ci/host.local.sh（P1639）"
+_PRE_HEAD=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo "")
+_PRE_TIP=$(git -C "$REPO" ls-remote origin refs/heads/gfx906/mi50 2>/dev/null | awk '{print $1; exit}')
+if [ -n "$_PRE_TIP" ] && [ -n "$_PRE_HEAD" ] && [ "$_PRE_TIP" != "$_PRE_HEAD" ]; then
+  fail "部署机检出 $REPO 停在 ${_PRE_HEAD:0:12}，而 origin 的 gfx906/mi50 已是 ${_PRE_TIP:0:12} —— mirror_check 的 CLEAN 只证明与旧检出一致；先 git fetch + checkout 再跑"
+fi
+echo "preflight: checkout ${_PRE_HEAD:0:12} on gfx906/mi50 at origin tip (${_PRE_TIP:0:12})"
 # W1378/P1636：账本里被当作「做完了」证据的文件，必须在部署机上真的在（/home/albus/albus）。
 # 只在动任何东西之前查一次存在性——比字节的那条腿在写证据的机器（Windows）上跑，
 # 因为 166 上没有源件：它能说「这份文件在这」，不能说「它就是当时写的那份字节」。

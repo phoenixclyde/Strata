@@ -610,6 +610,15 @@ def main():
                     help="run this gate's own fixtures under the repository snapshot, and fail if the "
                          "repository moved: the check that proves every check is read-only (W1362)")
     a = ap.parse_args()
+    if a.status:
+        # W1379/P1637: run from the deploy root's copy of ci/ (the 166 layout: /home/albus/strata166/ci)
+        # and every tool that derives its root from __file__ looks at /home/albus/strata166 -- no
+        # engine/, no .github/, no .git -- so `--status` reported 10 failures of which 6 were only
+        # "this is not the checkout".  The checkout's copy is the same bytes (mirror_check proves it)
+        # but its __file__ is the repository.  Re-exec there when STRATA_REPO names one.
+        want = ROOT / "ci" / "round_gate.py"
+        if want.is_file() and want.resolve() != pathlib.Path(__file__).resolve():
+            os.execv(sys.executable, [sys.executable, str(want)] + sys.argv[1:])
     if a.self_proof:
         hp = HERE / "hook_isolation.py"
         if not hp.is_file():
