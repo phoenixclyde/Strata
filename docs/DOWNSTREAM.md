@@ -1,4 +1,5 @@
 # Downstream: gfx906 / MI50 维护说明
+> **W1381 口径注记**：本件下方「rebase，不 merge」「以 upstream/main 为锚」等是 2026-11 时点的历史方案快照；W1374b 起本树同步上游的实践是 merge 提交（W1363 `56eef88f4`、W1374b `e70ee4cc1`，父提交可复核），操作口径以 `strata-upstream-sync` 技能（W1381 重写）与 `ci/strata-ci watch` 的输出为准。
 > **源码分支纪律（W1079/B1 前置 7）**：唯一源码分支 = `gfx906/mi50`；`ci/**` 只作证据，不得构建。`ci/build.sh`/`ci/deploy.sh` 分支断言非主线即拒（`--allow-non-mainline` 显式豁免并登记）。
 
 本仓是 [Niko1221/Strata](https://github.com/Niko1221/Strata) 的**下游厂商分支**：

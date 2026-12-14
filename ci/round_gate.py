@@ -43,10 +43,12 @@ branch @ 304bd3be · mi50-0.2.10-r32 · 落后 0 / 领先 16 · 上游 ffa80d73 
 ## 三、本次落生产
 改动 0；重启 0 次；停机 0；回滚件同上
 ## 四、进度 + 队列
-196 条 / 已结 120 / 61.2%；主线 168 / 120；死块池 0/28
+196 条；ACCEPT_SPEC: PASS (196 rows, 120 closed)；已结 120；closed/rows = 120/196 = 61.22%；主线 168 / 120；死块池 0/28
 队列：R97 → R96 → R86 → R91 → R95 → R94 → R89 → R46
 """
 BAD = "conclusion only, no four sections"
+# W1381/P1630: old-style percentage without the tool's raw line must be rejected.
+BAD_PCT = GOOD.replace("ACCEPT_SPEC: PASS (196 rows, 120 closed)；", "")
 
 
 # W1361: a git hook runs with GIT_DIR (and friends) exported, and every child this gate starts inherits
@@ -304,12 +306,22 @@ def ci():
                      + (se.stdout + se.stderr).strip().replace("\n", " | ")[-300:])
     else:
         print("  " + se.stdout.strip().splitlines()[-1])
-    for payload, expect, label in ((GOOD, True, "positive"), (BAD, False, "negative")):
+    for payload, expect, label in ((GOOD, True, "positive"), (BAD, False, "negative"),
+                                   (BAD_PCT, False, "negative-pct")):
         ok, last = lint_text(payload, expect)
         if not ok:
             fails.append("report_lint %s self-test did not behave as expected (%s)" % (label, last))
         else:
-            print("  report_lint %-8s self-test ok" % label)
+            print("  report_lint %-12s self-test ok" % label)
+    # W1381/P1629: the upstream-sync skill had been rewritten only in its header; its
+    # commands still said `git rebase`, old paths that do not exist, and a strata-ci that
+    # has no +x on 166.  This self-test pins the checker that keeps the text honest.
+    us = run([PY, str(HERE / "upstream_skill_check.py"), "--self-test"])
+    if us.returncode != 0:
+        fails.append("upstream_skill_check --self-test: "
+                     + (us.stdout + us.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + us.stdout.strip().splitlines()[-1])
     # W1328: the runtime-face gate has to be gated itself, or the next editing round can
     # weaken the token comparison and nothing says so.
     # W1342: pipeline_lint's FG-4 allow keys had been written the wrong way round since D22 (root is

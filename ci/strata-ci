@@ -63,7 +63,14 @@ case "$cmd" in
     ;;
   watch)
     # Is upstream ahead?  Read-only; safe to run any time.
+    # W1381/P1629: this used to print a rebase instruction while the tree's
+    # actual upstream integration has been merge commits (W1363, W1374b).  A tool that prints
+    # the superseded instruction undid the skill rewrite in one line.  It also now names a
+    # shallow clone, whose rev-list counts are the reason the numbers must be cross-checked.
     cd "$REPO" || exit 1
+    case "$(git rev-parse --is-shallow-repository 2>/dev/null || echo unknown)" in
+      true) echo "WARN: shallow clone -- rev-list counts can lie (behind 3528 shows as behind 1); cross-check GitHub API /repos/Niko1221/Strata/tags" ;;
+    esac
     git fetch --quiet upstream --tags 2>/dev/null || echo "WARN: fetch failed (network?)"
     BEHIND=$(git rev-list --count "HEAD..upstream/main" 2>/dev/null || echo "?")
     AHEAD=$(git rev-list --count "upstream/main..HEAD" 2>/dev/null || echo "?")
@@ -75,7 +82,11 @@ case "$cmd" in
       echo "=== new upstream commits ==="
       git --no-pager log --oneline "HEAD..upstream/main" | head -20
       echo
-      echo "rebase:  git rebase upstream/main   (then ci/strata-ci check && build && deploy)"
+      echo "merge (not rebase): anchor on the upstream tag, measure conflicts first"
+      echo "  TAG=vX.Y.Z; SHA=\$(git rev-parse \"\$TAG^{commit}\")"
+      echo "  git merge-tree --write-tree --name-only HEAD \"\$SHA\"   # empty conflict list ->"
+      echo "  git merge --no-ff \"\$SHA\" -m 'W####: mainline carries upstream \$TAG'"
+      echo "  then: bash /home/albus/strata166/ci/strata-ci check && build && deploy"
     fi
     ;;
   *)
