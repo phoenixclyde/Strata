@@ -1,0 +1,197 @@
+id	block	predicate	why
+M1	B6判定探针	grep:deploy/W858_THREE_LINES.md::45.0%	B6判定探针 W1393 判据：R6 roofline 三条（LDS/DPP/dot2）
+R16	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::DSTRATA_PREFILL_MMQ;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_MMQ	B6判定探针 W1393 判据：打开 STRATA_PREFILL_MMQ 的 gfx906 构建门（CMakeLists:145 的 NOT STRATA_ENABLE_HIP）
+R17	B6判定探针	grep:deploy/W857_R17_MMQ_AND_R15.md::12.0%;grep:deploy/W857_R17_MMQ_AND_R15.md::11.8%	B6判定探针 W1393 判据：MMQ 层分布与 dequant 相位语义（一行 banner + 相位复核）
+M6	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::generate.cpp;grep:deploy/W832_OPT_PLAN_V2.md::prefill_auto_max	B6判定探针 W1393 判据：chunk 大小 -> prefill GEMM 算力利用率（T=256 45% vs T>=4096 70%）
+M3	B6判定探针	grep:deploy/W929_M3_K8V8_PREFILL.md::qsa_prompt_attn.cu;grep:deploy/W929_M3_K8V8_PREFILL.md::0.0416	B6判定探针 W1393 判据：k8v8 的 prefill 代价核对（`--kv int8`；K 与 V 都 int8，KV_MODE 1）——零代码，只换一个 CLI 参数
+M4	B6判定探针	grep:deploy/W853_PHASE_PROFILE.md::native_qsa_indexer;grep:deploy/W853_PHASE_PROFILE.md::0.0%	B6判定探针 W1393 判据：native_qsa_indexer 是否 tiled
+M5	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_TIMING;grep:deploy/W832_OPT_PLAN_V2.md::22.2%	B6判定探针 W1393 判据：STRATA_PREFILL_TIMING 分解 TTFT 的 1.2 s
+R14	B6判定探针	grep:deploy/W857_R17_MMQ_AND_R15.md::prefill.cpp;grep:deploy/W857_R17_MMQ_AND_R15.md::gather_native_group	B6判定探针 W1393 判据：dequant 为何走独立 DQ ring 而非融合路径
+R15	B6判定探针	grep:deploy/W858_THREE_LINES.md::0.347;grep:deploy/W858_THREE_LINES.md::0.313	B6判定探针 W1393 判据：wait copy：unpinned blob 改 pinned
+M7	B6判定探针	grep:deploy/W860_BLOCK_AND_REAL_TRAFFIC.md::real_traffic.py;grep:deploy/W832_OPT_PLAN_V2.md::real_traffic.py	B6判定探针 W1393 判据：真实流量基线（5356 条，非构造负载）
+M8	B6判定探针	grep:deploy/W861_DECODE_BANDWIDTH.md::44.6%;grep:deploy/W861_DECODE_BANDWIDTH.md::55.4%	B6判定探针 W1393 判据：真实流量的**时间加权**基线（条数加权会骗人）
+R26	B6判定探针	grep:deploy/W863_R26_EXPERT_BYTES.md::24.9%;grep:deploy/W863_R26_EXPERT_BYTES.md::96.5%	B6判定探针 W1393 判据：专家读的字节（VRAM hits 8.85 + waitB 1.28 + PCIe 0.81 + copy 0.84 = 11.78 ms = 24.9%）
+R36	B6判定探针	grep:deploy/W873_DECODE_WINDOW_BUDGET.md::46.985;grep:deploy/W873_DECODE_WINDOW_BUDGET.md::3.895	B6判定探针 W1393 判据：router + plan + bell：8.29% 成立，但 top-k 只占 11.8%；真靶是 router BF16 GEMV 53.6%
+R37	B6判定探针	grep:deploy/W891_R37_CLOSED_EXPERT_BW.md::tools/derived_check.py;grep:deploy/W891_R37_CLOSED_EXPERT_BW.md::derived_check.py	B6判定探针 W1393 判据：专家读：**实测 411 GB/s（46.4% 屋顶）**，对纯读探针 487 是 0.84×；原「1.65×」作废
+R44	B6判定探针	grep:deploy/W886_PARAM_EVIDENCE_AUDIT.md::deploy/tmp/r44_evidence_chain.py;grep:deploy/W886_PARAM_EVIDENCE_AUDIT.md::r44_evidence_chain.py	B6判定探针 W1393 判据：参数证据链审计（T1）：现役 27 个参数（17 args + 10 env）逐个追到 P 行与最晚证据
+R58	B6判定探针	grep:deploy/W924_R58_MMQ_THREE_SEGMENTS.md::v_mul_lo_u32;grep:deploy/W924_R58_MMQ_THREE_SEGMENTS.md::ds_read_b32	B6判定探针 W1393 判据：MMQ `vec_dot` 的三段拆分计数：解包 / 载入 / 缩放各占多少（ISA 计数 + 逐段消融），先计数再动码
+R59	B6判定探针	grep:deploy/W913_R59_PRECISION_LEDGER.md::e0c6f250;grep:deploy/W913_R59_PRECISION_LEDGER.md::a97f4479	B6判定探针 W1393 判据：精度账：生产 rounding 组合（`GFX906_TUNED` 7 项 + 默认 2 项 + `--kv k8v4`）的**组合** KL / top-1，先测再决定回退顺序
+R61	B6判定探针	grep:deploy/W923_R61_PMC_FAILED.md::ROCPROF_COUNTER_COLLECTION;grep:deploy/W923_R61_PMC_FAILED.md::6.624	B6判定探针 W1393 判据：MMQ 的 **PMC 口径**：用 rocprof 量我们 prefill MMQ 的 VALUBusy / MemUnitStalled / FetchSize / L2 hit，判断我们离 hipfire 的 dp4a 发射墙（48.5%）有多远
+R52	B6判定探针	grep:deploy/W893_KI_VLLM_GFX906_WAVE64.md::THREADS;grep:deploy/W893_KI_VLLM_GFX906_WAVE64.md::DEVLOG	B6判定探针 W1393 判据：wave64 归约与波槽审计——**静态部分已完（P579：wave32 假设证伪 + 4 组 wave64 内核清单）**；剩 ③活跃波槽占比实测 ④块数<2400 波槽清单
+R55	B6判定探针	grep:deploy/W895_PROJECT_INVENTORY_FURNACE.md::qsa_select.cu;grep:deploy/W895_PROJECT_INVENTORY_FURNACE.md::rdna_mmvq.cu	B6判定探针 W1393 判据：波内归约换 DPP（去 ds_bpermute）：我们 101 处 __shfl*、DPP 仅 4 处在 wave32 路径
+R62	B6判定探针	grep:deploy/W909_DP4A_DOT8_EVIDENCE.md::v_dot2_f32_f16;grep:deploy/W909_DP4A_DOT8_EVIDENCE.md::v_dot4_i32_i8	B6判定探针 W1393 判据：gfx906 dot 指令审计：v_dot4_i32_i8 / v_dot8_i32_i4 我们到底有没有（源码 / 二进制 / 硬件三层）
+R64	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::qsa_prompt_attn.cu;grep:deploy/W832_OPT_PLAN_V2.md::0.005	B6判定探针 W1393 判据：attention 的 int8 点积评估：ki 的 `fattn-q8.cuh` 用 `sdot4` 做 Q8-KV 点积（4 MAC/指令），我们 `qsa_prompt_attn`/`qsa_decode_attn` **dp4a=0**、走 `__half2float`+fp32 fma；先量长上下
+R69	B6判定探针	grep:docs/DETAILS.md::0.0032;grep:docs/DETAILS.md::STRATA_PENALTY_PROMPT	B6判定探针 W1393 判据：#4590 penalty 窗口移植（ed76b12f）：重复/频率/存在惩罚改按回复自身 token 计，不再吃 prompt 尾部（我们是 Qwen，症状是新任务重复旧 JSON）
+R70	B6判定探针	grep:deploy/W931_R70_CHUNK_SCAN.md::40.548;grep:deploy/W931_R70_CHUNK_SCAN.md::38.542	B6判定探针 W1393 判据：借 0.2.9「gfx12 chunked 阈值降到 64 token」的调参维度：在 gfx906 上扫 prefill chunk 阈值（现 auto=8192、CPU share 阈值 1024），量 1K/3K/6K 三档 TTFT
+R74	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.002295;grep:deploy/W832_OPT_PLAN_V2.md::0.006704	B6判定探针 W1393 判据：W4A4 精度门——过门（int4 激活量化 QDQ 仿真 KL mean 0.0023 / top-1 100%，P583）
+R87	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_TIMING;grep:deploy/W832_OPT_PLAN_V2.md::prefill.cpp	B6判定探针 W1393 判据：q8_1 激活复用：同一 norm 输出被 q/k/v 与 router+gate/up 重复量化，缓存那份 q8_1（外证 +2.2~2.6%，bit-exact）；先量每请求量化总时间
+P290	B6判定探针	grep:docs/W1003_PORT_DECISION.md::0.955;grep:docs/W1003_PORT_DECISION.md::n_assign	B6判定探针 W1393 判据：repack 的三条判断写死：mx `use_w32` 阈值不可照抄 / 上游两笔融合对 prefill N/A / 性价比排序 3–5 倍
+P291	B6判定探针	grep:deploy/W958_DETERMINISM_CONTROL.md::STRATA_DUMP_FIRST_LOGITS;grep:deploy/W958_DETERMINISM_CONTROL.md::generate.cpp	B6判定探针 W1393 判据：判据改写：两臂 token 序列不可比（W958），验收改为六长度档 + 对金标 KL/top-1
+P294	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::PREFILL_PHASES.tsv	B6判定探针 W1393 判据：2K/8K/16K 相位表实测（同二进制、冷 prompt、每档 n=3）→ `PREFILL_PHASES.tsv`
+P295	B6判定探针	grep:docs/release-notes-0.2.1.md::14.7%;grep:docs/DOWNSTREAM.md::14.7%	B6判定探针 W1393 判据：口径更正：`dequant` 是每 chunk 固定量、`wait copy` 已从 170 降到 37
+P299	B6判定探针	grep:deploy/AUDIT26_W898_W1005.md::AUDIT25;grep:deploy/AUDIT26_W898_W1005.md::AUDIT23	B6判定探针 W1393 判据：未审区间定位：审计索引停在 AUDIT24，AUDIT25 未登记；真未审 = W898/W899 + W986–W1005
+P300	B6判定探针	grep:deploy/AUDIT_INDEX.md::WITHDRAWN;grep:deploy/AUDIT_INDEX.md::AUDIT26	B6判定探针 W1393 判据：W898/W899 审计：口径变更与 R54 判否均已上账、有落点（0 缺陷）
+P305	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::tools/pointer_lint.py;grep:deploy/W832_OPT_PLAN_V2.md::pointer_lint.py	B6判定探针 W1393 判据：残值号必须有人认领：`R15 的残值` 立 R98，写法统一
+P311	B6判定探针	grep:docs/release-notes-0.2.7.md::0.009;grep:docs/NVFP4.md::0.009	B6判定探针 W1393 判据：六长度曲线：gu/down 是平滑曲线而非固定成本（外推 −28%，R²=1.0）
+P314	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::prefill.cpp;grep:deploy/W832_OPT_PLAN_V2.md::CPU_SHARE_MAX	B6判定探针 W1393 判据：源码否掉 CPU_SHARE_MAX 的 A/B：2K 与 16K 同走 stream-all，改它零效果
+P315	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::LAYER_MAJOR;grep:deploy/W832_OPT_PLAN_V2.md::W775delta_W24	B6判定探针 W1393 判据：`host grouping` = 暴露的主机等待（每层约 1.3–1.9 ms），不是 2K 新增成本
+P321	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::arch_defaults.cpp;grep:deploy/W832_OPT_PLAN_V2.md::fused_gr.cu	B6判定探针 W1393 判据：R21 判负：`STRATA_GR_V3=1` 在 HC_Q8=1 下永不启用（源码 + A/B 双证）
+P325	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.0011;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_HC_Q8	B6判定探针 W1393 判据：`STRATA_HC_Q8=0` 在速度上免费（−0.04/+0.17/−0.26%，全在带内）
+P326	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::fused_gr.cu;grep:deploy/W832_OPT_PLAN_V2.md::sm_120	B6判定探针 W1393 判据：v3 真跑也没用：`HC_Q8=0+GR_V3=1` vs `HC_Q8=0` = −0.36/**−0.34**/+0.25%
+P327	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::PREFILL_RING;grep:deploy/W832_OPT_PLAN_V2.md::0.53%	B6判定探针 W1393 判据：R98 实测：ring 384→768 三档一致慢 0.5–0.6%（两条超带）⇒ 越深越慢
+P330	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.0139;grep:deploy/W832_OPT_PLAN_V2.md::quant_quality.py	B6判定探针 W1393 判据：R94 金标不可得：无 `REF.tsv`、无 Q8_0 pack ⇒ 改「相对门」（两臂 LOGPOS，KL≤0.0139 / top-1≥99%）
+P331	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::prefill.cpp;grep:deploy/W832_OPT_PLAN_V2.md::d2h_sync	B6判定探针 W1393 判据：`host grouping` 91 ms 是缓冲复用等待，不是建表也不是拷贝 ⇒ 解法是双缓冲，不是搬线程
+P332	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::4.096;grep:deploy/W832_OPT_PLAN_V2.md::5.489	B6判定探针 W1393 判据：chunk 1024 实测 −20.94% / TTFT +34%：`auto:16384` 的正当性被定量证实
+P333	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::d2h_sync	B6判定探针 W1393 判据：`host grouping` 三模型全否：不是每层 sync、不是拷贝、不随 T 增长 ⇒ 每请求 90–110 ms，归因待 P309
+P347	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::4.096;grep:deploy/W832_OPT_PLAN_V2.md::3.910	B6判定探针 W1393 判据：v0.2.11 引擎首测：prefill@2K +3.7%、@8K +4.6%、decode 噪声内
+P418	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::PREFILL_PHASES.tsv	B6判定探针 W1393 判据：小批 GEMM 的 1.23× 是「每次调用的固定项」，不是每 token 的核内成本
+P426	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::mmq-config-gcn.cuh;grep:deploy/W832_OPT_PLAN_V2.md::llama_3cf0325	B6判定探针 W1393 判据：否掉「Q4_K 的 J≤64 让 MoE 白算」：全量 pick_J 统计 padding 中位数 7.9%，上游表 pin 与新 tag 逐字节相同
+P427	B6判定探针	grep:deploy/W940_DOT4_DOT8_AND_PLAN_GAP.md::vecdotq.cu;grep:deploy/W940_DOT4_DOT8_AND_PLAN_GAP.md::v_dot8_i32_i4	B6判定探针 W1393 判据：更正 P423 的「还有 5.4× 空间」：Q4_K 内环每 4 个 MAC 至少要 3 条 lane 指令，实测等价 5.1 条，剩余上限 1.7×
+P442	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::5e9b81e2;grep:deploy/W832_OPT_PLAN_V2.md::d24f8293	B6判定探针 W1393 判据：k8v4 vs int8 直接换参数实测（同机/同二进制/同 prompt/各 n=6+4）：int8 在 prefill 上 +0.42% @8K、decode −5.6% 不可分，性能零收益，代价 +720 MiB 显存 = −240 专家槽
+P443	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::2.990;grep:deploy/W832_OPT_PLAN_V2.md::0.701	B6判定探针 W1393 判据：更正：「k8v4 比 int8 省 3.8 GiB / 1700 槽」不成立——实测 720.0 MiB / 240 槽，两个独立口径互证
+P446	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::GFX906_ATTN_QUERY_SWIZZLE;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_GFX906_TUNED	B6判定探针 W1393 判据：窗口1 三臂零效果的真因：生产开着 `GFX906_ATTN_QUERY_SWIZZLE`（`STRATA_GFX906_TUNED=1` 的配方），而 W1037 接的 OPT 分支被 `!use_query_swizzle` 挡掉 ⇒ 又是一次「改到死代码」
+P447	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::qsa_decode_attn.cu;grep:deploy/W832_OPT_PLAN_V2.md::SQ_HEADS	B6判定探针 W1393 判据：pa4（OPT 接进 swizzle 分支）实测：**DP4A 让 attn 慢 6.8%/7.35%**、整条 prefill +1.07%/+1.44%；DPP 使 attn −0.76%/−0.47%、整条 +0.10%/+0.14% ⇒ B1/B2 两支均 DONE_NEG
+P448	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_ATTN_OPT_DISPATCH;grep:deploy/W832_OPT_PLAN_V2.md::qsa_decode_attn.cu	B6判定探针 W1393 判据：修掉一个静默正确性洞：`STRATA_ATTN_OPT_DISPATCH` 只有 case 1/2/4，opt=5（DPP|LDS_PAD）时落 `default: break;` 后直接 `return` ⇒ **一个内核都不发、也不报错**
+P449	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::qsa_decode_attn.cu;grep:deploy/W832_OPT_PLAN_V2.md::THREADS	B6判定探针 W1393 判据：DP4A 慢 7% 的机制算清了：每块只有 48/256 线程做量化、每 query 的 3072 个 q 元素被 64 个块各量化一遍；而 dot4 每 8 MAC 只省 3 条指令（2 dot4 + 3 收尾 vs 8 fma）⇒ 净 +20 条/cell
+P450	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::fattn-q8.cuh;grep:deploy/W832_OPT_PLAN_V2.md::nbatch_K	B6判定探针 W1393 判据：对照项目与外证：iacop 的 Q 量化是**全线程 + 一块摊 nbatch_K 个 key + KV 本就是 Q8_0**；skyne98 同卡实测「热循环 QDQ 的 dot4 只有 fp32 的 0.34×、摊薄后才 1.67×」⇒ 我们的写法正落在慢的那一档；即使修好，天花板也只 −3.5%（16
+P451	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::5e9b81e2;grep:deploy/W832_OPT_PLAN_V2.md::0.04130	B6判定探针 W1393 判据：救回来了：查询量化改成 **warp-per-group**（48 组 ÷ 8 warp、每 lane 2 个值、5 次 butterfly）后，DP4A 从 +6.8% 变成 **attn −10.6~−11.3%**、整条 prefill 8K **−1.78%** / 16K **−1.61%**
+P452	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.08%;grep:deploy/W832_OPT_PLAN_V2.md::1.8%	B6判定探针 W1393 判据：量化段从 ~448 条指令降到每组 ~14 条（48 组 ÷ 8 warp = 6 组/warp × (2 载入 + 5 shfl + 2 div+cvt)），且**位相同**：max 与运算顺序无关，d 与每个码都不变
+P453	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::tools/quant_quality.py;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_CPU_SHARE	B6判定探针 W1393 判据：数值门（三臂，k8v4）判 **FAIL**：地板臂 KL 0.00000 / top-1 100%，开关臂 KL **0.04130**（阈值 0.0139）、top-1 **93.55%**（阈值 99%）⇒ DP4A 的 1.8% 是用 6.45 个百分点的 top-1 换的
+P454	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.03798;grep:deploy/W832_OPT_PLAN_V2.md::0.04130	B6判定探针 W1393 判据：数值门 6.45% 的真相：322 个 argmax 改动里 234 个是「第一名掉到第二名」，参考侧判决间隔中位 **0.191 nat**，Δlogp 中位 0.018 ⇒ 扰动恰好落在分岔口，不是答案错
+P455	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.0139;grep:deploy/W832_OPT_PLAN_V2.md::0.001	B6判定探针 W1393 判据：可行救法：把这一层从 int8 换成 **fp16 点积 `v_dot2_f32_f16`** —— 每 8 MAC 仍是 5 条指令（与 int8 同）但 q 误差从 1.3% 降到 0.03%，预计 KL <0.001；工具链已验证可编（CLANG=0）
+P456	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::1ddc4ac9;grep:deploy/W832_OPT_PLAN_V2.md::0.03798	B6判定探针 W1393 判据：fp16 查询 + `v_dot2_f32_f16` 的数值门：top-1 **94.29%** / KL **0.03798** —— 与 int8 的 93.55%/0.04130 几乎相同，**「误差来自 int8 步长」的假设被自己的实验推翻**
+P457	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_GFX906_ATTN_REDUCE12;grep:deploy/W832_OPT_PLAN_V2.md::qsa_decode_attn.cu	B6判定探针 W1393 判据：归约混淆：所有 OPT 臂跑的是 REDUCE12 版内核，而生产跑的不是 —— DP4A / F16D 的数值判决全是「两个改动一起比」
+P458	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::error_structure.py;grep:deploy/W832_OPT_PLAN_V2.md::0.01769	B6判定探针 W1393 判据：两臂误差**共模**：相关 0.70、幅度分布重合 ⇒ 不是位宽舍入，是同一处结构差；据此撤回 P454 的「int8 步长」归因
+P460	B6判定探针	grep:deploy/AUDIT_INDEX.md::STRATA_GFX906_ATTN_REDUCE12;grep:deploy/AUDIT_INDEX.md::0.00000	B6判定探针 W1393 判据：归约判否：`ATTN_REDUCE12=1` 与不设它**逐位相同**（100.00% / KL 0.00000）——12-in-16 打包归约与 12 次 warp_sum 等价
+P461	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.04111;grep:deploy/W832_OPT_PLAN_V2.md::0.00000	B6判定探针 W1393 判据：OPT 路径本身就不等于基线：把分支写成**基线算术**（C16）仍偏 93.97% / KL 0.04111 ⇒ 所有 OPT 开关的数值判决作废
+P462	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.00000;grep:deploy/W832_OPT_PLAN_V2.md::0.041	B6判定探针 W1393 判据：C16 逐位可复现（pa7/pa8 同臂 2250 点 0 变化）⇒ 不是竞态；但设备 `printf` 被 harness 吞掉且拖慢 3× ⇒ 仪器路线作废
+P463	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.041;grep:deploy/W832_OPT_PLAN_V2.md::0.038	B6判定探针 W1393 判据：设备 ISA 打脸「同一段算术」这个前提：`<..,16>` 编成 **7087 条 / 408 个 dwordx2 载入点**，而 `<..,0>` 只有 **886 条 / 1 个**
+P464	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.00000;grep:deploy/W832_OPT_PLAN_V2.md::0.04130	B6判定探针 W1393 判据：判别臂 `ATTN_DPP=1` 逐位相同（100.00% / KL 0.00000）⇒ 漂移只跟「改没改 per-lane 部分和」走，与归约、与实例化无关
+P465	B6判定探针	grep:deploy/W783_GFX906_FA_DEEPDIVE.md::load8_q8;grep:deploy/PORT_PLAN.md::load8_q8	B6判定探针 W1393 判据：独立探针（合成池、1 秒 GPU、不启引擎）：手写读法算出的**分数只差 1.8e-7**（fp32 舍入级）⇒ 读法与末尾乘 scale 无罪
+P467	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.00455;grep:deploy/W832_OPT_PLAN_V2.md::0.0380	B6判定探针 W1393 判据：R103 的 attn 一支结案为「现有数值门不可测」并让位：排队首改成 R104（`--kv-grow`，770+ 槽 ≈ +10%）
+P468	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.04221;grep:deploy/W832_OPT_PLAN_V2.md::0.03544	B6判定探针 W1393 判据：**根因**：四臂**两两** KL 全部 ≈0.04（含 C16 vs D32 = 0.04221、int8 vs fp16 = 0.03544）⇒ 度量测的是模型的混沌放大，不是内核精度
+P469	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::qsa_decode_attn.cu;grep:deploy/W832_OPT_PLAN_V2.md::global_atomic_cmpswap_x2	B6判定探针 W1393 判据：撤回 `P463`：那个「7087 条 / 408 个载入点」是 **pa8 的 printf 版**（fatbin 比 .o 早 1 分钟解出）；pa7 实测 890 条，与基线 886 条同构
+P493	B6判定探针	grep:docs/GDN_CONTRACT.md::BEFORE;grep:deploy/W832_OPT_PLAN_V2.md::BEFORE	B6判定探针 W1393 判据：`elastic K/V` 这一行**不能整文件 grep**：日志 append-only，上一次窗口的旧行会让新检查假通过 ⇒ 必须按行号偏移切片
+R107	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::tools/ci_runs_lint.py;grep:deploy/W832_OPT_PLAN_V2.md::tools/audit_scope.py	B6判定探针 W1393 判据：`AUDIT29`：W1032–W1052 **21 轮连续未审**（阈值 8，已 FAIL）——**已执行**：`deploy/AUDIT29_W1032_W1052.md`
+R108	B6判定探针	grep:deploy/PORT_PLAN.md::qsa_decode_attn.cu;grep:deploy/PORT_PLAN.md::GFX906_OPT_INVENTORY	B6判定探针 W1393 判据：把 dot8 核心接进生产内核（`v_dot8_i32_i4` 目前 0 个调用点），并补齐 max-context 任务级门
+P510	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::ab_attn.json;grep:deploy/W832_OPT_PLAN_V2.md::qq_r103.py	B6判定探针 W1393 判据：自查纠错：本轮初稿把 W1041「四臂去掉 `--kv-grow`」的旧信息套到 W1042，误判「`attn`+DP4A+`--kv-grow` 组合未测」
+P514	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::ee69ebc2;grep:deploy/W832_OPT_PLAN_V2.md::1.000000	B6判定探针 W1393 判据：第一次窗口的 32K 点**取样面失效**：周期重复 ids 让参考分布退化，KL 掉到 1e-8，G2/G3 假 FAIL
+P516	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::qq_r103.py	B6判定探针 W1393 判据：上网核外证后改机理：INT8 量化里注意力 logits 是最敏感层，长度轴必要性更高；G3 的 2× 是工程约定非社区标准
+P518	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::qsa_decode_attn.cu;grep:deploy/W832_OPT_PLAN_V2.md::native_mmvq.cu	B6判定探针 W1393 判据：dot4 硬件/软件现状逐 TU 实测：硬件 8 万余条、软件痕迹 <0.5%、dot8 全树 0 条、fused_gr 真空
+P519	B6判定探针	grep:deploy/PORT_PLAN.md::GFX906_OPT_INVENTORY;grep:deploy/PORT_PLAN.md::v_dot8_i32_i4	B6判定探针 W1393 判据：dot8 该试：外证 2× 吞吐，但队列早有 R91/R74，且需先过 roofline 与 W4A4 离线门
+R110	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::1.483;grep:deploy/W832_OPT_PLAN_V2.md::4.60%	B6判定探针 W1393 判据：k8v4 V 侧 dot8 原型——判否（真实 P/V 误差预算 FAIL，P557）
+P525	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::1.483;grep:deploy/W832_OPT_PLAN_V2.md::6.511	B6判定探针 W1393 判据：k8v4 PV-dot8 首个有效原型：CPU/GPU 对齐，预打包性能上限 1.483×，合成 rel-rms 6.23%；只过可行性，不过质量门
+P581	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::albus/w1056/pv_micro_r116.cu;grep:deploy/W832_OPT_PLAN_V2.md::0.0270	B6判定探针 W1393 判据：R116 微基准判否：同访问面 dot4 三臂全 <1.3x 门——上界（P 预量化）1.264x、诚实臂（含 P 量化）1.022x、V-int8 臂 1.248x
+P583	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_CPU_SHARE;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_DUMP_FIRST_LOGITS	B6判定探针 W1393 判据：R74 W4A4 精度门 PASS：int4 激活量化（QDQ 仿真）4 臂 logits 对拍——KL mean 0.002295 / top-1 100%，max 0.006704 单点记档
+P587	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.962;grep:deploy/W832_OPT_PLAN_V2.md::1.570	B6判定探针 W1393 判据：R91 P2 前置微基准：C_packed（int4 打包+sdot8）1.57×≥1.3× 过门；B_repack（只换指令不改布局）0.96× 判否
+P588	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.002295;grep:deploy/W832_OPT_PLAN_V2.md::0.006704	B6判定探针 W1393 判据：R91-P4 精度门 PASS（均值口径）：组合法——R74 logits KL mean 0.002295/top-1 100% + P1↔a4sim 公式同一 + P3 整数逐位等价
+P901	B6判定探针	grep:deploy/FOUR_ITEM_REPORT_W1171.md::0.013867;grep:deploy/FOUR_ITEM_REPORT_W1171.md::0.04221	B6判定探针 W1393 判据：0.0139 门的数值依据溯源：不是标定值，是 W806 的一次臂间读数；参照实验自身 top-1 92.36% 就过不了该门的 99%
+P902	B6判定探针	grep:deploy/FOUR_ITEM_REPORT_W1171.md::0.000551;grep:deploy/FOUR_ITEM_REPORT_W1171.md::3.0985	B6判定探针 W1393 判据：行业门做法外证：KL/perplexity 只能当压力指标，判决必须走长上下文任务级门；且 opt-in 功能与等价性门分开
+P903	B6判定探针	grep:deploy/FOUR_ITEM_REPORT_W1171.md::KVA_GATE;grep:deploy/FOUR_ITEM_REPORT_W1171.md::cached_tokens	B6判定探针 W1393 判据：KVA_GATE 实测（配对 seed，needle 4 针 × 2 + 长提取 40 条 × 2）：质量非劣、prefill +16.0%
+P904	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::6.6%;grep:deploy/W832_OPT_PLAN_V2.md::9.9%	B6判定探针 W1393 判据：负载分布与 KVA 代价量化：chunk-tail 门槛 34816，真实负载 ≥34816 为 0；全局切 mtp 在短请求上纯亏 decode
+P905	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.018;grep:deploy/W832_OPT_PLAN_V2.md::0.020	B6判定探针 W1393 判据：KVA 采纳判决：不全局采纳；推荐 P899 路 a（DFlash2×KVA 共存，零代价分流），零改动形态仅在长文档场景按需开启
+P940	B6判定探针	grep:deploy/AUDIT94_W1163_W1176.md::698ea73a7a;grep:deploy/AUDIT94_W1163_W1176.md::a30838493c	B6判定探针 W1393 判据：6 个独有提交的行级复核：结论成立，但依据要换成行存活率（P2，已复核）
+P946	B6判定探针	grep:deploy/AUDIT95_W1178.md::ggml-cuda/quantize.cu;grep:deploy/AUDIT95_W1178.md::a1b_quantize.cu	B6判定探针 W1393 判据：q8_1 求和语义漂移判定为死代码（P3）
+P1060	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.0416;grep:deploy/W832_OPT_PLAN_V2.md::0.0704	B6判定探针 W1393 判据：全量复审表落盘：185 条非 DONE 逐条分类（A 正收益被砍 6 / B 非收益待确认 8 / C 真负收益 10 簇 / D 真漏项 8），每候选五项交机主
+P1061	B6判定探针	grep:deploy/AUDIT128_W1212.md::q0_scope_census.py;grep:deploy/AUDIT128_W1212.md::qsa_rows_bench.cpp	B6判定探针 W1393 判据：Q0 LDS_PAD 确认件：源码普查证明「0 处算术消费、0 处逻辑索引含 pad」⇒ 等价性成立；作用域 = decode-only；性能该格为空
+P1064	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::BLOCKED;grep:deploy/W832_OPT_PLAN_V2.md::LDS_PAD	B6判定探针 W1393 判据：复活队列 Q0→Q5 + 逐条解除 9 条「禁止复活」措辞（有负收益证据的保留，无证据的解除但不等于收）
+P1065	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.010762;grep:deploy/W832_OPT_PLAN_V2.md::0.016595	B6判定探针 W1393 判据：判据降级为证据：废止 T1 20% 杀线 / T2 固定质量阈值 / T3 |Δ|/band≥1 / T4 0.80-0.95 / T5 cmp 非逐位 / T6 灰区 六类自动判否；保留配对符号检验
+P1069	B6判定探针	grep:deploy/AUDIT129_W1213.md::raw/full_185.tsv;grep:deploy/AUDIT129_W1213.md::full_185.tsv	B6判定探针 W1393 判据：W1212 自审：185 条非 DONE 的逐条覆盖核验（正本声称「逐条分类」，实测 28 条）
+P1070	B6判定探针	grep:deploy/AUDIT128_W1212.md::2db62ad7;grep:deploy/AUDIT128_W1212.md::53f9459d	B6判定探针 W1393 判据：页面 carrier 正本重建（W1212 缺件）+ 字段集改正（doc3 3 句柄 / doc2 2 句柄）
+P1071	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::PROGRESS.tsv;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT128	B6判定探针 W1393 判据：R46/R85/R95 状态-分母三方案（S0–S4）：只 R46 真矛盾，改与不改的分母全部算好
+P1072	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::7.93%;grep:deploy/W832_OPT_PLAN_V2.md::0.70%	B6判定探针 W1393 判据：Q1 四项勾选页 + 60 min 授权窗口复核（预算 60.5 min 算术成立、trap restore 四件事逐条）
+P1075	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::AUDIT_INDEX;grep:deploy/W832_OPT_PLAN_V2.md::PROGRESS	B6判定探针 W1393 判据：FREEZE 时点订正：两个公布值（15:57Z/16:08Z）均与 mtime 不符 ⇒ 记 FREEZE-RW 1，时点须 date -u 落盘
+P1076	B6判定探针	grep:docs/BRANCHES.md::PROGRESS.tsv;grep:docs/BRANCHES.md::P1056	B6判定探针 W1393 判据：全量复审补全 v3：185 行 = 34 已判 + 151 补全（逐条五项）
+P1077	B6判定探针	grep:docs/W1003_PORT_DECISION.md::WITHDRAWN;grep:docs/W1003_PORT_DECISION.md::PARTIAL	B6判定探针 W1393 判据：C 类 10 簇 → 8 实质簇 / 17 行（含 6 个 `R86-Cx` 行）的 ids↔行号映射
+P1079	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::progress.py;grep:deploy/W832_OPT_PLAN_V2.md::CORRECTION	B6判定探针 W1393 判据：六笔账①：四 S 方案按现态 989/966/923 重算；**改状态不动工作项分母**
+P1081	B6判定探针	grep:deploy/AUDIT_INDEX.md::PAGE_CARRIER;grep:deploy/AUDIT_INDEX.md::AUDIT129	B6判定探针 W1393 判据：六笔账③–⑥：FREEZE-RW 0 核验 / 审计计数对账 / handoff 历史 / 窗口 A·B 拆分
+P1083	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::progress.py;grep:deploy/W832_OPT_PLAN_V2.md::CORRECTION	B6判定探针 W1393 判据：签字件数字先改对：S0/S1/S3 按现态重算，并消掉「§4.3 自写 996/931」的内部矛盾
+P1084	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::SIGNOFF;grep:deploy/AUDIT134_W1218.md::SIGNOFF	B6判定探针 W1393 判据：确认入口补全：Q0 + Q1 19 条逐项出「双理由双代价 + 倾向」，不只递 4 项
+P1085	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::46.4%;grep:deploy/W832_OPT_PLAN_V2.md::0.6%	B6判定探针 W1393 判据：Q1a 9 条「有正读数」方向复核：8 条实为零/负/已达成，1 条只有外证
+P1088	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::version_identity;grep:deploy/W832_OPT_PLAN_V2.md::FREEZE	B6判定探针 W1393 判据：W1215 收口：9 门 + version_identity + 生产零改动 + mirror 对账
+P1089	B6判定探针	grep:deploy/AUDIT_INDEX.md::run_reqs.py;grep:deploy/AUDIT132_W1216.md::run_reqs.py	B6判定探针 W1393 判据：合并窗口执行（A+B 一次）：两次 prod_stop→restore、两臂、13 条请求
+P1090	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::f993df47;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_GFX906_ATTN_LDS_PAD	B6判定探针 W1393 判据：W2 pad A/B 结果：**无分辨**（Δ −9.40% < 2×CV 18.2%）；cmp 门未过（content 空）
+P1093	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.001;grep:deploy/W832_OPT_PLAN_V2.md::ALBUS_ADVICE	B6判定探针 W1393 判据：ALBUS_ADVICE 常设机制建立（九栏 + 勾选位 + 未勾语义）
+P1094	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::user_doc;grep:deploy/AUDIT_INDEX.md::user_doc	B6判定探针 W1393 判据：页面两端点按 [user_doc] 内容重记：12/12 不同 + 附加计数 5 项两端同值 + 句柄不重叠
+P1095	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::c5f8f0a5;grep:deploy/W832_OPT_PLAN_V2.md::f993df47	B6判定探针 W1393 判据：W1216 收口：9 门 + version_identity + 生产恢复四项 + mirror
+P1096	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::progress.py;grep:deploy/W832_OPT_PLAN_V2.md::95.64%	B6判定探针 W1393 判据：三件纠错①：E/签字件按 W1216 现态重算 95.64% / S1·S3 95.74%，撤回 95.61%/95.71%
+P1097	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.001;grep:deploy/W832_OPT_PLAN_V2.md::7.93%	B6判定探针 W1393 判据：三件纠错②：PV2 `p≈0.001` 标 [对话侧·未落盘·W1198 机主口径]，不采信为本轮实测、不删来源
+P1099	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::py_compile;grep:deploy/W832_OPT_PLAN_V2.md::cache_hit	B6判定探针 W1393 判据：装置修复 D1/D2/D3 + 生产端口有效性实测（3 条 64-token，不停机）
+P1100	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::reasoning_content;grep:deploy/W832_OPT_PLAN_V2.md::reasoning_sha256	B6判定探针 W1393 判据：装置修复带出的新事实：max_tokens=64 仍出不来 content；可比文本用 reasoning_content
+P1101	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::d7271c68;grep:deploy/W832_OPT_PLAN_V2.md::user_doc	B6判定探针 W1393 判据：页面两端点按本轮原文重记（doc3=github.com / doc2=github.com:443）
+P1102	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::ALBUS_ADVICE;grep:deploy/W832_OPT_PLAN_V2.md::95.64%	B6判定探针 W1393 判据：ALBUS_ADVICE A–H 八项（含 G1/G2 两条规则变更），A 项两案并列且必含补测
+P1103	B6判定探针	grep:deploy/reply_W1376.md::version_identity;grep:deploy/reply_W1376.md::report_lint	B6判定探针 W1393 判据：W1217 收口：9 门 + 四主节 + version_identity + 生产重采 + mirror
+P1104	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::conv_cache.hpp;grep:deploy/W832_OPT_PLAN_V2.md::cache_n	B6判定探针 W1393 判据：第一刀：cmp 缓存隔离（I1 每臂新容器 / I2 同 nonce 跨臂跨轮 / I3 只比 cache_n=0）
+P1105	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::c5f8f0a5;grep:deploy/W832_OPT_PLAN_V2.md::f993df47	B6判定探针 W1393 判据：A-ii 一次跑完：4 容器 × 4 条 2K/256 请求，8 对；停机 8 min 0 s 后四项恢复
+P1106	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.727;grep:deploy/W832_OPT_PLAN_V2.md::2.08%	B6判定探针 W1393 判据：A-ii 读数：decode 配对 n=8 median −2.08% / mean −3.11%，3/8 pad 更快，sign test p=0.727 ⇒ 不可判定
+P1107	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::DP4A_CALIBER;grep:deploy/W832_OPT_PLAN_V2.md::reasoning_sha256	B6判定探针 W1393 判据：新事实：冷启文本 A/A = 0/4 ⇒ 该引擎在 2K/256 下文本不可逐字节复现；W1217 的 A/A=0 是缓存必然
+P1108	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::BLOCKED;grep:deploy/W832_OPT_PLAN_V2.md::95.67%	B6判定探针 W1393 判据：机主勾 E=S3 执行：R46→DONE_NEG；R85/R95 保 OPEN + 判语入 note
+P1109	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::6a6db7ff;grep:deploy/W832_OPT_PLAN_V2.md::d46f5f26	B6判定探针 W1393 判据：口径六修（并行）：E 现态 / A3·P553 统一补测 / u 段三 tag / FREEZE-RW 例外入 G2 / mirror 提交后复跑 / 缓存副作用单列
+P1110	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::fafdef56;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT133	B6判定探针 W1393 判据：页面编号映射订正（数值不改）+ AUDIT133 逐行账 + 支线 9→10
+P1111	B6判定探针	grep:deploy/reply_W1376.md::version_identity;grep:deploy/reply_W1376.md::report_lint	B6判定探针 W1393 判据：W1218 收口：9 门 + 四主节 + version_identity + 生产重采 + mirror（提交后复跑值）
+P1112	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::ALBUS_ADVICE;grep:deploy/QUEUE.tsv::ALBUS_ADVICE	B6判定探针 W1393 判据：机主委托元宝代勾 A–J：结果写进 ALBUS_ADVICE 对照列，只覆盖 W1218 已列项
+P1113	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::sync_push3.py;grep:deploy/W832_OPT_PLAN_V2.md::sync_count	B6判定探针 W1393 判据：mirror 报告规则落地：reply 只写三元组 + 指向 raw/sync_count.txt，不再写 push 计数
+P1114	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.727;grep:deploy/W832_OPT_PLAN_V2.md::LDS_PAD	B6判定探针 W1393 判据：措辞拆分：LDS_PAD「性能测量已完成（n=8 配对·不可判定）」与「文本 cmp 不可达」分两行
+P1115	B6判定探针	grep:deploy/W958_DETERMINISM_CONTROL.md::STRATA_DUMP_FIRST_LOGITS;grep:deploy/W958_DETERMINISM_CONTROL.md::generate.cpp	B6判定探针 W1393 判据：--dump 逐 float32 通道预检：serving 路径走 STRATA_DUMP_FIRST_LOGITS（env，零改码）
+P1116	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::generate.cpp;grep:deploy/W832_OPT_PLAN_V2.md::SHARD1	B6判定探针 W1393 判据：J run1：--spec 0 结构性不可跑（native pack 要求 T>=2）
+P1118	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::fafdef56;grep:deploy/W832_OPT_PLAN_V2.md::npm_and_yarn	B6判定探针 W1393 判据：支线清单订正：我方 10 支逐条列名，撤回 W1218「新增 fafdef56」
+P1119	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::version_identity;grep:deploy/W832_OPT_PLAN_V2.md::freeze_time	B6判定探针 W1393 判据：G2 落地：deploy/FREEZE_POLICY.md（零改动四条 + 声明件/收口证据件白名单）
+P1121	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::PARTIAL;grep:deploy/W832_OPT_PLAN_V2.md::version_identity	B6判定探针 W1393 判据：W1219 收口：9 门 + 四主节 + version_identity + 生产重采 + mirror 三元组
+P1122	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::AFTER_SLEEP;grep:deploy/W832_OPT_PLAN_V2.md::RESTORED	B6判定探针 W1393 判据：K 编排修复（P0 关闭）：trap 显式 exit + 幂等 restore + stderr 不吞 + 单实例 pid 锁
+P1123	B6判定探针	grep:docs/BENCHMARK_PROTOCOL.md::cache_n;grep:deploy/W832_OPT_PLAN_V2.md::cache_n	B6判定探针 W1393 判据：L nonce 断言：新鲜 nonce `cache_n=0` ⇒ 无跨进程 cache；泛化结论撤回
+P1124	B6判定探针	grep:docs/BRANCHES.md::generate.cpp;grep:docs/BRANCHES.md::PREREG	B6判定探针 W1393 判据：M 预登记合法性栏：参数/二进制断言进模板，--spec 0 硬事实归档
+P1125	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::2.255;grep:deploy/W832_OPT_PLAN_V2.md::2.157	B6判定探针 W1393 判据：补J：首窗 logits A/A **0/3 逐 bit 相同**（有效配对 3 对）⇒ 逐位门不可达
+P1126	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.7266;grep:deploy/W832_OPT_PLAN_V2.md::1.0000	B6判定探针 W1393 判据：PV2 n=8 配对：prompt p50 −0.04%（p=1.0）/ decode p50 +3.41%（p=0.7266）⇒ ① 不成立
+P1129	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::ALBUS_ADVICE;grep:deploy/QUEUE.tsv::ALBUS_ADVICE	B6判定探针 W1393 判据：代勾写入对照列：K/L/M/补J/A-perf/A-cmp（覆盖上轮「仅 A–J」限制）
+P1130	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::AUDIT135;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT136	B6判定探针 W1393 判据：AUDIT135 的唯一 P0（编排缺陷）处置并关闭
+P1131	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::version_identity;grep:deploy/W832_OPT_PLAN_V2.md::FREEZE	B6判定探针 W1393 判据：W1220 收口：9 门 + 四主节 + version_identity + 生产重采 + mirror 三元组
+P1132	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.000;grep:deploy/W832_OPT_PLAN_V2.md::CPU_SHARE	B6判定探针 W1393 判据：D11 装置边界（第三层）：不同数值装置之间互不证明。W1221 立件。W1199「LOGPOS 地板精确为 0」与 W1220「serving 首窗 0/3 逐位不同」是同件两遍、结论相反。逐条对比两装置的通道/位置/值类型/精度/覆盖/统计量/CPU_SHARE/投机八项，并把「每条判语必附四元组（通道
+P1133	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::INDETERMINATE;grep:deploy/W832_OPT_PLAN_V2.md::CPU_SHARE	B6判定探针 W1393 判据：N · D11 第一类门的形式落地（两层，阈值位留空）。W1221 机主代勾 N=收。L1=argmax 必要（不一致即 FAIL，一致不推出 PASS）；L2=Δ 分布作诊断量并必须与同批 A/A 地板并排；参考带 0.08–2.67 标 `[本轮 A/A 观测·诊断量]`，不得升级为放行门限；KL 不复
+P1134	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.7266;grep:deploy/W832_OPT_PLAN_V2.md::0.2891	B6判定探针 W1393 判据：O · PV2 漂移臂实跑（pv1a→pv2→pv1b，3 臂 24 条）。W1221 机主代勾 O=开。窗口 14:37:38→14:43:44Z，停机 6 min 6 s，3 臂全 rc=0，24/24 `cache_n=0`。decode 漂移 D=+6.47%、效应 Δ=+0.55%/+2.70% 
+P1135	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::9bbf3ec1;grep:deploy/W832_OPT_PLAN_V2.md::34.46%	B6判定探针 W1393 判据：decode 噪声地板是分段的（相位），不是常数 —— 本轮最重要的机制发现。W1221 实测：同一对二进制 pv1（md5 9bbf3ec1…）、同一 nonce，两次独立冷启。rep0–2 的 A/A 差 +0.00%/−0.48%/−0.69%，rep3 跳 +34.46%，8 条 median 口径
+P1137	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::window_v7.sh;grep:deploy/W832_OPT_PLAN_V2.md::PREREG	B6判定探针 W1393 判据：PREREG mtime < 窗口启动 · 断言落地（P1-1 关闭）。W1221：window_v7.sh 的 assert_clean() 增 prereg 存在性 + 打印 mtime 两条断言。本轮实测 `prereg mtime=2026-11-24T14:36:53Z` < 窗口启动 14:37
+P1138	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::FREEZE_POLICY;grep:deploy/W832_OPT_PLAN_V2.md::FREEZE	B6判定探针 W1393 判据：G2 白名单扩两格（收口装置 + 收口哈希），并写死 reply 只写指针。W1221 机主代勾「G2 细则=扩白名单」。FREEZE_POLICY 增 §2.3（raw/sync_push*.py 装置）、§2.4（raw/hashes.txt 证据），配硬约束：reply 只写指针、白名单件必须逐条列。
+P1139	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::d7271c68;grep:deploy/W832_OPT_PLAN_V2.md::user_doc	B6判定探针 W1393 判据：页面唯一句柄数 11→12 更正（账记元宝上轮）。W1221：doc3 与 doc2 各有 13 行文本、首尾各 1 条重复渲染 ⇒ 13−1=12 唯一；W1220 记的 11 是数错。十二计数、activity 窗口、5 项站点级计数全部不变。本轮无新 [user_doc] ⇒ 数值标 C（沿用）。
+P1140	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::9bbf3ec1de0827226636caa894a7fe54;grep:deploy/W832_OPT_PLAN_V2.md::b44946df0e4772a94195f24b5df83b41	B6判定探针 W1393 判据：pv1 / pv2 二进制指纹首次实测确认（对上机主给值）。W1221 开窗预检实测：pv1 md5 `9bbf3ec1de0827226636caa894a7fe54`（46,644,400 B）、pv2 md5 `b44946df0e4772a94195f24b5df83b41`（46,693,552 
+P1141	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::version_identity;grep:deploy/W832_OPT_PLAN_V2.md::FREEZE	B6判定探针 W1393 判据：W1221 收口：9 门 + 四主节 + version_identity + 生产重采 + mirror 三元组
+P1142	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.000000;grep:deploy/W832_OPT_PLAN_V2.md::0.000	B6判定探针 W1393 判据：D11 措辞收死：断点写成两层（verify %.9f 排除 / kl_cmp %.6f 为真断点）。机主 W1222 第一刀。层1：`verify.cpp:3880` 的 `%.9f` 经 L2 实测 0.000% 排除；层2：真断点 = `albus/w1059/kl_cmp.py:86` 的标量 KL
+P1143	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::2.255;grep:deploy/W832_OPT_PLAN_V2.md::pair_check.py	B6判定探针 W1393 判据：dump_index 配对规则落盘 + 做成预登记断言（禁按文件序号）。W1221 自捉：首版按文件序号配对得 max|Δ|=8.58（正确 2.255），因 W1219 的 r1spec6 是 b.3/4/5（前 3 条 probe 占 0/1/2）。本轮落 DUMP_INDEX_PAIRING.md（跨
+P1144	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::CPU_SHARE;grep:deploy/W832_OPT_PLAN_V2.md::PREREG	B6判定探针 W1393 判据：P · 相位标记量普查（单臂 12 条，24 次采样）—— 本轮没跨相位、无可用标记量。W1222 代勾 P=开。停机 3 min 5 s，12 条全 cache_n=0；每条前后各采族 A（sysfs 1ms）+ 族 B（/metrics 10ms）。读数：decode 全距 43.0–62.6（CV 1
+P1145	B6判定探针	grep:deploy/AUDIT138_W1222.md::LAYER_CUT;grep:deploy/AUDIT138_W1222.md::PREREG	B6判定探针 W1393 判据：Q · 相位分层取样协议（分层 S1-S3 / 剔点 T1-T6 / 加 n 不能替代分层）。W1222 代勾 Q=开，要求「分层与剔点规则预登记先写死，不按 rep3 事后剔、不简单加 n」。本件写死：分层仅当 S1（候选三档全过）+S2（LAYER_CUT 进 PREREG）+S3（|ρ|<0.8）全满
+P1146	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::kl_cmp.py;grep:deploy/W832_OPT_PLAN_V2.md::LOGPOS	B6判定探针 W1393 判据：R · kl_cmp.py 的 KL 打印 %.6f→%.3e（历史值标「新口径起算」）。W1222 代勾 R=收。改 `kl_cmp.py:86` 为 `%.3e`；地板判语改三档（PASS exactly 0 / PASS-WEAK %.3e<1e-6 且显式标 NOT mathematical zer
+P1147	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::prod_full.sh;grep:deploy/W832_OPT_PLAN_V2.md::databin_ok	B6判定探针 W1393 判据：S · prod_full.sh 的 databin 行修复（宿主机 ls → docker exec）+ 新增门字段。W1222 代勾 S=收。根因：第 13 行在**宿主机**上 `ls /data/bin`（该路径只在容器内）⇒ 恒为 0。改为 `docker exec $C sh -c 'ls /d
+P1148	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::pointer_check.py;grep:deploy/W832_OPT_PLAN_V2.md::sync_push.py	B6判定探针 W1393 判据：T · reply 指针体检机械化（pointer_check.py）+ 清掉 1 个真失效指针。W1222 代勾 T=收。新工具扫报告里所有反引号包住的 albus/ deploy/ tools/ raw/ 路径，逐个验证存在；裸 raw/ 按报告同目录解析并单独计数。实测：w1219/w1220/w12
+P1149	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::d7271c68;grep:deploy/W832_OPT_PLAN_V2.md::user_doc1	B6判定探针 W1393 判据：页面标签纠偏：doc3 = measured（本轮有原文），doc2 = carried。W1222 机主明令：连续两轮「有原文标沿用」。本轮 user_doc1 = 完整 github.com 首页 ⇒ doc3 记 measured（163/1773/255/941/37/95/119/165/198/
+P1151	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::version_identity;grep:deploy/W832_OPT_PLAN_V2.md::FREEZE	B6判定探针 W1393 判据：W1222 收口：9 门 + 四主节 + version_identity + 生产重采 + mirror 三元组
+P1152	B6判定探针	grep:deploy/AUDIT_INDEX.md::0.0139;grep:deploy/AUDIT_INDEX.md::INDETERMINATE	B6判定探针 W1393 判据：死锁关闭：闸门②「可判」写成四件（L1 必要 + L2 三数必报 + 六列确认件 + 机主前置勾收）
+P1153	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_CPU_SHARE;grep:deploy/W832_OPT_PLAN_V2.md::prefill.cpp	B6判定探针 W1393 判据：U · STRATA_PREFILL_CPU_SHARE auto vs 0（A1 12 / B 12 / A2 6 三明治）
+P1154	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.0916;grep:deploy/W832_OPT_PLAN_V2.md::0.0968	B6判定探针 W1393 判据：W · L2 阳性对照：地板 / 小效应(pv2) / 大效应(MMQ=0) 三点同批
+P1155	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::1.906;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_MMQ	B6判定探针 W1393 判据：机主给的 L2 锚（F16D top-1 43.24% / KL 1.906）判为无效测量，改锚并写死理由
+P1156	B6判定探针	grep:deploy/AUDIT_INDEX.md::0.0818;grep:deploy/AUDIT_INDEX.md::2.6653	B6判定探针 W1393 判据：L2 地板写法纠正：「参考带 0.0818–2.6653」不是一条带，是六个不同条件的点
+P1157	B6判定探针	grep:deploy/AUDIT139_W1223.md::path_guard.py;grep:deploy/AUDIT139_W1223.md::run_reqs_u.py	B6判定探针 W1393 判据：Y · 写死路径/静默降级普查（path_guard.py）+ hwmon glob 修复 6 处
+P1158	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::PHASE_PROTOCOL;grep:deploy/W832_OPT_PLAN_V2.md::gpu_busy	B6判定探针 W1393 判据：Q 的 S3 分支补明文 + 结构性排除（gpu_busy 负载影子 / drafts·parks 累计计数）
+P1159	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::pair_check;grep:deploy/W832_OPT_PLAN_V2.md::dump_index	B6判定探针 W1393 判据：M 预登记栏：pair_check 断言自测（四条用例，先拿已知正确数据跑）
+P1161	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::d7271c68;grep:deploy/W832_OPT_PLAN_V2.md::user_doc	B6判定探针 W1393 判据：页面：两端点（github.com / :443）均 measured；W1222 §4.5 与元宝 W1223 前版一并作废
+P1162	B6判定探针	grep:deploy/AUDIT139_W1223.md::pointer_check;grep:deploy/AUDIT139_W1223.md::bare_raw	B6判定探针 W1393 判据：T · pointer_check v2：修「同源副本假 FAIL」+ 自测四条
+P1163	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::CPU_SHARE;grep:deploy/W832_OPT_PLAN_V2.md::19.02%	B6判定探针 W1393 判据：U2 主刀：`CPU_SHARE=0` 在 2K 上比 `auto` 慢 19.02%（7/8）/ 18.42%（第二冷启 5/6）；`b2` vs `b` +0.38% ⇒ 配置效应，非 run 伪影
+P1164	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::2.48%;grep:deploy/AUDIT_INDEX.md::2.48%	B6判定探针 W1393 判据：8192 面两臂趋同（配对 −2.48%，0/3 正，p=0.25，在预登记 3% 带内）⇒ 19% 是「chunk < 3072」的短 prompt 效应
+P1165	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::PHASE_PROTOCOL;grep:deploy/W832_OPT_PLAN_V2.md::3.55%	B6判定探针 W1393 判据：decode 面仍不可分辨：B vs A −3.55%（p=0.73）、B2 vs A −3.61%（p=1.0）
+P1166	B6判定探针	grep:deploy/AUDIT_INDEX.md::0.0916;grep:deploy/AUDIT_INDEX.md::GATE_V5	B6判定探针 W1393 判据：L2 地板首次实测为 0（A/A 同 nonce 同位置两冷启逐位相同、md5 相同）；A vs B = 1.57–2.38、top-64 56/54 ⇒ 同 exe 不同 chunk 策略确实改数
+P1168	B6判定探针	grep:deploy/AUDIT140_W1224.md::run_reqs_w.py;grep:deploy/AUDIT140_W1224.md::cache_n	B6判定探针 W1393 判据：解码侧 lp 探针首次跑通（logprobs，64 步 / cache_n=0）；A/A 公共前缀 L=4 ⇒ P5 被推翻，纯冷启同位置底噪未测
+P1169	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::4032f06a;grep:deploy/W832_OPT_PLAN_V2.md::PERF_METRIC_SPEC	B6判定探针 W1393 判据：PERF_METRIC_SPEC「缺件」结案：文件实在 albus/branch_recon/pipeline_r53/PERF_METRIC_SPEC.md（sha 4032f06a…，8000 B），是收口 checklist 的路径错
+P1170	B6判定探针	grep:deploy/AUDIT_INDEX.md::AUDIT140;grep:deploy/AUDIT_INDEX.md::FREEZE	B6判定探针 W1393 判据：W1224 收口：闸门 v5 未触发（U 负收益 / F16D NaN）⇒ 生产零改动；AUDIT140 = 0/2/2/2
+P1172	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_GFX906_ATTN_DP4A;grep:deploy/W832_OPT_PLAN_V2.md::0.03125	B6判定探针 W1393 判据：R64 DP4A 的「同 exe 引擎臂」第一次跑出：qsa attn −11.0%/−10.0%，prompt −0.68%（6/6, p=0.031）/ −1.59%（2/2）⇒ ① 成立
+P1173	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::0.0416;grep:deploy/W832_OPT_PLAN_V2.md::0.0704	B6判定探针 W1393 判据：M3 `--kv int8` 判负：8K prompt +1.84%（2/2）、KV 2.39→3.09 GiB（+29.3%）、expert cache 8389→8373 槽
+P1174	B6判定探针	grep:deploy/W832_OPT_PLAN_V2.md::100.0000;grep:deploy/W832_OPT_PLAN_V2.md::0.0089	B6判定探针 W1393 判据：L2 地板在同一窗口内就不是常数：8K 的 A/A dump 逐位相同（max=0/KL=0/100.0000%），2K 差 0.066–0.146
+P1178	B6判定探针	grep:deploy/AUDIT140_W1224.md::run_reqs_w.py;grep:deploy/AUDIT140_W1224.md::parse_spec	B6判定探针 W1393 判据：M 扩测落地并立刻抓到真缺陷：`run_reqs_w.py --selftest`（parse_spec 2/3 段、非数字段、json 序列化、flush 类错误、nonce 唯一/稳定）
+P1408	B6判定探针	grep:docs/DOWNSTREAM.md::74.9%;grep:docs/BRANCHES.md::74.9%	B6判定探针 W1393 判据：真实流量画像：3145 个请求里 74.9% 完全零复用
+P1418	B6判定探针	grep:docs/DOWNSTREAM.md::17.6%;grep:docs/DOWNSTREAM.md::17.3%	B6判定探针 W1393 判据：rocBLAS 收益的尺寸边界
+W1334	B6判定探针	grep:deploy/PLAN_PROGRESS.md::qsa_prompt_attn.cu;grep:deploy/PLAN_PROGRESS.md::0.0000	B6判定探针 W1393 判据：W1334：P1289 前提证伪 + pa_bench/qsa_select_bench 编出 + select 实测 + dump 两窗未落盘
+P1533	B6判定探针	grep:deploy/PLAN_PROGRESS.md::76017232b;grep:deploy/PLAN_PROGRESS.md::0.0000	B6判定探针 W1393 判据：qsa_block_topk 分段归并：单 CTA 扫 2 万 block 的串行是 select 的唯一余量
+W1335	B6判定探针	grep:deploy/PLAN_PROGRESS.md::REJECTED;grep:deploy/PLAN_PROGRESS.md::n_qsa_layers	B6判定探针 W1393 判据：W1335：R85 判 REJECTED（attention 无余量）+ P1533 立 + P1289 修正 + 几何 12 层
+W1335b	B6判定探针	grep:docs/DETAILS.md::STRATA_TOPK_WIDE_V2;grep:docs/DETAILS.md::1.3%	B6判定探针 W1393 判据：W1335b：P1533 改走 v2 内核（HIP 分支剔除，env 是死开关）+ P1531 分组 8/8 无崩溃
+P1534	B6判定探针	grep:deploy/PLAN_PROGRESS.md::41f947fc72c6bd1dcd699fdf998a31a8;grep:deploy/PLAN_PROGRESS.md::f947fc72c6bd1dcd699fdf998a31a8	B6判定探针 W1393 判据：STRATA_TOPK_WIDE_V2 的生产 A/B（预期 0.9% 墙钟）
+W1336	B6判定探针	grep:deploy/PLAN_PROGRESS.md::76017232b;grep:deploy/PLAN_PROGRESS.md::0.838	B6判定探针 W1393 判据：W1336：v2 topk 256 批 -45%（bit-exact）+ 移出 CUDA-only 块 + opt-in 派发
+W1337	B6判定探针	grep:deploy/PLAN_PROGRESS.md::terminal/tools/test_setup_qwen4.py;grep:deploy/PLAN_PROGRESS.md::test_setup_qwen4.py	B6判定探针 W1393 判据：W1337：P1289 反转（212/217 可编，5 测试全绿）+ 官方 HIP 门硬拒 gfx906 + P1531 死点定位
+W1338	B6判定探针	grep:deploy/PLAN_PROGRESS.md::41f947fc;grep:deploy/PLAN_PROGRESS.md::0a1f6fd8	B6判定探针 W1393 判据：W1338：v2 四档批宽量到生产形状（nq=256 ⇒ 0.7–0.9%）+ CI 五后端全绿 + P1291 结案 + 候选引擎编好
+P1536	B6判定探针	grep:docs/AMD_HIP.md::qsa_select_bench;grep:deploy/W775delta_RTS_TAILSKIP_FINDING.md::qsa_select_bench	B6判定探针 W1393 判据：平局压力下的 v2 top-k 等价性（bench 内，零窗口）
