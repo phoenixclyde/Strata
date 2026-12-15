@@ -1,0 +1,29 @@
+id	block	predicate	why
+P1024	性能与标定	grep:deploy/FOUR_ITEM_REPORT_W1204.md::220.9 tok/s;grep:w1204/pv2.json::225.93000298692928	性能与标定 W1390 判据：Track B 正式两臂 pv1/pv2（同窗、nonce 声明 cold、独立 json）
+P1027	性能与标定	grep:deploy/FOUR_ITEM_REPORT_W1205.md::0.73/0.38/0.25/0.11;grep:deploy/FOUR_ITEM_REPORT_W1205.md::20.74%	性能与标定 W1390 判据：PV2 归档语第四版：Track A + Track B 全格带内、pp2048 只判「分辨不了」、pp 非 llama-bench 等价
+P1031	性能与标定	grep:deploy/AUDIT122_W1206.md::R89_DIMENSION.md;grep:deploy/AUDIT122_W1206.md::attn ms（绝对）;grep:deploy/AUDIT121_W1205.md::23.85	性能与标定 W1390 判据：R89 量纲核定：`qsa attn` 引擎单位=绝对 ms；表头改 `attn ms`；23.85×/≤4.1% 标 [推导值]；判据「不适用」
+P1036	性能与标定	grep:deploy/AUDIT123_W1207.md::三项声明面;grep:deploy/AUDIT123_W1207.md::b12653	性能与标定 W1390 判据：口径三清：llama.cpp 三基准 / §一10 改「tag·BUILD-IMAGE·实跑 md5 三项声明面」/ 3a 补 file:line / 3c engram 基线不继承
+P1038	性能与标定	grep:w1206/r95_rows.json::"host_grouping": 120;grep:w1206/r95_rows.json::"host_grouping": 81	性能与标定 W1390 判据：R95 判 U 主因钉定（装置 vs 预登记 F/U 重叠）+ P309 判据改引 W1008 原文行号
+P1039	性能与标定	grep:deploy/AUDIT122_W1206.md::18→3 239 ms;grep:deploy/AUDIT122_W1206.md::每 1k ×7.6	性能与标定 W1390 判据：W1206 报告数字更正：`qsa select` 713→5 489 ms / token ×1.4 不可复现
+P1040	性能与标定	grep:deploy/AUDIT124_W1208.md::idx_top_k==2048;grep:engine/src/kernels/cuda/native_qsa_score.cu::s.idx_top_k!=2048	性能与标定 W1390 判据：R89 结案链补链：撤回 713/5 489 后只剩一条 ⇒ 补两条不依赖 band 的结构证据
+P1044	性能与标定	grep:w1208/p309_rows.json::"ratio": 0.9711;grep:w1208/p309_rows.json::"ratio": 0.9971	性能与标定 W1390 判据：P309 arm 0：聚合 `busy/phase`（零改码，2K/16K×3）
+P1045	性能与标定	grep:deploy/AUDIT125_W1209.md::b12653;grep:deploy/AUDIT125_W1209.md::得 10 条	性能与标定 W1390 判据：llama.cpp b12567→b12653 的 ggml 落点核定（定「不触发重编」的依据）
+P1049	性能与标定	grep:deploy/AUDIT125_W1209.md::2K 161.6 µs/层;grep:deploy/AUDIT126_W1210.md::1 253.6 µs/层;exists:w1209/p309_host_replay.cpp	性能与标定 W1390 判据：P309 arm 0b：CPU-only 复现 `host grouping` 区间里的主机算术（零风险，不动生产）
+P1051	性能与标定	grep:deploy/AUDIT125_W1209.md::pin 提交时间;grep:deploy/AUDIT125_W1209.md::RDNA1 MMVQ	性能与标定 W1390 判据：llama.cpp b12567→b12653 的 ggml 区间更正：10 → 4 条（下界改 pin 提交时间）
+P1055	性能与标定	grep:deploy/AUDIT126_W1210.md::主机算术与相位同量级;grep:deploy/AUDIT126_W1210.md::不开 arm 0c	性能与标定 W1390 判据：P309 收敛：16K 改「主机算术与相位同量级、聚合比无法分离」；不开 arm 0c，按后件移交
+P1056	性能与标定	grep:w1211/probe_run_final.txt::PAD-IDENTICAL;exists:w1211/gbuf_stride_probe.cpp	性能与标定 W1390 判据：P309 后件第一刀：group-buffer expert stride 是否造成 4 KB 整数倍 channel camping（HIP 探针，16 专家 × 六档 pad）
+P1057	性能与标定	grep:deploy/AUDIT124_W1208.md::P309 组内两事件臂未跑;grep:deploy/AUDIT125_W1209.md::一次上限未消耗	性能与标定 W1390 判据：P309 组内两事件臂：非生产复现协议（prod_stop → 显存轮询 → 起臂 → finally 恢复 health 200）+ `BLOCKED` 定态
+P1058	性能与标定	grep:deploy/AUDIT127_W1211.md::R85 手段耗尽;grep:deploy/AUDIT127_W1211.md::DONE_NEG	性能与标定 W1390 判据：R85 关闭：三个手段（R86 / R46 / R64）全部有负面实测 ⇒ 手段耗尽，判 `DONE_NEG`
+P1062	性能与标定	grep:deploy/AUDIT128_W1212.md::450.20 → 453.36;grep:deploy/AUDIT128_W1212.md::n≥8	性能与标定 W1390 判据：Q1 四项确认件（R64 DP4A / PV2 / P553 R114-G2 / U2 #3987）：每项写实测值、原判否理由、缺的那一格、五项倾向
+C100	度量更正	grep:w1280/ab_follow.py::STRATA_FOLLOW_DIR;grep:w1280/ab_follow.py::1333 / 1328 / 1382	度量更正 W1390 判据：解码 A/B 在创造性形状上不可读：须用 STRATA_FOLLOW_DIR 强制同一 token 流
+C102	度量更正	grep:w1282/boundary2.json::"pt": 16385;grep:w1282/boundary2.json::"pt": 16390	度量更正 W1390 判据：16K 的 chunk 归类更正：台阶在 prefill token 16385（pt 16390），不是 16384
+C105	度量更正	grep:w1282/kva_Be.json::710.2;grep:w1282/kva_Ae.json::751.8	度量更正 W1390 判据：16K 的 +5.3% 是 KVA 对前半段生效，不是 chunk 调度（KVA=0 时拆半慢 5.5%）
+C106	度量更正	grep:w1282/step_ab.py::16 384 tokens at 766.0;grep:w1282/step_ab.py::16 385 at 803.5	度量更正 W1390 判据：边界台阶须交替顺序测：升序走查把暖缓存记成双块更快（4.9%→1.7~3%）
+C110	度量更正	grep:w1266/q_gate.log::KL mean 0.03742;grep:w1266/q_gate.sh::P1287	度量更正 W1390 判据：「rocBLAS 表只差一个 env」是错判：P1287 实为 DONE_NEG（整包 Q 门已 FAIL 并回滚）
+C113	度量更正	grep:w1236/arm/a.log::8389 of 24576 slots, 34.1%;grep:w1236/arm/b.log::8389 of 24576 slots, 34.1%	度量更正 W1390 判据："三个口径钉死：专家驻留 34.1%、功耗可排除""算力打满""、pcie_bw 只作相对判据"
+C115	度量更正	grep:deploy/W832_OPT_PLAN_V2.md::b11062` = `3cf03257;grep:deploy/W832_OPT_PLAN_V2.md::b12830	度量更正 W1390 判据：「3cf03257 = b12830」是混记：3cf03257 是 b11062（09-20），与 b12830（11-28）差 1768 个 commit
+C119	度量更正	grep:w1297/run4.log::f6f45512245570a101cfd8110222bdf4;grep:w1300/window3.log::7027c78348225f4afdc910d345166fd5	度量更正 W1390 判据：候选件 md5 变了要能说出为什么：是链接图变化（+8 B），不是源码变了
+P1354	度量更正	grep:w1301/A1.tsv::1894.30;grep:w1301/Afresh.tsv::2083.50	度量更正 W1390 判据：warm 与 fresh 只在短档有差：763 tok 1894 ms（warm）vs 2083 ms（fresh），长档 9041 vs 9057 ms 无差
+P1362	度量更正	grep:w1302/fix_park_move.py::STRATA_CKPT_MOVE_PARK;grep:w1302/fix_qsa_vat.py::v_at()	度量更正 W1390 判据：rebase 会静默吃掉定义：park_move_env、v_at、dp4a 内核重复三处，都是编译期才暴露
+P1447	度量更正	grep:w1274/abba_result.json::2.53;grep:w1274/abba_result.json::2.61;grep:w1274/writeback_p189.py::04b341d1	度量更正 W1390 判据：W1274：fork 那 2.8% 是投机器接受率，不是 fork
+P1451	度量更正	grep:engine/include/strata/prefill/prefill.hpp::printed_ms_ple_;grep:engine/include/strata/prefill/prefill.hpp::printed_ms_experts_host_	度量更正 W1390 判据：W1319：prefill timing 行把两个累积计数器当成这一次 prompt 的成本
