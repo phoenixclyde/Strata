@@ -2,91 +2,91 @@
 # R7: a closed row added from now on must carry an accept spec; dropping a new id in
 # here is how that rule gets bypassed, so this file may only shrink.
 id	status	why
-P1c	DONE	retro: no artefact contract was recorded
-G1a	DONE	retro: no artefact contract was recorded
-G1d	DONE	retro: no artefact contract was recorded
-R81	DONE_NEG	retro: no artefact contract was recorded
-P264	DONE_NEG	retro: no artefact contract was recorded
-P288	DONE	retro: no artefact contract was recorded
-P289	DONE	retro: no artefact contract was recorded
-P292	DONE	retro: no artefact contract was recorded
-P301	DONE	retro: no artefact contract was recorded
-P306	DONE	retro: no artefact contract was recorded
-P352	DONE	retro: no artefact contract was recorded
-P371	DONE	retro: no artefact contract was recorded
-P375	DONE	retro: no artefact contract was recorded
-P397	DONE	retro: no artefact contract was recorded
-P422	DONE	retro: no artefact contract was recorded
-P466	DONE_NEG	retro: no artefact contract was recorded
-P489	DONE	retro: no artefact contract was recorded
-R109	DONE	retro: no artefact contract was recorded
-P564	DONE	retro: no artefact contract was recorded
-P565	DONE	retro: no artefact contract was recorded
-P569	DONE	retro: no artefact contract was recorded
-P570	DONE	retro: no artefact contract was recorded
-P582	DONE	retro: no artefact contract was recorded
-P585	DONE	retro: no artefact contract was recorded
-P633	DONE	retro: no artefact contract was recorded
-P634	DONE	retro: no artefact contract was recorded
-P636	DONE	retro: no artefact contract was recorded
-P637	DONE	retro: no artefact contract was recorded
-P677	DONE	retro: no artefact contract was recorded
-P680	DONE	retro: no artefact contract was recorded
-P693	DONE	retro: no artefact contract was recorded
-P697	DONE	retro: no artefact contract was recorded
-P698	DONE	retro: no artefact contract was recorded
-P706	DONE	retro: no artefact contract was recorded
-P719	DONE	retro: no artefact contract was recorded
-P838	DONE	retro: no artefact contract was recorded
-P771	DONE	retro: no artefact contract was recorded
-P778	DONE	retro: no artefact contract was recorded
-P801	DONE	retro: no artefact contract was recorded
-P809	DONE	retro: no artefact contract was recorded
-P821	DONE	retro: no artefact contract was recorded
-P824	DONE	retro: no artefact contract was recorded
-P880	DONE	retro: no artefact contract was recorded
-P900	DONE	retro: no artefact contract was recorded
-P929	DONE	retro: no artefact contract was recorded
-P930	DONE	retro: no artefact contract was recorded
-P932	DONE	retro: no artefact contract was recorded
-P933	DONE	retro: no artefact contract was recorded
-P1063	DONE	retro: no artefact contract was recorded
-P1078	DONE	retro: no artefact contract was recorded
-P1082	DONE	retro: no artefact contract was recorded
-P1086	DONE	retro: no artefact contract was recorded
-P1091	DONE	retro: no artefact contract was recorded
-P1098	DONE	retro: no artefact contract was recorded
-P1120	DONE	retro: no artefact contract was recorded
-P1127	DONE	retro: no artefact contract was recorded
-P1128	DONE	retro: no artefact contract was recorded
-P1160	DONE	retro: no artefact contract was recorded
-P1167	DONE	retro: no artefact contract was recorded
-P1184	DONE	retro: no artefact contract was recorded
-P1188	DONE	retro: no artefact contract was recorded
-P1197	DONE	retro: no artefact contract was recorded
-P1202	DONE	retro: no artefact contract was recorded
-P1225	DONE	retro: no artefact contract was recorded
-P1260	DONE	retro: no artefact contract was recorded
-P1275	DONE	retro: no artefact contract was recorded
-P1284	DONE	retro: no artefact contract was recorded
-C101	DONE	retro: no artefact contract was recorded
-C103	DONE	retro: no artefact contract was recorded
-C104	DONE	retro: no artefact contract was recorded
-C107	DONE	retro: no artefact contract was recorded
-P1407	DONE	retro: no artefact contract was recorded
-P1409	DONE	retro: no artefact contract was recorded
-C202	DONE	retro: no artefact contract was recorded
-P1410	DONE	retro: no artefact contract was recorded
-C203	DONE	retro: no artefact contract was recorded
-C205	DONE	retro: no artefact contract was recorded
-C109	DONE	retro: no artefact contract was recorded
-C111	DONE	retro: no artefact contract was recorded
-C112	DONE	retro: no artefact contract was recorded
-C114	DONE	retro: no artefact contract was recorded
-P1350	DONE	retro: no artefact contract was recorded
-C120	DONE	retro: no artefact contract was recorded
-P1355	DONE	retro: no artefact contract was recorded
-P1449	DONE	retro: no artefact contract was recorded
-P1450	DONE	retro: no artefact contract was recorded
-P1549	DONE	retro: no artefact contract was recorded
-W1352-B	DONE	retro: no artefact contract was recorded
+P1c	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+G1a	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+G1d	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+R81	DONE_NEG	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P264	DONE_NEG	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P288	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P289	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P292	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P301	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P306	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P352	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P371	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P375	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P397	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P422	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P466	DONE_NEG	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P489	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+R109	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P564	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P565	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P569	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P570	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P582	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P585	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P633	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P634	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P636	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P637	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P677	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P680	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P693	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P697	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P698	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P706	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P719	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P838	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P771	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P778	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P801	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P809	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P821	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P824	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P880	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P900	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P929	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P930	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P932	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P933	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1063	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1078	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1082	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1086	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1091	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1098	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1120	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1127	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1128	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1160	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1167	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1184	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1188	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1197	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1202	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1225	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1260	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1275	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1284	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C101	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C103	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C104	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C107	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1407	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1409	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C202	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1410	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C203	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C205	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C109	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C111	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C112	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C114	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1350	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+C120	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1355	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1449	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1450	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+P1549	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)
+W1352-B	DONE	retro evidence-lost: no independent result artefact found (W1395 adjudication)

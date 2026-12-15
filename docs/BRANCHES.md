@@ -593,3 +593,20 @@ W1370 在追"MI50 上还有谁在做"的时候撞到一个同名仓库，先把�
 
 - **P1595 batch12（493 条）**：`ci/ACCEPT_BATCH_W1394.tsv`，978 个 `grep:` 谓词，三根 166 dry-run **493/493 rows, 978/978 predicates, bad=0**（`albus/w1394/pred_dryrun_166.txt`）。覆盖 B8工程 536 条中 493 条，指向 `deploy/W8xx/W9xx/W10xx/AUDIT*` 结果文档、`REBUILD_RECIPE.tsv`、`CANDIDATE_POINTER.tsv`、`docs/DOWNSTREAM.md` 等；`ACCEPT_LEGACY` 581→88、`ACCEPT_FLOOR` 820→1313（real=1313）。
 - **P1656 新开（source W1394，OPEN）**：B8工程余 43 条无独立结果件——G1a/G1d/P306/P352/P371/P375/P397/P422/P564/P565/P569/P570/P582/P633/P634/P636/P637/P677/P680/P693/P697/P698/P706/P719/P838/P771/P778/P801/P809/P821/P824/P880/P900/P1184/P1188/P1197/P1202/P1225/P1260/P1275/P1284/P1350/P1450；按「不伪造」原则不写判据、不删 legacy，待补证或按 P1594 先例裁 evidence-lost。
+
+## W1395：对 W1385–W1394 的事实 review —— 十轮只动了账本；P1595 收口 + P1430 实盘复核 + 两处勘误
+
+**review（事实，可复核）**：W1385–W1394 共 10 个提交（`c1b3248f2..840df05ac`），`git diff --stat bcc6b7871..840df05ac` = 18 文件 +1350/−1052。
+其中账本类 14 个文件：`ACCEPT_LEGACY.tsv` −1045、`ACCEPT_BATCH_W1385..W1394.tsv` +1055（10 个新文件）、`ACCEPT_FLOOR.tsv` 1 行、`ACCEPT_TEMPLATES.md` +23/−3、`docs/BRANCHES.md` +51；
+代码只有 `ci/` 4 个文件 221 行（`accept_spec.py` +23/−1 旧式后缀、`report_lint.py` +4/−1 `%` 转义、`round_gate.py` +29/−1、`report_gate.py` +164 新门）；`engine/`/`terminal/`/`serve/`/`app/` **零行**。
+账本：rows 1667→1677、closed 1395→1401（+6：P1437 报告门新增、P1641/P1643/P1645 三条裁定、P1646 后缀解析、P1649 tag 索引回填）、
+新开 OPEN 债务行 9 条（P1647/P1648/P1650–P1656）；real acceptance 442→1313 与 ACCEPT_LEGACY 959→88 **恰好对冲（+871/−871）**——那是给旧已结行补 grep 谓词，不是新成果；
+官方加权 1620/1715（94.46%）→1626/1725（94.26%）、closed/rows 83.68%→83.54% ⇒ **进度确实倒退**。生产自 W1376（0.1.80）未动、重启 0、上游 behind 99 未变。
+**结论（机主问「我希望我是错的」）**：机主是对的。这十轮把「retro 验收债」当成了主线队列，每轮为满足 C1/A2 的「本轮要有台账行」再开一条 OPEN 债务行，分母 +1、分子不动，于是百分比每轮降。
+
+**W1395 处置（不新增行，只收口）**：
+- **P1595 收口**：余 88 条（ACCEPT_LEGACY）= 7 个债务登记行（P1647 3 / P1648 2 / P1651 4 / P1652 14 / P1654 4 / P1655 18 / P1656 43）逐条按 P1594 先例裁定 **evidence-lost**（保留 NO_ACCEPT、不造假判据），写入 `albus/w1395/P1595_DISPOSITION.tsv`；9 条债务行（P1647/P1648/P1650–P1656）与 P1595 同轮 DONE（accept = 该表 grep）；P1650 的 W1360/W1368/W1373 以 ROUND_INTEGRITY 的 JOB_ROUND 登记为准；P1653 SUPERSEDED。
+- **P1430 实盘复核（零停机，只读日志）**：只读 `/home/albus/strata166/data/strata-qwen38flash-udq4kxl-v2.log`（自 2026-12-14 02:27 +0800）3811 条 prompt 行：500–999 n=674 零复用 95.4%（W1307 基线 92–98%）、1k–2k 90.4%、2k–4k 95.9% ⇒ 512 门槛后实盘复用率无实质上移（`albus/w1395/P1430_reuse.txt`），不改配置。
+- **两处勘误**：P984 记「quant_quality.py 不在当前树」不成立——在 `terminal/tools/quant_quality.py`（413 行）+ `terminal/data/quant_quality/v1/`；P990 的在产 exe 从旧记 `c5f8f0a5` 更正为 `f03ca624`。数值门本身仍待窗口。
+- **口径**：DONE 1207→1218、closed 1401→1412、real 1313→1324、FLOOR 1313→1324、NO_ACCEPT 88 不变；台账 1677 条不增；加权 1637/1725 (94.90%)。以上 11 条收口里 10 条是账面收口、1 条（P1430）是实测，**生产零改动**。
+- **队列重锚**：离开账面债，回到真 OPEN：P1597 → P984 → P990 → P604 → P1581 → P1591 → P1043。
