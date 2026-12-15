@@ -29,7 +29,8 @@
 | B10环境与版本 | **已定**：版本/镜像/制品 → 专项账本或该轮结果文档里的 hash/tag；实测/判否 → 该轮证据文件里的唯一测量值；源码 → grep 源码符号 | `grep:deploy/artifact_ledger.tsv::e0a6987f732a401f780f5dad5812812f`；`grep:albus/w1323/s07_install.py::/data/bin/strata-0.1.77-w1322-1eecfa29`；`grep:engine/include/strata/prefill/kva.hpp::tap_first` |
 | CI与治理 | **已定（W1383）**：门脚本/工作流里的结果字面量（`grep:`）或 `round:W####::path`（该轮提交确实改过那个文件）；台账/索引类用 `minrows:` / `grep:` 结果值 | `grep:.github/workflows/gpu-gate.yml::Checkout source is canonical`；`round:W1345::.github/workflows/check.yml`；`minrows:deploy/RELEASE_TAGS.tsv::77` |
 | B1参数轴 | **已定（W1385）**：参数实测/判否 → `deploy/W832_OPT_PLAN_V2.md` / `W86x_*.md` / `AUDIT19_*.md` 或 `deploy/params/PARAM_REGISTER.tsv` 的结果级数值；源码核实 → grep 源码符号/注释；`docs/DOWNSTREAM.md` 的轮次回写段落可作结果记录 | `grep:deploy/W832_OPT_PLAN_V2.md::51.75 tok/s`；`grep:deploy/params/PARAM_REGISTER.tsv::524.45`；`grep:docs/DOWNSTREAM.md::794 ms` |
-| B2数值债 | 待做：先建结论表，再用 `rowid:` / `grep:` 指到表里的行 | — |
+| B2数值债 | **已定（W1388）**：数值债/判据表 → `deploy/W832_OPT_PLAN_V2.md` §4.4 结果表或 `deploy/params/PARAM_REGISTER.tsv` 的符号+数值；判否教训 → 同文档结果段 | `grep:deploy/W832_OPT_PLAN_V2.md::STRATA_HC_Q8=0`；`grep:deploy/W832_OPT_PLAN_V2.md::0.0171`；`grep:deploy/params/PARAM_REGISTER.tsv::STRATA_MMQ_KQ` |
+| B7配置旋钮 | **已定（W1388）**：旋钮实测/判否 → `docs/DOWNSTREAM.md` 轮次段、`deploy/W986_PLAN_V3.md`、`deploy/W832_OPT_PLAN_V2.md` 或 `PARAM_REGISTER.tsv` 的 env 行 | `grep:docs/DOWNSTREAM.md::conversation-cache-min-tokens`；`grep:deploy/W986_PLAN_V3.md::0.2–0.7%`；`grep:deploy/params/PARAM_REGISTER.tsv::STRATA_PREFILL_TIMING=1` |
 | B8工程 / B6判定探针 | 待做：同上（一次性实测结论 → 结论表 + 行字面量） | — |
 
 ## 批次记录（累计 floor）
@@ -43,4 +44,6 @@
 | W1386 | CI与治理 | 42（见 `ci/ACCEPT_BATCH_W1386.tsv`） | 结果级字面量指向 `deploy/AUDIT*.md` / `FOUR_ITEM_REPORT_*.md` / `deploy/albus/w1315、w1326、w1341` 产物 / `docs/BRANCHES.md` / `.github/workflows/gpu-gate.yml`；W1352-B/P932 2 条无独立结果件留在 legacy（新开 P1648）；dry-run 42/42 rows、46/46 predicates、bad=0（`albus/w1386/pred_dryrun_166.txt`） | 314→359（含 P1641/P1643/P1645 收口） | 1082→1040 |
 | W1387 | B10环境与版本 | 61（见 `ci/ACCEPT_BATCH_W1387.tsv`） | 结果级字面量指向 `deploy/AUDIT*.md` / `W832_OPT_PLAN_V2.md` / `W8xx-W9xx` 结果文档 / `PARAM_REGISTER.tsv` / `FOUR_ITEM_REPORT_W1172.md` / `AUDIT94\|95\|97` / `docs/BRANCHES.md` / `docs/DETAILS.md` 与已提交的 `docs/audits/2026-11-10-m7-freeze/evidence47` W1047-W1060 轮回复快照；dry-run 61/61 rows、113/113 predicates、bad=0（`albus/w1387/pred_dryrun_166.txt`） | 359→420（+P1437 收口=421） | 1040→979 |
 
-B10环境与版本块已在 legacy 清零；B1参数轴 余 3 条（P1c/P264/P489，P1647）、CI与治理 余 2 条（W1352-B/P932，P1648）仍在 `ACCEPT_LEGACY.tsv`（共 979 条跨块待补：B8工程 536 / B6判定探针 214 / B5本机缺口 93 / B4上游移植 37 / 度量更正 26 / 性能与标定 16 / B2数值债 12 / B7配置旋钮 8 / 依赖与版本 7 等），P1595 保持 OPEN；后续批次按同模板续补。
+| W1388 | B2数值债 + B7配置旋钮 | 20（见 `ci/ACCEPT_BATCH_W1388.tsv`） | B2 12 条指向 `deploy/W832_OPT_PLAN_V2.md` / `PARAM_REGISTER.tsv` / evidence47 w1060 回复；B7 8 条指向 `docs/DOWNSTREAM.md` / `W986_PLAN_V3.md` / `W832_OPT_PLAN_V2.md` / `PARAM_REGISTER.tsv`；dry-run 20/20 rows、40/40 predicates、bad=0（`albus/w1388/pred_dryrun_166.txt`） | 421→441（+P1649 收口=442） | 979→959 |
+
+B10环境与版本、B2数值债、B7配置旋钮三块已在 legacy 清零；B1参数轴 余 3 条（P1c/P264/P489，P1647）、CI与治理 余 2 条（W1352-B/P932，P1648）仍在 `ACCEPT_LEGACY.tsv`（共 959 条跨块待补：B8工程 536 / B6判定探针 214 / B5本机缺口 93 / B4上游移植 37 / 度量更正 26 / 性能与标定 16 / 依赖与版本 7 等），P1595 保持 OPEN；后续批次按同模板续补。

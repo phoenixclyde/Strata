@@ -9,14 +9,6 @@ P916	DONE	retro: no artefact contract was recorded
 P917	DONE	retro: no artefact contract was recorded
 P918	DONE	retro: no artefact contract was recorded
 P1c	DONE	retro: no artefact contract was recorded
-K1	DONE	retro: no artefact contract was recorded
-K2	DONE	retro: no artefact contract was recorded
-K3	DONE	retro: no artefact contract was recorded
-K4	DONE	retro: no artefact contract was recorded
-K5	DONE	retro: no artefact contract was recorded
-K6	DONE	retro: no artefact contract was recorded
-K7	DONE	retro: no artefact contract was recorded
-K8	DONE	retro: no artefact contract was recorded
 E1	DONE	retro: no artefact contract was recorded
 E2	DONE	retro: no artefact contract was recorded
 E3	DONE	retro: no artefact contract was recorded
@@ -27,7 +19,6 @@ G1	DONE_NEG	retro: no artefact contract was recorded
 G3	DONE_NEG	retro: no artefact contract was recorded
 G5	DONE_NEG	retro: no artefact contract was recorded
 M1	DONE	retro: no artefact contract was recorded
-R1	DONE_NEG	retro: no artefact contract was recorded
 G1a	DONE	retro: no artefact contract was recorded
 G1b	DONE	retro: no artefact contract was recorded
 G1c	DONE	retro: no artefact contract was recorded
@@ -53,7 +44,6 @@ R26	DONE	retro: no artefact contract was recorded
 R36	DONE	retro: no artefact contract was recorded
 R37	DONE_NEG	retro: no artefact contract was recorded
 R44	DONE	retro: no artefact contract was recorded
-R45	DONE	retro: no artefact contract was recorded
 R46	DONE_NEG	retro: no artefact contract was recorded
 R49	DONE	retro: no artefact contract was recorded
 R50	DONE_NEG	retro: no artefact contract was recorded
@@ -87,18 +77,14 @@ R88	DONE_NEG	retro: no artefact contract was recorded
 R89	DONE	retro: no artefact contract was recorded
 R91	DONE_NEG	retro: no artefact contract was recorded
 R93	DONE	retro: no artefact contract was recorded
-P258	DONE	retro: no artefact contract was recorded
 P262	DONE	retro: no artefact contract was recorded
 P263	DONE_NEG	retro: no artefact contract was recorded
 R94	DONE_NEG	retro: no artefact contract was recorded
 P264	DONE_NEG	retro: no artefact contract was recorded
 P266	DONE_NEG	retro: no artefact contract was recorded
-P267	DONE	retro: no artefact contract was recorded
 R95	DONE	retro: no artefact contract was recorded
-P268	DONE	retro: no artefact contract was recorded
 P270	DONE	retro: no artefact contract was recorded
 P271	DONE	retro: no artefact contract was recorded
-P272	DONE	retro: no artefact contract was recorded
 P273	DONE	retro: no artefact contract was recorded
 P274	DONE	retro: no artefact contract was recorded
 P275	DONE_NEG	retro: no artefact contract was recorded
@@ -126,7 +112,6 @@ P300	DONE	retro: no artefact contract was recorded
 P301	DONE	retro: no artefact contract was recorded
 P302	DONE	retro: no artefact contract was recorded
 P303	DONE	retro: no artefact contract was recorded
-R98	DONE_NEG	retro: no artefact contract was recorded
 P304	DONE	retro: no artefact contract was recorded
 P305	DONE	retro: no artefact contract was recorded
 P306	DONE	retro: no artefact contract was recorded
@@ -266,8 +251,6 @@ P466	DONE_NEG	retro: no artefact contract was recorded
 P467	DONE_NEG	retro: no artefact contract was recorded
 P468	DONE	retro: no artefact contract was recorded
 P469	DONE_NEG	retro: no artefact contract was recorded
-P470	DONE	retro: no artefact contract was recorded
-P471	DONE	retro: no artefact contract was recorded
 R105	DONE	retro: no artefact contract was recorded
 P480	DONE	retro: no artefact contract was recorded
 P483	DONE	retro: no artefact contract was recorded
@@ -278,7 +261,6 @@ P491	DONE	retro: no artefact contract was recorded
 P492	DONE	retro: no artefact contract was recorded
 P493	DONE	retro: no artefact contract was recorded
 P494	DONE	retro: no artefact contract was recorded
-P495	DONE	retro: no artefact contract was recorded
 R106	DONE	retro: no artefact contract was recorded
 P496	DONE	retro: no artefact contract was recorded
 R107	DONE	retro: no artefact contract was recorded
@@ -924,11 +906,9 @@ P1408	DONE	retro: no artefact contract was recorded
 P1409	DONE	retro: no artefact contract was recorded
 C202	DONE	retro: no artefact contract was recorded
 P1410	DONE	retro: no artefact contract was recorded
-P1411	DONE_NEG	retro: no artefact contract was recorded
 P1416	DONE	retro: no artefact contract was recorded
 C203	DONE	retro: no artefact contract was recorded
 P1418	DONE	retro: no artefact contract was recorded
-P1428	DONE	retro: no artefact contract was recorded
 C205	DONE	retro: no artefact contract was recorded
 C109	DONE	retro: no artefact contract was recorded
 P1325	DONE_NEG	retro: no artefact contract was recorded

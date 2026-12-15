@@ -555,3 +555,9 @@ W1370 在追"MI50 上还有谁在做"的时候撞到一个同名仓库，先把�
 
 - **P1437 收口（报告门首次有消费者）**：新增 `ci/report_gate.py` —— 读 `deploy/ROUND_INTEGRITY.tsv` 的最后一条 `FULL_ROUND` 行，在三根下解析 anchor（`albus/w####/reply.md`）并调用 `ci/report_lint.py`；缺矩阵 / 无 FULL_ROUND 行 / anchor 打不开一律 FAIL，不 SKIP。接进 `ci/round_gate.py`：`--status` 打印 `REPORT_GATE: PASS|FAIL` 行，`--ci` 跑 `report_gate --self-test`（6/6）。此前 `report_lint` 只在 `--ci` 里喂内联夹具，真实四件套报告从未被任何门读过。
 - **P1649 开（source W1387，OPEN）**：发布 tag 索引/快照停在 `mi50-0.2.29-r97` —— `deploy/RELEASE_TAGS.tsv` 83 行、`deploy/tags_from_git.tsv` 35 行，而 166 检出实有 101 个 `mi50-*` tag（到 r115），差集 18 个（r98..r115）；origin 已推到 r117（检出尚缺 r116/r117）⇒ 对 origin 差 20 个。`ledger_check` C2 只用 35 个 tag 的快照求值，r98 之后对 C2 隐形。本轮不改账本数据，只登记与给出重生步骤。
+
+## W1388：发布 tag 索引回填清账（P1649 收口）/ 快照刷新暴露的新债
+
+- **P1649 收口（tag 索引与快照一致到 r118）**：166 检出先经本地 tag bundle 补齐 r116/r117/r118（到 104 个 `mi50-*` tag，含 `mi50-test`）；`ci/git_snapshot.py` 在 166 检出重生 `gitlog.txt`（12,382 subjects）/ `tags_from_git.tsv`（35→104）/ `tree.txt`（9,718 paths），旧件留 `.bak_w1388`；`deploy/RELEASE_TAGS.tsv` 83→104 行（补 r98..r118 共 21 行，`kind` 由 `git cat-file -t` 判定——r111=lightweight 按 W1386 裁定只登记不重建，其余 annotated；`sha_full` = `tag^{commit}`）。`ledger_check` C2 现对全部 104 个 tag 求值且 PASS（0 unseen）。
+- **快照刷新暴露并同轮修掉的两笔旧债**：① C4 —— P1580/P1587 的 ref 仍指 W1383 已删的 `ci/ROUNDS_DISPOSITION.tsv`，改指 `deploy/ROUND_INTEGRITY.tsv`（文本已并入唯一权威）；② C1 —— W1360/W1368/W1373 三个有提交无台账行的轮次（旧 git 快照停在较早 HEAD 所以 C1 一直没看见），新开 `P1650` 登记为 OPEN debt（source 同时含三个轮号以让 C1 有户头）。
+- **纪律**：快照是视图不是全集；刷新视图会把旧绿变成红——红要修账或开行，不许把新发现塞回 baseline 掩盖。

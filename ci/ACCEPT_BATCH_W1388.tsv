@@ -1,0 +1,21 @@
+id	block	predicate	why
+K5	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_ROUTE_TAIL_SKIP=0;grep:deploy/W832_OPT_PLAN_V2.md::0.0008	B2数值债 W1388 判据：ROUTE_TAIL_SKIP
+R98	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::PREFILL_RING=768;grep:deploy/W832_OPT_PLAN_V2.md::W1014	B2数值债 W1388 判据：wait copy 的预取深度：ring 槽数与 issuer 的领先量（`STRATA_PREFILL_RING` / `STREAM_AHEAD` / `STAGER_RING` 一族）
+K8	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::GDN_PP;grep:docs/audits/2026-11-10-m7-freeze/evidence47/ci__workbuddy__albus__w1060__reply.md::gdnpp	B2数值债 W1388 判据：GDN_PP
+P471	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::0.0411;grep:deploy/W832_OPT_PLAN_V2.md::逐位不变	B2数值债 W1388 判据：必须记进门的教训：数值门的**任何**一只臂，其扰动都已经落在 1e-7 以上的放大区；只有逐位不变才叫「零扰动」
+K1	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::--kv fp16;grep:deploy/W832_OPT_PLAN_V2.md::0.0013	B2数值债 W1388 判据：kv k8v4
+K7	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::GDN_HEAD;grep:deploy/params/PARAM_REGISTER.tsv::STRATA_GDN_HEAD	B2数值债 W1388 判据：GDN_HEAD
+P495	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::28,695;grep:deploy/W832_OPT_PLAN_V2.md::W1040	B2数值债 W1388 判据：装机数值证据：**1000 / 8000 / 16000 / 20000 token 四个 prompt 的 fp32 全词表 logits 逐字节相同**（含强制一次增长的 20000）；28,695 token 的 needle 前后都命中
+K4	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_HC_Q8=0;grep:deploy/W832_OPT_PLAN_V2.md::0.0011	B2数值债 W1388 判据：HC_Q8
+P470	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::同噪控制臂;grep:deploy/W832_OPT_PLAN_V2.md::0.0411	B2数值债 W1388 判据：数值门改造（新的判据）：必须带一只「同噪控制臂」——可证等价的算术重排，KL floor = 0.04；候选 ≤ floor 不可判，≥2× floor 才算有害
+K3	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_SELECT_SIMT=0;grep:deploy/W832_OPT_PLAN_V2.md::0.0004	B2数值债 W1388 判据：SELECT_SIMT
+K6	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::0.0171;grep:deploy/params/PARAM_REGISTER.tsv::STRATA_MMQ_KQ	B2数值债 W1388 判据：MMQ_KQ
+K2	B2数值债	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_HIP_PROMPT_F16=0;grep:deploy/W832_OPT_PLAN_V2.md::0.0026	B2数值债 W1388 判据：HIP_PROMPT_F16
+P1411	B7配置旋钮	grep:docs/DOWNSTREAM.md::conversation-cache-slots;grep:docs/DOWNSTREAM.md::evictions	B7配置旋钮 W1388 判据：`--conversation-cache-slots` 4 -> 16：evictions 归零但 read 时间不动
+P1428	B7配置旋钮	grep:docs/DOWNSTREAM.md::conversation-cache-min-tokens;grep:docs/DOWNSTREAM.md::512	B7配置旋钮 W1388 判据：`--conversation-cache-min-tokens` 1024 -> 512：短对话第二轮 −86%
+R1	B7配置旋钮	grep:deploy/params/PARAM_REGISTER.tsv::STRATA_SELECT_SIMT=2;grep:deploy/params/PARAM_REGISTER.tsv::qsa_select.cu:1838	B7配置旋钮 W1388 判据：STRATA_SELECT_SIMT=2
+R45	B7配置旋钮	grep:deploy/params/PARAM_REGISTER.tsv::STRATA_RESIDENT_HEADROOM_GIB;grep:deploy/params/PARAM_REGISTER.tsv::W986	B7配置旋钮 W1388 判据：清理 config 里的惰性 env：`STRATA_RESIDENT_HEADROOM_GIB=0.5`（P65 判惰性，仍配着）
+P272	B7配置旋钮	grep:deploy/W986_PLAN_V3.md::0.2–0.7%;grep:deploy/params/PARAM_REGISTER.tsv::STRATA_PREFILL_TIMING=1	B7配置旋钮 W1388 判据：`STRATA_PREFILL_TIMING` 的 gather 相位占比（R87 判据数据）
+P267	B7配置旋钮	grep:deploy/params/PARAM_REGISTER.tsv::STRATA_PREFILL_TIMING=1;grep:deploy/W832_OPT_PLAN_V2.md::W990	B7配置旋钮 W1388 判据：`STRATA_PREFILL_TIMING=1`（prompt 路径分相位计时）
+P258	B7配置旋钮	grep:deploy/params/PARAM_REGISTER.tsv::STRATA_RESIDENT_HEADROOM_GIB;grep:deploy/params/PARAM_REGISTER.tsv::W986	B7配置旋钮 W1388 判据：删死参 `STRATA_RESIDENT_HEADROOM_GIB`（P65 惰性 env）
+P268	B7配置旋钮	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_MMQ_DEBUG_J;grep:deploy/W986_PLAN_V3.md::W991	B7配置旋钮 W1388 判据：`STRATA_MMQ_DEBUG_J=1`（打印每次 pick_J 的 ncols→J）
