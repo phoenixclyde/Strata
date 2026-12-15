@@ -20,6 +20,10 @@
 # engine/src/kernels/cuda, every one of them changed by that merge and none by us.  Frozen, not
 # fixed: editing an upstream file conflicts on it in every future merge.  One row left the set
 # (src/q4lite/q4_hc.cu case #6, the sixth STRATA_USE_HIP block) because upstream rewrote it.
+# W1397/P1597: removed `SRC2 src/core/layer.cpp::#ifdefined(STRATA_USE_HIP)#1` -- pool_grow now
+# carries `|| defined(STRATA_HIP_GFX906)` in the tree, so the gfx906 build compiles upstream 5173db096's
+# map-all-before-zero order.  The row is gone on purpose: re-introducing the STRATA_USE_HIP-only guard
+# fails the audit as new SRC2N debt instead of hiding behind frozen debt.
 SRC1	src/core/mtp.cpp::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/core/mtp.cpp::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/core/peer_experts.cpp::#if!defined(STRATA_USE_HIP)#1
@@ -184,7 +188,6 @@ SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#4
 SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#5
-SRC2	src/core/layer.cpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/core/mtp.cpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/core/mtp.cpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/core/mtp.cpp::#ifdefined(STRATA_USE_HIP)#3

@@ -665,7 +665,12 @@ int64_t pool_slots_mapped(const ElasticPool& p) {
 bool pool_grow(ElasticPool& p, int64_t cells, const std::function<strata::core::VmmChunk()>& take) {
     const uint64_t G = strata::core::vmm_granularity();
     const int64_t slots = pool_slots(p, cells);
-#if defined(STRATA_USE_HIP)
+// W1397/P1597: the gfx906 production build defines STRATA_HIP_GFX906 and never STRATA_USE_HIP (it is the
+// CUDA layout compiled as HIP through the compat layer), so upstream 5173db096's guard alone compiled this
+// fix out here while production runs --kv-grow.  pool_grow's ordering is a HIP runtime property, so gfx906
+// takes the same branch; ci/backend_guard_baseline.tsv no longer freezes this hit, so dropping the gfx906
+// term again fails backend_guard_audit as new SRC2N debt.
+#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
     // HIP: every array's new chunks are mapped BEFORE the first of them is written.  Zeroing an array's chunks before the next
     // array is mapped faulted on an R9700 (gfx1201, ROCm 7.10, about one start in two of the Compact main route): the fill of
     // the INT8 K/V's K-scale chunk, then the map of the V-scale chunk right next to it, and the first write there hit an
