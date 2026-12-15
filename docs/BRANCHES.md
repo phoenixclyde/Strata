@@ -550,3 +550,8 @@ W1370 在追"MI50 上还有谁在做"的时候撞到一个同名仓库，先把�
 | **P1643 发布 tag 类型** | `mi50-0.2.31-r111` 是 lightweight tag（`git cat-file -t` = `commit`，指向 5374f8917；r103/r110/r112 为 `tag`）。**不移动、不重建既有 tag**（规矩），只登记为已知例外；**今后发布 tag 一律 annotated（`git tag -a`）**，与 `docs/DOWNSTREAM.md` 发布配方一致。W1316 把 r92 从 lightweight 改成 annotated 是旧例，不适用于 r111。 |
 | **P1641 历史 run JSON 的 git_head** | W1380 实测 `/home/albus/strata166/ci/state/runs/*.json` 102 条里 30 条 `git_head=db22b7bb3`，是当时 `ci/bench.py` 硬编码旧检出的产物，与实测引擎（exe md5 `f03ca624` / 构建树 `6c294c010`）不符。历史 run JSON 是证据，不重写；引用那 30 条时以 exe md5 + `ENGINE_BUILD_EVIDENCE.tsv` + 侧车 `.prov` 为准，不引用其 git_head。`ci/bench.py` 已改为 `STRATA_REPO` > `host.local.sh` > 规范检出解析（W1380）。 |
 | **P1645 治理归档仓 deploy 副本** | 治理归档仓 deploy 副本是冻结历史副本（最后提交 W1279 `72061d9`：PROGRESS 1515 行 / ROUND_INTEGRITY 85 行）——不是活账本、也不每轮同步；活账本是 166 `deploy/PROGRESS.tsv`（W1386 收口 1669 行）。W1089 已定「治理仓属于历史遗留归档资产，不介入日常开发流程」，本机收尾门不读它；`ci/ledger_check.py` 的 `ARCHIVE_SNAPSHOT.txt` 自报 + `--require-live` 判 C0 是这条裁定的机器形态。 |
+
+## W1387：报告门接上真实报告 / 发布 tag 索引漂移登记
+
+- **P1437 收口（报告门首次有消费者）**：新增 `ci/report_gate.py` —— 读 `deploy/ROUND_INTEGRITY.tsv` 的最后一条 `FULL_ROUND` 行，在三根下解析 anchor（`albus/w####/reply.md`）并调用 `ci/report_lint.py`；缺矩阵 / 无 FULL_ROUND 行 / anchor 打不开一律 FAIL，不 SKIP。接进 `ci/round_gate.py`：`--status` 打印 `REPORT_GATE: PASS|FAIL` 行，`--ci` 跑 `report_gate --self-test`（6/6）。此前 `report_lint` 只在 `--ci` 里喂内联夹具，真实四件套报告从未被任何门读过。
+- **P1649 开（source W1387，OPEN）**：发布 tag 索引/快照停在 `mi50-0.2.29-r97` —— `deploy/RELEASE_TAGS.tsv` 83 行、`deploy/tags_from_git.tsv` 35 行，而 166 检出实有 101 个 `mi50-*` tag（到 r115），差集 18 个（r98..r115）；origin 已推到 r117（检出尚缺 r116/r117）⇒ 对 origin 差 20 个。`ledger_check` C2 只用 35 个 tag 的快照求值，r98 之后对 C2 隐形。本轮不改账本数据，只登记与给出重生步骤。

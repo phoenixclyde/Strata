@@ -313,6 +313,15 @@ def ci():
             fails.append("report_lint %s self-test did not behave as expected (%s)" % (label, last))
         else:
             print("  report_lint %-12s self-test ok" % label)
+    # W1387/P1437: report_lint was only ever run on inline fixtures -- no gate linted the real
+    # report a round wrote.  report_gate reads the last FULL_ROUND row of ROUND_INTEGRITY.tsv,
+    # resolves its anchor and lints that file (called from status() below).  Its self-test pins
+    # the positive/negative/missing-anchor/empty-matrix cases.
+    rp = run([PY, str(HERE / "report_gate.py"), "--self-test"])
+    if rp.returncode != 0:
+        fails.append("report_gate --self-test: " + (rp.stdout + rp.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + rp.stdout.strip().splitlines()[-1])
     # W1381/P1629: the upstream-sync skill had been rewritten only in its header; its
     # commands still said `git rebase`, old paths that do not exist, and a strata-ci that
     # has no +x on 166.  This self-test pins the checker that keeps the text honest.
@@ -592,6 +601,17 @@ def status():
         fails.append("accept_spec: " + (ac.stdout + ac.stderr).strip().replace("\n", " | ")[-400:])
     else:
         print("  " + [l for l in ac.stdout.strip().splitlines() if l.startswith("ACCEPT:")][-1])
+    # W1387/P1437: the real report gate.  accept_spec checks the ledger; nothing checked the
+    # four-section report the newest FULL_ROUND row names.  The matrix lives next to the ledger
+    # and the report lives in the evidence mirror (/home/albus/albus/w####/reply.md), so every
+    # root accept_spec gets is passed here too.
+    _rg = run([PY, str(HERE / "report_gate.py"), "--check",
+               "--matrix", str(dep / "ROUND_INTEGRITY.tsv"),
+               "--root", _src, "--root", str(dep.parent), "--root", _evroot0])
+    if _rg.returncode != 0:
+        fails.append("report_gate: " + (_rg.stdout + _rg.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + _rg.stdout.strip().splitlines()[-1])
     # W1378/P1636: existence leg only -- the deploy host holds the mirror, not the source, so it
     # can say "the cited file is here" and not "and it is the byte that was written".  The compare
     # leg runs where the evidence is written (Windows): ci/evidence_mirror.py --check / --sync.
