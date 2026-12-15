@@ -1,0 +1,494 @@
+id	block	predicate	why
+P913	B8工程	grep:deploy/W1173_EVIDENCE_CHAIN.md::STRATA_WS;grep:deploy/W1173_EVIDENCE_CHAIN.md::LEGACY	B8工程 W1394 判据：证据链复原：ref 语义六分 + 多根解析，630 LEGACY 归零
+P914	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::EVIDENCE_PROBE_166.tsv;grep:deploy/W832_OPT_PLAN_V2.md::evidence_check.py	B8工程 W1394 判据：evidence_check.py 纳入版控 + 166 探测清单入 deploy
+P915	B8工程	grep:deploy/W1173_EVIDENCE_CHAIN.md::EVIDENCE_INDEX;grep:deploy/W1173_EVIDENCE_CHAIN.md::UNRECOVERABLE	B8工程 W1394 判据：EVIDENCE_INDEX 撤销 W<1153 通配行 → 逐轮逐件登记
+P916	B8工程	grep:deploy/W1173_EVIDENCE_CHAIN.md::AUDIT93;grep:deploy/W1173_EVIDENCE_CHAIN.md::branch_recon	B8工程 W1394 判据：AUDIT93 两条断言更正（1888 件在位 / 137 条不成立）
+P917	B8工程	grep:deploy/AUDIT_INDEX.md::PROGRESS;grep:deploy/AUDIT_INDEX.md::CI_RUNS	B8工程 W1394 判据：账本漂移修复：12 件回迁 + 80 行 PROGRESS + CRLF 归一
+P918	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::6280311e3;grep:deploy/W832_OPT_PLAN_V2.md::DEPLOY_GATE	B8工程 W1394 判据：D7 由 exempt 转真 success：run 44982014656 + tag mi50-0.2.17-r67-c2
+G1b	B8工程	grep:deploy/W842_SIMT2.md::sync_gfx906.sh;grep:deploy/W839_ARCH_ENTRY.md::sync_gfx906.sh	B8工程 W1394 判据：sync_gfx906.sh 边界（CMakeLists 只比标记）
+G1c	B8工程	grep:deploy/W845_BRANCH_TRUTH.md::verify_patches.sh;grep:deploy/W845_BRANCH_TRUTH.md::PROVENANCE	B8工程 W1394 判据：门禁 verify_patches.sh 17 项
+P262	B8工程	grep:deploy/AUDIT25_W952_W985.md::7ee33b02;grep:deploy/AUDIT25_W952_W985.md::e0b975d8	B8工程 W1394 判据：门的三次加固（restart-baseline / 三分判定 / unset + 多长度）
+P271	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ci/build.sh;grep:deploy/W832_OPT_PLAN_V2.md::KQUANTS	B8工程 W1394 判据：构建链纪律：一切重编先读 `ci/build.sh` 与 r32 CMakeCache，不自行摸索 configure
+P303	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::plan_retired.py;grep:deploy/W832_OPT_PLAN_V2.md::audit_index.py	B8工程 W1394 判据：门：审计索引必须随审计更新 + `plan_retired.py` 拦退役数字
+P304	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::audit_index.py;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT_INDEX	B8工程 W1394 判据：审计索引的计数与合计改由表推导（不再手抄）
+P319	B8工程	grep:docs/DOWNSTREAM.md::report_depth.py;grep:docs/DOWNSTREAM.md::report_lint.py	B8工程 W1394 判据：四项报告内容退化（字数 −53%、args 19→1、引用最多 3 处）与新门 `report_depth.py`
+P320	B8工程	grep:docs/DOWNSTREAM.md::round_close.py;grep:docs/DOWNSTREAM.md::report_depth	B8工程 W1394 判据：门要分层：`report_lint` 管字段、`report_depth` 管内容，已同路径接进 `round_close.py`
+P329	B8工程	grep:deploy/reply_W1376.md::round_close;grep:docs/DOWNSTREAM.md::round_close	B8工程 W1394 判据：报告唯一副本：`albus/<轮>/reply.md`，聊天贴全文；`round_close --post` 打 md5+字符数
+P336	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::e21b1b01;grep:deploy/W832_OPT_PLAN_V2.md::ffa80d73	B8工程 W1394 判据：上游 208 提交零冲突并到 `v0.2.11`（`e21b1b01`，338 文件 +21481/−1187），引擎面只有 3 个 TU
+P340	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::22abb0c0;grep:deploy/W832_OPT_PLAN_V2.md::e21b1b01	B8工程 W1394 判据：rebase 取代 merge：64 提交重放到 upstream v0.2.11，线性、0 冲突，force-push 到 `22abb0c0`
+P345	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::5758d818;grep:deploy/W832_OPT_PLAN_V2.md::ecf3cfc5	B8工程 W1394 判据：镜像分层构建：`FROM 0.2.10-101` 只换 `/src`（完整 Dockerfile 的 pip 步骤不可用）
+P348	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::71afeb5c;grep:deploy/W832_OPT_PLAN_V2.md::5e63174d	B8工程 W1394 判据：完整 review：9 项已复核、5 项未做（质量门/长上下文/可重现镜像/清理/单 TU 废止）、5 条根因
+P350	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3cf03257f219afbe7334045ff7c6a06ac68c627d;grep:deploy/W832_OPT_PLAN_V2.md::cf03257f219afbe7334045ff7c6a06ac68c627d	B8工程 W1394 判据：生产 llama.cpp = b11062 / 3cf03257（2026-09-20），自 0.2.8p2 起四个镜像整树同 hash 未变
+P351	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ci/release_check.py;grep:deploy/W832_OPT_PLAN_V2.md::ci/selftest_pin.py	B8工程 W1394 判据：第五个指针：依赖 pin 按**内容**校验（40 位 sha + 整树 hash + 构建引用数），并证明它会红
+P353	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::albus/w1022/diff_container.py;grep:deploy/W832_OPT_PLAN_V2.md::diff_container.py	B8工程 W1394 判据：容器重建漏 `--ulimit memlock=-1:-1`（连做 5 次），因为记录写的是结果不是 flag；改为一律 diff HostConfig 18 键
+P354	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3259ab6e5dd86fad1931962d784702cb53c7877b;grep:deploy/W832_OPT_PLAN_V2.md::ab6e5dd86fad1931962d784702cb53c7877b	B8工程 W1394 判据：llama.cpp 最新 tag b12129 = 3259ab6e：全树编过、二进制可跑、数值一致，但 prefill −4.0/−4.6% ⇒ REJECTED，已回滚
+P355	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::4db10037;grep:deploy/W832_OPT_PLAN_V2.md::372106ed	B8工程 W1394 判据：b12129 移植清单（4 类 34 处）留档在 `exp/lcpp-b12129` = 4db10037，主 tree 保持可编 b11062
+P356	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::moe_mmq.cu;grep:deploy/W832_OPT_PLAN_V2.md::mmid.cu	B8工程 W1394 判据：为什么 #31047 的 MI50 1.23× 抄不到：它走 mmid 的 tile 分配表（Q4_0 microbatch 64），我们的 K-quant 专家用自建 bounds
+P357	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3cf03257;grep:deploy/W832_OPT_PLAN_V2.md::e3dd2f54	B8工程 W1394 判据：容器内版本实测：ROCm 打包 10.1.0 / HIP 7.16.26323 / clang 24.0.0git；llama.cpp b11062 = 3cf03257
+P359	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3ed7284f;grep:deploy/W832_OPT_PLAN_V2.md::69ee2ecc	B8工程 W1394 判据：#31047 把 mmq_args 的 expert_bounds 换成 tile_spec（16 字节/条），b12169 需重写 MoE 分派层，不是改签名
+P361	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::round_close;grep:deploy/reply_W1376.md::round_close	B8工程 W1394 判据：四项报告成独立技能 `strata-report`（四项结构 + 十字段取值命令 + 门 + 失败模式）
+R99	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::69ee2ecc;grep:deploy/W832_OPT_PLAN_V2.md::7fdd5d3c	B8工程 W1394 判据：生产 llama.cpp 升到最新（b12169）：S0 对照 → S1 单提交 #31047 → S2 全树 → S3 验收 → S4 落生产
+P362	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::372106ed;grep:deploy/W832_OPT_PLAN_V2.md::c81ada30	B8工程 W1394 判据：GitHub Actions 已被禁用（dispatch 返回 422）：最近 5 次提交没跑过任何 CI，我此前报的「CI」都是本地门
+P363	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::7fdd5d3c;grep:deploy/W832_OPT_PLAN_V2.md::a8e86e76	B8工程 W1394 判据：R99/S1 第一次尝试：tile_spec 版全量编过，但 75-token prefill 触发 watchdog hang（exit -6），已回滚
+P366	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::372106ed;grep:deploy/W832_OPT_PLAN_V2.md::allowed_actions	B8工程 W1394 判据：GitHub Actions 不可用的事实与判据：`enabled:true` + dispatch 422 + 最后 run #44；判 CI 要看 `actions/runs` 有无该 sha
+P369	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::gh_gate.py;grep:deploy/W832_OPT_PLAN_V2.md::workflow_dispatch	B8工程 W1394 判据：仓库级 Actions 开关关闭且 API 翻不动：permissions=enabled + PUT 204 + dispatch 422；同账号非 fork 仓正常 ⇒ 只能 Web UI 开
+P374	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::tile_spec;grep:deploy/W832_OPT_PLAN_V2.md::cfg_apply	B8工程 W1394 判据：R99 关闭：tile_spec 版数值不同（968-token 例第 59 字符分叉）+ 2K 503 ⇒ 不进 S2
+R100	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::new_pool_for_device;grep:deploy/W832_OPT_PLAN_V2.md::NINJA_RC	B8工程 W1394 判据：llama.cpp 整树升到 v0.9.0（b12110 / ggml 0.29.0）：面核实 → 1115 条评审 → 3 TU 适配 → 门 → 4% 归因（结论：慢在 MMQ 头）
+P376	B8工程	grep:deploy/W737_ROUTEK_PORT.md::src/kernels/cuda/*.cu;grep:deploy/W737_ROUTEK_PORT.md::quantize.cu	B8工程 W1394 判据：上游 llama.cpp 编译面核实：1115 条 commit 里只有 41 条碰我们编的文件，1002 条（89.9%）与我们无关
+P377	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::mmq-load-tiles.cuh;grep:deploy/W832_OPT_PLAN_V2.md::warp_size	B8工程 W1394 判据：41 条 A 类逐条判定：真能执行 4 条，其中 1 条改数值；35 条有惰性/不适用证明
+P378	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ggml_cuda_host.cu;grep:deploy/W832_OPT_PLAN_V2.md::moe_mmq.cu	B8工程 W1394 判据：0.9.0 的编译断点只有 3 个 TU / 4 处 API，改完即编过；`x_gate`/`glu_op` 的担心不成立
+P379	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::cfg_apply;grep:deploy/W832_OPT_PLAN_V2.md::4.3%	B8工程 W1394 判据：0.9.0 的门：prefill −3.6~−4.3%（7×CV）、decode 平、贪心指纹 1/3 ⇒ 不采纳
+P380	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_CPU_SHARE;grep:deploy/W832_OPT_PLAN_V2.md::quantize_mmq_q8_1	B8工程 W1394 判据：0.9.0 的两个疑点待定位：prefill −4% 的来源（MMQ DS4 修正和 vs ggml-cpu 主机侧）、zh 的 content/reasoning 分区为何变
+P381	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::cfg_apply;grep:deploy/W832_OPT_PLAN_V2.md::3.8%	B8工程 W1394 判据：控制臂：同机、同协议、现在复测 001 = 532.76 ⇒ 0.9.0 的 −3.8% 不是时间/状态漂移
+P382	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::mmq-config-gcn.cuh;grep:deploy/W832_OPT_PLAN_V2.md::quantize_mmq_q8_1	B8工程 W1394 判据：H1 臂排除 #31247：把 Q8_1 修正和回退成 pin 的 Σx 后 prefill 仍 514.91 ⇒ 不是 4% 的原因
+P383	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::mmq-load-tiles.cuh;grep:deploy/W832_OPT_PLAN_V2.md::quantize.cu	B8工程 W1394 判据：H2 臂把 3.8% 全部归到 MMQ 头：0.9.0 的 ggml-base/cpu + pin 的 ggml-cuda ⇒ prefill 532.59/714.06（回到基线）
+P384	B8工程	grep:deploy/artifact_ledger.tsv::5e63174dbd7cc04e5fa1b5fc455b2a73;grep:deploy/artifact_ledger.tsv::e63174dbd7cc04e5fa1b5fc455b2a73	B8工程 W1394 判据：#29478（唯一 IN 条目）在 gfx906 + clang 24 上是零效果：打完补丁编出的二进制与生产 md5 逐字节相同
+P385	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::prec_src1;grep:deploy/W832_OPT_PLAN_V2.md::mmq_args	B8工程 W1394 判据：0.9.0 的 3.8% 具体是哪一条 commit 引入的：逐条二分未做（成本/收益），但融合路径已排除执行
+P386	B8工程	grep:deploy/W986_PLAN_V3.md::cfg_apply;grep:deploy/W832_OPT_PLAN_V2.md::cfg_apply	B8工程 W1394 判据：事故：p5 臂（pin+#29953）把 166 的 GPU 搞死——两个引擎同时持卡 + 我误用 systemctl reboot
+P387	B8工程	grep:deploy/reply_W1379.md::deploy.sh;grep:deploy/reply_W1378.md::deploy.sh	B8工程 W1394 判据：规矩（新增，立即生效）：装机臂前必须断言「只有一个引擎持卡」；控制脚本必须能在 ssh 断掉后自己收尾；166 禁止 reboot
+P388	B8工程	grep:deploy/AUDIT27_W1006_W1031.md::/tmp/greedy_fingerprint.py;grep:deploy/AUDIT27_W1006_W1031.md::greedy_fingerprint.py	B8工程 W1394 判据：旧「逐字节贪心指纹」门不成立：同一引擎同一提示连跑两次，en2k/zh2k 就不同
+P389	B8工程	grep:docs/DOWNSTREAM.md::common.cu;grep:docs/BRANCHES.md::common.cu	B8工程 W1394 判据：ladder-5 失败根因更正：不是 #29953，而是我搭的**混合树**（pin 的 common.cuh + 新 mmq.cuh）
+P390	B8工程	grep:deploy/artifact_ledger.tsv::6de7b937;grep:deploy/REBUILD_RECIPE.tsv::6de7b937	B8工程 W1394 判据：K10：0.9.0 树 + mmq 头@4c1004c（含 #29953/#30168/#30553）= 534.83/716.72，与基线持平 ⇒ 这段栈是**免费**的
+P391	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::RDNA4_M;grep:deploy/W832_OPT_PLAN_V2.md::4.9%	B8工程 W1394 判据：K13 锁定元凶：**#29948（gate/up+GLU 融合）一条就吃掉 ~5% prefill**（534.83→508.52 / 716.72→684.10）
+P392	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_LOGPOS;grep:deploy/W832_OPT_PLAN_V2.md::CPU_SHARE	B8工程 W1394 判据：quant_quality 的 K10 腿空转 10 分钟无输出 → 停掉并恢复生产；KL 门未完成，#29953 仍未做数值判定
+P393	B8工程	grep:deploy/AUDIT27_W1006_W1031.md::albus/audit27/scope.py;grep:deploy/AUDIT27_W1006_W1031.md::tools/audit_scope.py	B8工程 W1394 判据：AUDIT27：机械判定未审区间（W1006–W1031 共 26 轮）+ 补审 W706/W707 + 新门 audit_scope
+P394	B8工程	grep:deploy/AUDIT27_W1006_W1031.md::audit_scope.py;grep:deploy/AUDIT27_W1006_W1031.md::PROGRESS.tsv	B8工程 W1394 判据：§0.1 唯一事实块的分母与队列过期；新增 plan_facts_lint 派生校验
+P395	B8工程	grep:deploy/AUDIT26_W898_W1005.md::audit_index.py;grep:deploy/AUDIT26_W898_W1005.md::AUDIT_INDEX	B8工程 W1394 判据：AUDIT_INDEX 的 AUDIT25 行漏 P 分级（2/7/6）⇒ 合计少 15；fix_total 硬编码 W1005
+P396	B8工程	grep:deploy/AUDIT_INDEX.md::94d6949d;grep:deploy/AUDIT_INDEX.md::telemetry.py	B8工程 W1394 判据：四条已解决却仍 OPEN 的账本行（P380/P343/P346/P359）
+P398	B8工程	grep:deploy/AUDIT27_W1006_W1031.md::252ec8ff;grep:deploy/AUDIT27_W1006_W1031.md::greedy_fingerprint.py	B8工程 W1394 判据：【P0】lcpp_picks 活流程文档仍命令已废止的逐字节贪心指纹门，且仍写 #29953 REJECTED；本地快照与分支漂移
+P399	B8工程	grep:deploy/AUDIT_LEDGER_A24.tsv::albus/w1003/mirror_check.py;grep:deploy/AUDIT_LEDGER_A24.tsv::mirror_check.py	B8工程 W1394 判据：W1020 缺 reply.md（违反 P329 唯一副本）；mirror_check 把『最新审计件』写死成 AUDIT26
+P400	B8工程	grep:deploy/AUDIT27_W1006_W1031.md::tandem.cpp;grep:deploy/AUDIT27_W1006_W1031.md::AUDIT18	B8工程 W1394 判据：外网复核 5 条上游引用的适用范围 + 历史轮次补审登记
+P401	B8工程	grep:deploy/AUDIT28_OUTPUT_REMEDIATION.md::tools/plan_retired.py;grep:deploy/AUDIT28_OUTPUT_REMEDIATION.md::plan_retired.py	B8工程 W1394 判据：【P0】撤回 AUDIT26 对 #31188「PR 内无性能栏」的误判（外网复核）
+P402	B8工程	grep:deploy/AUDIT36_GOVERNANCE_W1072_W1082.md::tools/audit_outputs.py;grep:deploy/AUDIT36_GOVERNANCE_W1072_W1082.md::audit_outputs.py	B8工程 W1394 判据：审计输出整改：23 件编号审计补机读总判 + 39 件派生产物点名 + 新门 audit_outputs
+P403	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::plan_single_source.py;grep:deploy/AUDIT93_REMEDIATION.md::plan_single_source.py	B8工程 W1394 判据：方案单源化：§0.2 导航 + §6.5.0 回写块目录 + 历史排期横幅 + 行号指针改小节名
+P404	B8工程	grep:deploy/AUDIT28_OUTPUT_REMEDIATION.md::bak_a28_20261107_015655;grep:deploy/AUDIT28_OUTPUT_REMEDIATION.md::W986_PLAN_V3	B8工程 W1394 判据：外网补核 5 组 + 冻结件纪律 + 一次截断事故的恢复留痕
+P405	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::albus/w1002/round_close.py;grep:deploy/W832_OPT_PLAN_V2.md::tools/handoff_check.py	B8工程 W1394 判据：交接资产：可粘贴提示词 + 完整交接件 + 机械自证门 + 项目斜杠命令
+P406	B8工程	grep:docs/BRANCHES.md::workbuddy_space;grep:docs/BRANCHES.md::strata_ws	B8工程 W1394 判据：上网核实新会话继承机制：官方文档明确「每个对话独立上下文」，交接必须靠工作空间文件 + 提示词
+P407	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::mmq_pad_check.py;grep:deploy/W832_OPT_PLAN_V2.md::prefill.cpp	B8工程 W1394 判据：P392 静态重估：#29953 只改缓冲区大小（tile 选择逐行等价），且我们的 MoE 预填已自带 128 块余量
+P417	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::tools/claim_homes.py;grep:deploy/W832_OPT_PLAN_V2.md::claim_homes.py	B8工程 W1394 判据：账本加第 11 列 `KW:` + 新门 `claim_homes.py`：一条结论必须能被「按词」搜到
+P410	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::tools/stop_guard.py;grep:deploy/W832_OPT_PLAN_V2.md::round_ledger.py	B8工程 W1394 判据：自审：本轮两次漏交四件套；根因是所有门都是「拉」式，没有「推」式兜底
+P412	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::tools/stop_guard.py;grep:deploy/W832_OPT_PLAN_V2.md::stop_guard.py	B8工程 W1394 判据：CI 两条缺口处置：gfx906/mi50 加分支保护；Stop 钩子升级为跑真门（v3）
+P413	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::tools/deploy_gate.py;grep:deploy/W832_OPT_PLAN_V2.md::0.0139	B8工程 W1394 判据：「能否落生产」改为判据输出：新增 deploy_gate.py（六条 D1–D6）；主线不改 PR-only
+P414	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::deploy_gate.py;grep:deploy/W832_OPT_PLAN_V2.md::deploy.sh	B8工程 W1394 判据：「确保会触发」逐条实测；deploy_gate 接进 deploy.sh 3.5/8（无证据即停）
+P415	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::5e63174d;grep:deploy/W832_OPT_PLAN_V2.md::settings.json	B8工程 W1394 判据：把可复用件落成 4 个独立技能（钩子/装机门/IO归因/数值门），含判定不建的 3 项
+P419	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::v_dot4_i32_i8;grep:deploy/W832_OPT_PLAN_V2.md::v_mad_i32_i24	B8工程 W1394 判据：dp4a 在 gfx906 上一直是软件模拟：hip_compat 的 dp4a() 只给 gfx10/11/12 硬件分支，gfx906 落 portable 循环且后端不折回（实测 28 条指令 vs 1 条 v_dot4_i32_i8）；补 gfx906 分支后全树 dp4a 站点（MMVQ 45 处 /
+P420	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::79516b21;grep:deploy/W832_OPT_PLAN_V2.md::qsa_decode_attn.cu	B8工程 W1394 判据：gfx906 全量移植分支 gfx906/port-all（commit 79516b21）：A0+A1+A2+A3+A5+B1+B2 一次装进一个二进制，每项一个开关，逐项可 A/B；顺带更正清单 B2 落点（qsa_pattn.cu 在 HIP 不编译）
+P423	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::v_dot4_i32_i8;grep:deploy/W832_OPT_PLAN_V2.md::v_dot8_i32_i4	B8工程 W1394 判据：口径更正：Q4_K 一直在走 dp4a，但是**两套**——prefill MoE GEMM 走 ggml 的 __dp4a（一直硬件），A0 只修了我们自己的 hip_compat 层（decode MMVQ 等）；prefill 利用率是 dp4a 峰值的 18.5%
+P424	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::albus/w1036/mmq_stage_patch.py;grep:deploy/W832_OPT_PLAN_V2.md::DSTRATA_GFX906_MMQ_STAGE	B8工程 W1394 判据：gfx906 专用 MMQ 代码只有 iacop 的三份（Q8_0 载入暂存 / Q4_0 向量载入 / f16 GEMM），两份不适用；可移植的是「寄存器暂存再写 LDS」手法，已给 Q4_K 写好幂等补丁，未通过编译验证；llama.cpp 非 git 仓库是治理缺口
+P425	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::e99455a0;grep:deploy/W832_OPT_PLAN_V2.md::36bc1be7	B8工程 W1394 判据：A5 在 pa0 里是死代码：8-wide gather 的派发仍包在 STRATA_EXPERIMENTAL_SM60 里，开关字符串根本没进二进制
+P433	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::deploy/REBUILD_RECIPE.tsv;grep:deploy/W832_OPT_PLAN_V2.md::tools/recipe_check.py	B8工程 W1394 判据：门缺一条：装机件没要求「能再编出来」——K10 的源树已经丢了，只剩二进制；另两处丢失一并修
+P436	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::tools/report_consistency.py;grep:deploy/W832_OPT_PLAN_V2.md::report_consistency.py	B8工程 W1394 判据：四项报告第二次以「数字过期」的形式丢失：报告写 0 重启/0 停机而账本写 3 次/136 s ⇒ 新增 report_consistency 进硬门
+P491	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::tools/deploy_gate.py;grep:deploy/W832_OPT_PLAN_V2.md::deploy_gate.py	B8工程 W1394 判据：装机门补上 **D5 配置面**，并把 D3 扩成「延迟型 / 容量型」两类目标：原工具文档写着六条判据、代码里只有五条（D5 从未实现）
+P492	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_GFX906_ATTN_REDUCE12;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_TIMING	B8工程 W1394 判据：`gen_config` 与生产 config 有 **9 处漂移**：4 个在用的 env 根本没登记成 ENV、3 个 ENV 行的 name/value 混进注释文字、tokenizer/model_name 过期 ⇒ 立 `R106`
+R106	B8工程	grep:deploy/reply_W1376.md::gen_config;grep:docs/DOWNSTREAM.md::gen_config	B8工程 W1394 判据：gen_config 与生产 config 对齐（W1050 结案：九处漂差+派生漂差全清，--live 无差异，负向自测 8/8）
+P496	B8工程	grep:deploy/artifact_ledger.tsv::5e63174dbd7cc04e5fa1b5fc455b2a73;grep:deploy/artifact_ledger.tsv::e63174dbd7cc04e5fa1b5fc455b2a73	B8工程 W1394 判据：交接门（`handoff_check --live`）的 md5 校验指向**写死的旧引擎名**，自 0.1.57 换名起它一直在验错件；自测的负向用例也用了写死的历史 md5，生产一换代就退化成「负向不失败」
+P506	B8工程	grep:deploy/W948_REPORT_LINT_AND_LLAMA_VERSION.md::tools/report_lint.py;grep:deploy/W948_REPORT_LINT_AND_LLAMA_VERSION.md::report_lint.py	B8工程 W1394 判据：四项报告**第一张表连续五轮是 RAGGED**：`3a`/`3b` 从三列写成两列，GFM 补出空的「值」单元格，超长第二列把表撑出视口
+P507	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::tools/report_depth.py;grep:deploy/W832_OPT_PLAN_V2.md::report_depth.py	B8工程 W1394 判据：四件套的两份权威模板仍写「8 字段」，实际报告早已是 10 字段（+ROCm / llama.cpp）
+P515	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_GFX906_ATTN_DP4A;grep:deploy/W832_OPT_PLAN_V2.md::finish_install.sh	B8工程 W1394 判据：装机收尾的 env 校验读错取样面（宿主机用户读不到 root-only `/proc/<pid>/environ`），且 trap 只还原 config 不重启 ⇒ 留下 config/进程错配
+P521	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::e181bda5;grep:deploy/W832_OPT_PLAN_V2.md::af797b90	B8工程 W1394 判据：CI/CD 覆盖审计：本轮装机分支无 CI run、gh_gate 未走、脚本未版本化、pre-push 缺位
+P522	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3b758f88;grep:deploy/W832_OPT_PLAN_V2.md::2d2b7490	B8工程 W1394 判据：【事故+恢复】审计时 llvm-objcopy 原地改写在产二进制，已恢复并新增 binary_integrity 机械门
+P526	B8工程	grep:deploy/artifact_ledger.tsv::3b758f88ddad;grep:deploy/artifact_ledger.tsv::b758f88ddad	B8工程 W1394 判据：重建配方把在产 attn 当成未装机：note 里 W1042 的历史「未装机」让 recipe_check 跳过它，W1044 的「已装机」没有抵消
+P529	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::9e780f581;grep:deploy/W832_OPT_PLAN_V2.md::e780f581	B8工程 W1394 判据：CI/CD 回溯：本地工具/补丁进 `ci/workbuddy`，全工作区 SHA-256 清单 + 制品账
+P530	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::af797b90;grep:deploy/W832_OPT_PLAN_V2.md::deb41e12	B8工程 W1394 判据：CI 触发全覆盖回溯：workflow 扩到所有 push 分支与工具路径，7 个生产/候选 sha 全部有绿 run
+P531	B8工程	grep:deploy/AUDIT33_W1062_W1064.md::workbuddy_selftest.py;grep:deploy/AUDIT33_W1062_W1064.md::workbuddy_syntax.py	B8工程 W1394 判据：历史脚本语法清零：修复 12 个真实语法错误/CRLF，1741 py + 1214 sh 全过
+P532	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::9e780f581;grep:deploy/W832_OPT_PLAN_V2.md::e780f581	B8工程 W1394 判据：GitHub Push Protection 拦下 OAuth 密钥；脱敏后从干净基线重建提交，不 bypass
+P561	B8工程	grep:deploy/AUDIT29_W1032_W1052.md::tools/audit_scope.py;grep:deploy/AUDIT29_W1032_W1052.md::4.5951	B8工程 W1394 判据：AUDIT29 交付：W1032–W1052 21 轮补审，审计债 21→0（`tools/audit_scope.py` PASS）
+P562	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::plan_single_source;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT29	B8工程 W1394 判据：AUDIT29 P0：方案 §0.1「唯一队列」与账本冲突且结构损坏——按账本整格重写
+P566	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ledger_lint;grep:deploy/W832_OPT_PLAN_V2.md::round_close	B8工程 W1394 判据：ledger_lint 复明：209 误报、无退出码、仅 SOFT ⇒ 重写并进 HARD
+P567	B8工程	grep:deploy/AUDIT30_OUTPUT_REMEDIATION.md::deploy/TABLE_SHAPE_BASELINE.tsv;grep:deploy/AUDIT30_OUTPUT_REMEDIATION.md::TABLE_SHAPE_BASELINE.tsv	B8工程 W1394 判据：方案表格损坏建基线（46→35）+ 修好一处粘连行
+P568	B8工程	grep:docs/TERMINAL_QUALIFICATION.md::HANDOFF;grep:docs/TERMINAL_IMPLEMENTATION_STATUS.md::HANDOFF	B8工程 W1394 判据：报告唯一副本：32 份 reply.md.bak* 收进各轮 _bak/
+P571	B8工程	grep:deploy/AUDIT29_W1032_W1052.md::tools/gfx906_dot48_selfcheck.cu;grep:deploy/AUDIT29_W1032_W1052.md::albus/w1042/dot48_selfcheck.cu	B8工程 W1394 判据：引用命名空间规则：跨分支/跨机引用必须带前缀
+P572	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::binary_integrity;grep:deploy/AUDIT37_OUTPUT_REMEDIATION.md::binary_integrity	B8工程 W1394 判据：trap 缺陷复发登记：W1044 P515 → W1051 g2d 同类
+P573	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::AUDIT30;grep:deploy/W832_OPT_PLAN_V2.md::audit_outputs	B8工程 W1394 判据：AUDIT30 交付：整改所有审计输出（24 编号件 + 42 配套 + 2 台账 + 方案本体）
+P575	B8工程	grep:deploy/AUDIT30_OUTPUT_REMEDIATION.md::TABLE_SHAPE_BASELINE.tsv;grep:deploy/AUDIT30_OUTPUT_REMEDIATION.md::TESTING	B8工程 W1394 判据：W832 方案 35 行损坏表格全部修复：tables clean（46→35→0）
+P576	B8工程	grep:docs/BRANCHES.md::AUDIT26;grep:deploy/AUDIT_LEDGER_A24.tsv::AUDIT26	B8工程 W1394 判据：外证复核：6 个上游 PR 引用 GitHub API 逐条核对全对
+P577	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::AUDIT29;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT30	B8工程 W1394 判据：AUDIT29 边界闭合标注 + 审计件自查
+P578	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::v_dot4_i32_i8;grep:deploy/W832_OPT_PLAN_V2.md::v_mad_u32_u24	B8工程 W1394 判据：dot4 软路径毒化探针：生产 28 TU marker=0 ⇒ **不存在任何软 dp4a 编译路径**（机主前提证伪）
+P579	B8工程	grep:deploy/W783_GFX906_FA_DEEPDIVE.md::router_top10_wave_kernel;grep:deploy/W783_GFX906_FA_DEEPDIVE.md::THREADS	B8工程 W1394 判据：wave64 硬件级专属代码盘点（R52 静态核查）：4 组 wave64 内核 + wave32 假设证伪 + 2 处不可达点
+P580	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.2603;grep:deploy/W832_OPT_PLAN_V2.md::0.0411	B8工程 W1394 判据：R116 预算 PASS：P(int8)×V(int8-exact) rel_rms **0.2603%**（int4 的 1/17.7，预测 ~16×）
+P584	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_CPU_SHARE;grep:deploy/W832_OPT_PLAN_V2.md::0.000000	B8工程 W1394 判据：R74 测量陷阱复盘：CPU-share host GEMM 旁路 CUDA 量化器（run-1 四臂逐位同）；quant_quality 偏差集被实证必要；req0 首请求路径登记
+P589	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::prefill_mmq_tab_test;grep:deploy/W832_OPT_PLAN_V2.md::2.05%	B8工程 W1394 判据：R91 P2/P5 立项分析：指令口径上限被 B 臂证伪，真收益在布局侧但真核占比未量；P5 门 2×CV 3.2% 对 1.5–2% 不可检
+P590	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::8d234fa3;grep:deploy/W832_OPT_PLAN_V2.md::0.000000	B8工程 W1394 判据：P392 LOGPOS 数值门 PASS（KL=0）：K10 整栈（#29953/#30168/#30553）与基线逐位等价，md5 同
+P592	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.0044;grep:deploy/W832_OPT_PLAN_V2.md::0.161	B8工程 W1394 判据：LOGPOS 窗口协议缺陷登记：首臂 expert-profile 生成态效应 KL mean 0.0044 / max 0.161（top1 全同）
+P593	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::8d234fa3;grep:deploy/W832_OPT_PLAN_V2.md::0.070006	B8工程 W1394 判据：R60 stream-k 判否：R59 KL 门 FAIL（mean 0.0700）+ 速度反向（32K/64K 各慢 28%）
+P596	B8工程	grep:deploy/W797_GFX906_NEVER_INHERITED_DEFAULTS.md::STRATA_GDN_PP;grep:deploy/W797_GFX906_NEVER_INHERITED_DEFAULTS.md::gfx906_gdn_rec_head	B8工程 W1394 判据：K8 GDN_PP 三用例挂钩：gpu-gate 加步骤 + 门脚本 fail-closed；三用例 0/1/2 全绿
+P597	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::4fc85a534;grep:deploy/W832_OPT_PLAN_V2.md::03509d1b	B8工程 W1394 判据：源码配套审计：llama-master 与 pin 对齐实证（方向更正）；生产树引擎对齐 03509d1b；四项报告 review 两处过时更正
+P598	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::03509d1b;grep:deploy/W832_OPT_PLAN_V2.md::0.118	B8工程 W1394 判据：版本使用终审（机主令重新回溯）：探针/测量无用错版本；三类边缘情形全部当时识别并处置
+P599	B8工程	grep:deploy/SOURCE_PROVENANCE.tsv::bcb01528;grep:deploy/SOURCE_PROVENANCE.tsv::3cf03257	B8工程 W1394 判据：版本错配实证：生产引擎 llama.cpp=bcb01528，项目声明=3cf03257，差 47 天/70+ commits（账实不符）
+P600	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::146df3c46;grep:deploy/W832_OPT_PLAN_V2.md::03509d1b	B8工程 W1394 判据：主线 rebase 到上游 v0.2.12（146df3c46）：86 提交，0 冲突残留，92 ahead/0 behind
+P601	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::30e42ca81;grep:deploy/W832_OPT_PLAN_V2.md::3cf03257	B8工程 W1394 判据：llama.cpp 3cf03257 API 对齐：26 模板参数 + 4 get_config + 1 pool 签名，编译 BLD=0
+P602	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::de487a850;grep:deploy/W832_OPT_PLAN_V2.md::allow_force_pushes	B8工程 W1394 判据：主线定型：gfx906/mi50 = de487a850（92 ahead/0 behind），hc-dp4a 并入后退休；远端 force push + 保护规则原样恢复
+P603	B8工程	grep:docs/DOWNSTREAM.md::lcpp_picks;grep:docs/BRANCHES.md::lcpp_picks	B8工程 W1394 判据：分支治理：31 个 archive tag + 本地/远端废分支全清（trunk-based：主干唯一、短期分支合并后删、探针归档）
+P605	B8工程	grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::isa_dump.sh;grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::MERGED_OK	B8工程 W1394 判据：归档漏并回收 4 项 + 四层覆盖回溯：0 丢失
+P606	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::bcb01528;grep:deploy/W832_OPT_PLAN_V2.md::recipe_k10.sh	B8工程 W1394 判据：b12180 复现路径修复：recipe_k10.sh + PICKS.tsv 注记
+P607	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::fd32b370d;grep:deploy/W832_OPT_PLAN_V2.md::GGML_PREC_Q8	B8工程 W1394 判据：干净重做验证：逐冲突 rebase 与 -X ours 引擎面 0 差异
+P608	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::fd32b370d;grep:deploy/W832_OPT_PLAN_V2.md::7598100b1	B8工程 W1394 判据：三方一致性 + 字段逐条核 + 47 归档 tag 本地远端对账
+P609	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::AUDIT31;grep:deploy/W832_OPT_PLAN_V2.md::VERDICT	B8工程 W1394 判据：AUDIT31：审计 W1053–W1061 共 9 轮（审计债 9→0）
+P610	B8工程	grep:deploy/AUDIT31_W1053_W1061.md::ea0b17f9;grep:deploy/AUDIT31_W1053_W1061.md::14348ef3	B8工程 W1394 判据：AUDIT31 整改 8 项：门/横幅/部署件/账本/补丁固化
+P611	B8工程	grep:deploy/AUDIT31_W1053_W1061.md::b6b52d0c;grep:deploy/AUDIT31_W1053_W1061.md::ab7d9af2	B8工程 W1394 判据：模型 4 分片 sha256 全量实测登记：2–4 片与声明不符，家族无 pin
+P612	B8工程	grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::audit_outputs.py;grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::AUDIT_LEDGER_A24	B8工程 W1394 判据：审计输出全量整改：36 条过期/失效清单 + 9 份时效横幅 + 索引计数订正
+P613	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::fd32b370d;grep:deploy/W832_OPT_PLAN_V2.md::3b758f88	B8工程 W1394 判据：权威方案 W832 优化：§0.1 六行订正 + 现行第 0 梯队 + 纪律 5 条 + 退役表 4 行
+P614	B8工程	grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::7d7f0287530bc8981690f361d8c1627dbae1c99a;grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::d7f0287530bc8981690f361d8c1627dbae1c99a	B8工程 W1394 判据：上网实测版本时效更正：最新 tag = b12211，并澄清 tile_spec 因果
+P615	B8工程	grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::handoff_check.py;grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::claim_homes.py	B8工程 W1394 判据：门接电：claim_homes / handoff_check 轮次改产物派生 + 新鲜度断言（负向验证）
+P616	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::AUDIT32;grep:deploy/W832_OPT_PLAN_V2.md::ds_swizzle	B8工程 W1394 判据：覆盖回溯再扩展：无第三项文件/代码真丢失，补 3 份历史横幅与判据边界
+P617	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::864400ac;grep:deploy/W832_OPT_PLAN_V2.md::738d14fb	B8工程 W1394 判据：源码集合判据门 source_set_gate.py：四级 L1-L4 + 负向验证
+P618	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::e181bda5;grep:deploy/W832_OPT_PLAN_V2.md::03509d1b	B8工程 W1394 判据：W1059 源码身份 12 项逐条核：分支/sha/文件/命名空间陷阱
+P619	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::megakernel_gdn.cu;grep:deploy/W832_OPT_PLAN_V2.md::gfx906_dot.hpp	B8工程 W1394 判据：全资产反例与边界：44/47 归档 tag 引擎面 0 缺失、装机门 REFUSE
+P620	B8工程	grep:deploy/AUDIT33_W1062_W1064.md::146df3c46;grep:deploy/AUDIT33_W1062_W1064.md::4d9ea7e4	B8工程 W1394 判据：技能迭代 + 联网复核 + 92 提交来源分类
+P621	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::governance_audit.py;grep:deploy/W832_OPT_PLAN_V2.md::SELF_TEST	B8工程 W1394 判据：治理体检门 governance_audit.py：16 项 G1-G16 + 负向自测
+P622	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::fd32b370d;grep:deploy/W832_OPT_PLAN_V2.md::6501c28f	B8工程 W1394 判据：三层资产模型与四个 FAIL 实证：L2 未版本化 / 灾备全过期 / 门双实现 / token 裸奔
+P624	B8工程	grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::7d7f0287530b;grep:deploy/AUDIT32_OUTPUT_REMEDIATION.md::d7f0287530b	B8工程 W1394 判据：联网核实行业权威来源 + 上游新鲜度：8 组一手 URL + API 实测
+P625	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::PROGRESS.tsv;grep:deploy/AUDIT42_W1083_W1085.md::PROGRESS.tsv	B8工程 W1394 判据：治理方案 GOVERNANCE_PLAN.md + gitignore.template + 未执行项留待批准
+P626	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::03509d1b;grep:deploy/W832_OPT_PLAN_V2.md::9f7d977d	B8工程 W1394 判据：ci 分支携带第二份旧引擎源码：677 文件 / 0.1.57，另有第三份 workbuddy 镜像
+P628	B8工程	grep:deploy/AUDIT33_W1062_W1064.md::GDN_PP;grep:deploy/AUDIT33_W1062_W1064.md::round_gate	B8工程 W1394 判据：总目录结构 v3：CI 分支逐项三分类终裁 + J4 runner 归属纠错 + main/bench 实测
+P629	B8工程	grep:deploy/AUDIT33_W1062_W1064.md::2c39959c;grep:deploy/AUDIT33_W1062_W1064.md::1f7fa078	B8工程 W1394 判据：CI 分支逐文件取证：CI_BRANCH_FILE_INVENTORY.md 8 节定稿（三路证据强度并列）
+P630	B8工程	grep:docs/DOWNSTREAM.md::round_gate;grep:docs/BRANCHES.md::round_gate	B8工程 W1394 判据：行业调研两轮：INDUSTRY_PRACTICES_RESEARCH.md（7 主题 + 8.1-8.6 机制判定）
+P631	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::AUDIT33;grep:deploy/W832_OPT_PLAN_V2.md::VERDICT	B8工程 W1394 判据：A33-2 勘误三处回写 + strata-ci-cd 技能迭代
+P632	B8工程	grep:docs/BRANCHES.md::third_party;grep:deploy/AUDIT_LEDGER_A24.tsv::AUDIT34	B8工程 W1394 判据：downstream fork 常规目录结构图（三层上游对照 + fork 四件套 + 8 缺口）
+P635	B8工程	grep:deploy/AUDIT37_OUTPUT_REMEDIATION.md::MASTER_GOVERNANCE_PLAN;grep:deploy/AUDIT36_GOVERNANCE_W1072_W1082.md::MASTER_GOVERNANCE_PLAN	B8工程 W1394 判据：治理总方案 MASTER_GOVERNANCE_PLAN：三轴定性 + Phase A/B/C 步骤
+P639	B8工程	grep:deploy/AUDIT_LEDGER_A24.tsv::AUDIT34;grep:deploy/AUDIT_LEDGER_A24.tsv::VERDICT	B8工程 W1394 判据：AUDIT34：W1065-W1071 七轮补审 + F1 登记欠账回填
+P640	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::AUDIT33;grep:deploy/W832_OPT_PLAN_V2.md::GDN_PP	B8工程 W1394 判据：审计输出整改 20 项缺陷全部落地
+P641	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::MASTER;grep:deploy/W832_OPT_PLAN_V2.md::audit_scope	B8工程 W1394 判据：治理方案优化：CAR 闭环纪律 + 执行建议批 0-5
+P642	B8工程	grep:docs/DOWNSTREAM.md::report_lint.py;grep:docs/BRANCHES.md::report_lint.py	B8工程 W1394 判据：报告纪律升级：四项报告强制 + 第四项双进度（调优+治理），Q3 门固化
+P643	B8工程	grep:docs/DOWNSTREAM.md::cf2ba243;grep:docs/DOWNSTREAM.md::STRATA_DATA_BIN	B8工程 W1394 判据：A33-1 拍板：参数化合回 + R80 双路径实跑验证
+P644	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ae25796bc;grep:deploy/W832_OPT_PLAN_V2.md::round_gate	B8工程 W1394 判据：M3/M4 合回 + 批 0 机制件四件（PIN.toml/双轴锚点/编码契约/CAR 台账）
+P645	B8工程	grep:docs/DOWNSTREAM.md::bcb01528;grep:docs/DOWNSTREAM.md::DISABLED	B8工程 W1394 判据：G12 remote 统一 + safety tag 推送 + A2 llama.cpp fetch 通道
+P646	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::EXPECTED_FAIL.tsv;grep:deploy/W832_OPT_PLAN_V2.md::round_close.py	B8工程 W1394 判据：G15 EXPECTED_FAIL 豁免机制（登记制 + 双负向自测）
+P647	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ae25796bc;grep:deploy/W832_OPT_PLAN_V2.md::drill_head	B8工程 W1394 判据：G5 备份重建五步 + heredoc 坑复发处置
+P648	B8工程	grep:deploy/CI_CD_BLUEPRINT.md::sha_pinning_required;grep:deploy/CI_CD_BLUEPRINT.md::pull_request_target	B8工程 W1394 判据：A6+A7 执行：19 uses 全 pin + G11 开关 + hooks 入 git
+P649	B8工程	grep:docs/DOWNSTREAM.md::03509d1b;grep:docs/DOWNSTREAM.md::deploy.sh	B8工程 W1394 判据：P594 两账洞补账（一闭一开着）+ G13 部分
+P650	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::68cdefbcf;grep:deploy/W832_OPT_PLAN_V2.md::8c54a4d3	B8工程 W1394 判据：M11 合并战役收官：deploy_gate D1-D7 单件化（R1-R7 外科合并）+ reg_allowed 缺表守卫 + _state 数据主页对齐
+P651	B8工程	grep:docs/DOWNSTREAM.md::SECURITY;grep:docs/DOWNSTREAM.md::BOUNDARY	B8工程 W1394 判据：M5 gpu-gate.yml 迁主线默认分支（SHA-pinned checkout、GDN_PP 步删除、SECURITY BOUNDARY 保留）
+P652	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::70fb6b154	B8工程 W1394 判据：M9 bench：MI50 32GB 262k 社区六件落 docs/benchmarks/2026-10-10-community-mi50-32gb
+P653	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::governance_audit;grep:deploy/AUDIT93_W1153_W1162.md::governance_audit	B8工程 W1394 判据：M11 规格对账 + governance_audit 四探针复明（G10/G11/G12/G14）
+P654	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::847b947ac;grep:deploy/AUDIT35_W1072_W1080.md::847b947ac	B8工程 W1394 判据：M7 冻结归档落地：provenance 5 件 + workbuddy 4552 冻结镜像 + 账本快照 + 报告 47 件入 docs/audits/2026-11-10-m7-freeze
+P655	B8工程	grep:deploy/AUDIT34_W1065_W1071.md::GOVERNANCE_PLAN;grep:deploy/AUDIT34_W1065_W1071.md::INVENTORY	B8工程 W1394 判据：47 口径勘误：47① archive tag（实数 47）≠ 47②「audit/CI 证据载体」软引用（无枚举）；evidence47 实抽 47 件=32 AUDIT + 15 报告，巧合记录不作证明
+P656	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::8a681031;grep:deploy/W832_OPT_PLAN_V2.md::DOWNSTREAM	B8工程 W1394 判据：G5 离机腿勘误与修复：假离机 /home/albus/D:（shim 路径病）→ nearcopy 同机近拷 + D:/strata-backup 每日拉取自动化（真两机分离）
+P657	B8工程	grep:docs/DOWNSTREAM.md::bfaf7aa6d;grep:docs/DOWNSTREAM.md::82f1e5257	B8工程 W1394 判据：M1 引擎批 hunk 复核关闭：4 提交全裁定（R90-S3 COVERED / get_config 8 sites N/A pin 族 / pin b12110 COVERED / align 生产基 ARCHIVE-ONLY），零合并窗口
+P659	B8工程	grep:docs/DOWNSTREAM.md::30e42ca81;grep:docs/DOWNSTREAM.md::101ad1494	B8工程 W1394 判据：m1-hunk-review 子代理交叉对账并入：四判定同向（2 COVERED/2 ARCHIVE-ONLY）；语义行 md5 48f94da8 证复写链内容逐字同；M1 清单外引擎件 5 件登记（30e42ca81 等）取代口径随批5
+P660	B8工程	grep:docs/DOWNSTREAM.md::1dd96bfd4;grep:docs/DOWNSTREAM.md::44d71a8f5	B8工程 W1394 判据：M1 补充核查并入：build 产物双 API 族实锤（build-r28 无 prec vs build-r29b 带 prec_src1）+ W1063 映射表两处勘误
+P661	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::REPLY_COPIES_INDEX.tsv;grep:deploy/W832_OPT_PLAN_V2.md::gfx906_survey	B8工程 W1394 判据：B6 L2 治理件入库：workspace git init + gitignore.template 落地（治理仓 c44ee49，追踪 2588 件/16.6MiB pack），G1 转绿
+P662	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::gitignore_anywhere;grep:deploy/W832_OPT_PLAN_V2.md::mirror_check	B8工程 W1394 判据：mirror_check 仓派生改造：targets()=git ls-files deploy/（1255 件）+ 增量 --sync + 「治理仓 HEAD == 166 镜像」门，G2 转绿（unsynced=0）
+P663	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::7598100b1;grep:deploy/W832_OPT_PLAN_V2.md::4533def2f	B8工程 W1394 判据：8 前置勾销全闭（①GDN_PP 删②/pr/k10 挂载清零③ghrunner 源④§3-A 六件合回⑤§3-B 归档⑥ci 保护⑦构建断言⑧保护统一+定义件）+ A31-18 删前对账
+P664	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::4b60dda3f;grep:deploy/W832_OPT_PLAN_V2.md::b60dda3f	B8工程 W1394 判据：前置 7/8 落地：build/deploy 分支断言（ci ref 负例 rc=1 实证）+ CONTRIBUTING/DOWNSTREAM 纪律句 + ci/LEDGER_FORMATS.md 定义件 + ci/main/bench 保护 PUT 200
+P665	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::073bc9e68;grep:deploy/W832_OPT_PLAN_V2.md::5fce3ffbe	B8工程 W1394 判据：B2 合规止血：ggml-tq/libstrix 补 LICENSE 全文 + THIRD-PARTY-NOTICES 六组件聚合（许可证×版权×pin×来源×本地修改）
+P666	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::8bbe8d24e;grep:deploy/W832_OPT_PLAN_V2.md::bbe8d24e	B8工程 W1394 判据：B5 规范：CHANGELOG.md（keepachangelog 1.1.0+Unreleased）+ docs/RELEASE_RECEIPT.md 收据模板（upstream ref/本地 ref/门结果三行+商标注记）+ Releases-from-tag 流程
+P667	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::cc8a0711;grep:deploy/W832_OPT_PLAN_V2.md::ISSUE_TEMPLATE	B8工程 W1394 判据：B4 清理盘点：deploy/tmp 61,081 件/1.68GB 分类（主体=可再生源码快照 9 版本树+290MB tar）+ 根 10 件 0 字节残骸清单（shim 病产物） + U17 已闭核实 + ISSUE_TEMPLATE 对齐判定
+P669	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::db6ab83e	B8工程 W1394 判据：B4 删除锤五组落地（A31-18 对账）：0 字节残骸 10 入回收站 + ~/D: 假离机目录解挂 + build* 删 35 留 4（~8.3GB）+ Docker 旧 netdata 81 镜像清 + worktree 2 移除
+P670	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::governance_audit;grep:deploy/W832_OPT_PLAN_V2.md::artifact_ledger	B8工程 W1394 判据：B3 扩 5 落地：artifact_ledger 活件补 hc4b 行 + SLSA L1 BUILD.json 随制品 + 入镜像集（703 件），G14 转绿
+P671	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::deploy.sh;grep:deploy/W832_OPT_PLAN_V2.md::MASTER	B8工程 W1394 判据：A33-1 收口复证（M2/M10 属批 1、W1073 已闭）：gate.py R80 双路径实跑 + deploy.sh step 1 接电实证 + MASTER 过期注记同步
+P672	B8工程	grep:deploy/W886_PARAM_EVIDENCE_AUDIT.md::DEFERRED;grep:deploy/W886_PARAM_EVIDENCE_AUDIT.md::MASTER	B8工程 W1394 判据：G13 安全开关补齐：secret scanning + push protection + vulnerability alerts + dependabot security updates 全开（API 200/204）
+P673	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::cb8d4858e;grep:deploy/W832_OPT_PLAN_V2.md::4533def2f	B8工程 W1394 判据：条件授权删除执行（第 1 批）：main + bench-mi50-32gb-262k 两分支删除——取证「一个字没少」后落地
+P674	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::54dac8bcd2cc;grep:deploy/W832_OPT_PLAN_V2.md::dac8bcd2cc	B8工程 W1394 判据：条件授权删除执行（第 2 批·完结）：ci/w1047-coverage 删除——branch-evidence 全量取证 TAGOK 4645/4645 后落地，三分支收敛终段闭
+P675	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c8283243;grep:deploy/W832_OPT_PLAN_V2.md::6501c28f	B8工程 W1394 判据：D5 交叉核验：4 种独立未提交 .cu 与主线逐行比对，判已被超越/仍独有
+P676	B8工程	grep:deploy/AUDIT38_W1085_W1088.md::admin_bridge.py;grep:deploy/AUDIT38_W1085_W1088.md::github_route.py	B8工程 W1394 判据：GitHub 互动模式三通道落地：路由表 + 硬缺口桥 + 凭据单点
+P678	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c8283243;grep:deploy/W832_OPT_PLAN_V2.md::DISABLED	B8工程 W1394 判据：downstream 只读源码镜像工作空间建立：分支标志语义澄清
+P679	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::PROGRESS;grep:deploy/W832_OPT_PLAN_V2.md::HANDOFF	B8工程 W1394 判据：D1-D9 裁定回写 + 技能迭代 + 全门验收
+P681	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::strata_governance;grep:deploy/W832_OPT_PLAN_V2.md::workbuddy_space	B8工程 W1394 判据：治理仓补 remote：本地 bare 仓 origin 落地，master 有追踪
+P682	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ASSET_OWNER.tsv;grep:deploy/W832_OPT_PLAN_V2.md::GITHUB_INTERACTION	B8工程 W1394 判据：三机分工与资产九类统一口径落地（取代四套旧分层）
+P683	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::reconcile_assets.py;grep:deploy/W832_OPT_PLAN_V2.md::ASSET_OWNER.tsv	B8工程 W1394 判据：reconcile_assets.py 对账门：声明式持续对账 drift=0
+P684	B8工程	grep:deploy/artifact_ledger.tsv::deploy.sh;grep:deploy/artifact_ledger.tsv::deploy_gate	B8工程 W1394 判据：行业依据核实 + CI/CD 目标态证伪 + 技能迭代 + 全门验收
+P685	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::bundle_only	B8工程 W1394 判据：全量 blob 真值集：3 bundle 全历史 + 166 全部对象 + GitHub HEAD/177 tag
+P686	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::IN_MAINLINE_HISTORY;grep:deploy/W832_OPT_PLAN_V2.md::THIRD_PARTY	B8工程 W1394 判据：本机全量逐文件判定：92,181 文件对撞 + 166 对应面全历史重撞
+P687	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::scattered_src_gate.py;grep:deploy/W832_OPT_PLAN_V2.md::round_close.py	B8工程 W1394 判据：UNIQUE 逐条定性 + 常驻门 scattered_src_gate.py + HARD 挂载
+P688	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::SCATTERED_SRC_OWNER.tsv;grep:deploy/W832_OPT_PLAN_V2.md::ASSET_OWNER.tsv	B8工程 W1394 判据：资产登记 + A33-4 判定缺口闭环（未删项仍 OPEN）
+P689	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::PROGRESS;grep:deploy/W832_OPT_PLAN_V2.md::HANDOFF	B8工程 W1394 判据：技能迭代 + 四件套回写 + 全门验收 + 166 零写入复验
+P690	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::AUDIT_INDEX;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT38	B8工程 W1394 判据：补审 W1085–W1088 四轮（AUDIT38）+ 索引回写与 debt 归零
+P691	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::audit_index_scope_gate.py;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT39	B8工程 W1394 判据：整改所有审计输出（AUDIT39）+ 索引上界联动门
+P692	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c8283243;grep:deploy/W832_OPT_PLAN_V2.md::governance_remote_guard.py	B8工程 W1394 判据：主线归位：治理仓降为归档 + 防误推门 + 三机链路核验
+P694	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c8283243;grep:deploy/W832_OPT_PLAN_V2.md::PROGRESS	B8工程 W1394 判据：技能迭代 + 四件套回写 + 全门验收 + 166 零写入复验
+P695	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c8283243;grep:deploy/W832_OPT_PLAN_V2.md::workbuddy_space	B8工程 W1394 判据：工作区根切换源码主线（方案 B）+ 徽标机制澄清
+P696	B8工程	grep:docs/BRANCHES.md::workbuddy_space;grep:docs/BRANCHES.md::strata_ws	B8工程 W1394 判据：治理仓归档移出工作区
+P699	B8工程	grep:deploy/AUDIT_INDEX.md::PROGRESS;grep:deploy/AUDIT_INDEX.md::AUDIT41	B8工程 W1394 判据：四件套回写 + AUDIT41 自审 + 技能迭代
+P700	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ROUND_INTEGRITY.tsv;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT42	B8工程 W1394 判据：补审 W1083/W1084/W1085 三轮（AUDIT42）+ 轮次完整性矩阵
+P701	B8工程	grep:deploy/AUDIT42_W1083_W1085.md::handoff_check.py;grep:deploy/AUDIT42_W1083_W1085.md::round_ledger.py	B8工程 W1394 判据：修复 W1090 迁址后三红门 + 时效更正横幅
+P703	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::DEFERRED;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT43	B8工程 W1394 判据：所有审计输出逐条整改与复核（AUDIT43）
+P704	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::PROGRESS;grep:deploy/W832_OPT_PLAN_V2.md::AUDIT43	B8工程 W1394 判据：四件套回写 + AUDIT43 自审 + 技能迭代 + 全门验收
+P705	B8工程	grep:deploy/AUDIT44_W1108.md::d4723627;grep:deploy/AUDIT44_W1108.md::16.452	B8工程 W1394 判据：D4 适用边界改判轮：mode=contract 落地 + G2/G3 真跑 + 装机判语
+P707	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::1.01445;grep:deploy/W832_OPT_PLAN_V2.md::0.993	B8工程 W1394 判据：新仪器 S1–S5 落地 + 两臂各自打分（不互比）
+P708	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::1.419;grep:deploy/W832_OPT_PLAN_V2.md::0.816	B8工程 W1394 判据：出数窗口（quant x5 + S5 x2 + D3 x4 sessions）与 D3c 复测
+P709	B8工程	grep:deploy/PIPELINE_DEFECTS.tsv::L13_OLDOVERLAY_MMQ_8K;grep:deploy/PIPELINE_DEFECTS.tsv::1.445	B8工程 W1394 判据：D31/D32 分定 + L3 定制资产缺口登记（只读）
+P711	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::CALIBRATION;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_SRC	B8工程 W1394 判据：焊 1–2：env 三面 + CALIBRATION 单一权威（只读 + 记录层）
+P712	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::d4723627;grep:deploy/W832_OPT_PLAN_V2.md::RELEASE_BASELINE_SHA	B8工程 W1394 判据：焊 3–4 + 入口 A：prov/3 接线、D3c 豁免、deploy_gate 终判（未装机）
+P713	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::69bde0a8;grep:deploy/W832_OPT_PLAN_V2.md::1.445	B8工程 W1394 判据：S2 agent 段「不适用」裁决落地（对象=用该点挡 r35 这件事）
+P714	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::117a25c4;grep:deploy/W832_OPT_PLAN_V2.md::7c392455	B8工程 W1394 判据：装机 + Stage 5 引擎侧收口（镜像侧 D27 未收口）
+P715	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::f172ad0a;grep:deploy/W832_OPT_PLAN_V2.md::ba59ae3f	B8工程 W1394 判据：P1-1 路径 M：镜像按 git archive 重建 + 容器替换（D27 收口）
+P716	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::9089032f;grep:deploy/W832_OPT_PLAN_V2.md::RELEASE_BASELINE	B8工程 W1394 判据：P1-2/1-3：in-place 裁定 + 回滚往返 + 三层常设 + 五副本对齐
+P717	B8工程	grep:deploy/AUDIT50_W1114.md::c699e952;grep:deploy/AUDIT50_W1114.md::77b5fd8d	B8工程 W1394 判据：ROCm 三面分列 + 报告第 8 字段改造
+P718	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::106.88%;grep:deploy/W832_OPT_PLAN_V2.md::66.28%	B8工程 W1394 判据：重写路线靶类型判定 + MMQ 杠杆判别（停手）
+P720	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::10.99523;grep:deploy/W832_OPT_PLAN_V2.md::11.00380	B8工程 W1394 判据：换栈判别实验（四臂）与 L13 转 WONTFIX
+P721	B8工程	grep:deploy/ROCM_STACK_LEDGER.tsv::c5066f0f;grep:deploy/ROCM_STACK_LEDGER.tsv::aa988704	B8工程 W1394 判据：ROCm 栈治理：四面 + 台账 + 取数 SOP
+P722	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.026;grep:deploy/W832_OPT_PLAN_V2.md::WONTFIX	B8工程 W1394 判据：升级方向判别：候选负收益不升 + L13 终态
+P723	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::D38_REVIEW_GATE;grep:deploy/W832_OPT_PLAN_V2.md::moe_mmq.cu	B8工程 W1394 判据：栈线固化（D38 回看门）+ b12361 基底定案
+P724	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::BUILD_RC;grep:deploy/W832_OPT_PLAN_V2.md::ggml_cuda_host	B8工程 W1394 判据：b12361 隔离副本编译门：BUILD_RC=1 停 Stage
+P725	B8工程	grep:deploy/PIPELINE_DEFECTS.tsv::3e809632;grep:deploy/PIPELINE_DEFECTS.tsv::prefill.cpp	B8工程 W1394 判据：b12361 四类签名适配（D39）+ 编译门清零
+P726	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::total_rows;grep:deploy/W832_OPT_PLAN_V2.md::93.3%	B8工程 W1394 判据：Stage 3 首轮：tile 表尺寸缺陷与负收益判定
+P839	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::MMQCOV;grep:deploy/W832_OPT_PLAN_V2.md::total_rows	B8工程 W1394 判据：两缺陷修复 + 覆盖校验 + 数值判语
+P727	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::NONFINITE;grep:deploy/W832_OPT_PLAN_V2.md::rows_dst	B8工程 W1394 判据：NaN 归因：三嫌疑面证伪 + 逐层扫描
+P728	B8工程	grep:deploy/AUDIT56_W1120.md::caf40963;grep:deploy/AUDIT56_W1120.md::PROD_WINDOW_LOG	B8工程 W1394 判据：D47（tile 下标基准）+ 正确性门预登记 + D46 窗口戳
+P840	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::NONFINITE;grep:deploy/W832_OPT_PLAN_V2.md::nchannels_y	B8工程 W1394 判据：D45 NaN 二分：仪器修复 + 两个真实缺陷（D49/D50）（NONFINITE=0 / nchannels_y=1）
+P841	B8工程	grep:deploy/W-B12361-KNOWN-COST-001.md::11.03158;grep:deploy/W-B12361-KNOWN-COST-001.md::11.14005	B8工程 W1394 判据：四门判定：数值 PASS / 性能 FAIL（8K −0.98%）（−0.9832% / 短路型省算力）
+P842	B8工程	grep:deploy/W-B12361-KNOWN-COST-001.md::b3ed1d56;grep:deploy/W-B12361-KNOWN-COST-001.md::0e5a85c8	B8工程 W1394 判据：r26 测量面补齐：D49/D50 消融 + decode 三点 + 参考臂重建
+P843	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.9832%;grep:deploy/W832_OPT_PLAN_V2.md::0.4%	B8工程 W1394 判据：D51 归因 + D52 方案预写 + D53 接线
+P844	B8工程	grep:deploy/W-B12361-KNOWN-COST-001.md::B12361;grep:deploy/W-B12361-KNOWN-COST-001.md::known_cost_lint	B8工程 W1394 判据：r27 已知代价补偿门：KC-B12361-001 + 单一权威台账
+P845	B8工程	grep:deploy/AUDIT59_W1123.md::bee95d96;grep:deploy/AUDIT59_W1123.md::d82439bd	B8工程 W1394 判据：D52-B 登记为未来口径 + 2×2 登记 + 候选锁表 + 补丁守卫
+P846	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::b79696f1;grep:deploy/AUDIT_INDEX.md::b79696f1	B8工程 W1394 判据：r28 llama.cpp 轴：b12361..b12387 只读实测
+P847	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::13eedf55;grep:deploy/W832_OPT_PLAN_V2.md::UPSTREAM_DRIFT.tsv	B8工程 W1394 判据：r28 Strata 上游轴 + 漂移台账 + 两组校验器
+P848	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::426e4901;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_GGML_DIR	B8工程 W1394 判据：r29 pin 切换：b12361→b12387 编译门 + 适配面实测
+P849	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.6262;grep:deploy/W832_OPT_PLAN_V2.md::1.1781	B8工程 W1394 判据：r29 D3 重判：A B C B C A n=6，U-B（程序性）
+P850	B8工程	grep:deploy/AUDIT62_W1126.md::9089032f2;grep:deploy/AUDIT62_W1126.md::36124c706	B8工程 W1394 判据：r30 主线收口：三值归一 + bundle 落盘
+P851	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::10.9925;grep:deploy/W832_OPT_PLAN_V2.md::11.1058	B8工程 W1394 判据：r30 b12387 正式轮：可判定、判负（U-B′）
+P852	B8工程	grep:deploy/W986_PLAN_V3.md::0.23%;grep:deploy/W939_SOURCE_TASK_AUDIT.md::0.23%	B8工程 W1394 判据：r31 三条假设逐项证伪：H-A/H-B/H-C + J 杠杆
+P853	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::426e4901;grep:deploy/W832_OPT_PLAN_V2.md::11.1199	B8工程 W1394 判据：r31 测量环境漂移：同一二进制跨窗口差 5.7%
+P854	B8工程	grep:deploy/AUDIT64_W1128.md::10.9956;grep:deploy/AUDIT64_W1128.md::11.7362	B8工程 W1394 判据：r32 测量门：双臂×双窗口 + 交互项
+P855	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::nchannels_y;grep:deploy/W832_OPT_PLAN_V2.md::nsamples_y	B8工程 W1394 判据：r32 H-E 设计：不可实现（代码证据）
+P729	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::11.7004;grep:deploy/W832_OPT_PLAN_V2.md::11.0936	B8工程 W1394 判据：r33 跃变点定位：NP 探针（配置漂移）
+P730	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::11.0096;grep:deploy/W832_OPT_PLAN_V2.md::11.0978	B8工程 W1394 判据：r33 稳态门第一窗 W-r33a（两臂 env 对齐）
+P731	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::PROMPT_HYGIENE;grep:deploy/W832_OPT_PLAN_V2.md::CASE_REGISTRY	B8工程 W1394 判据：r33 H-F 证据链归位 + 治理四件
+P733	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::10.9726;grep:deploy/W832_OPT_PLAN_V2.md::11.0829	B8工程 W1394 判据：r34 正式 W2 + 阳性对照（测量门 PASS）
+P734	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.9030;grep:deploy/W832_OPT_PLAN_V2.md::0.9272	B8工程 W1394 判据：r34 硬前置：NUMERIC_SANITY prefill + 分解一致 + S5
+P735	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3bba5ba4;grep:deploy/W832_OPT_PLAN_V2.md::276f08e7	B8工程 W1394 判据：r35 正式件确权：净室两次构建同 md5
+P736	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::276f08e7;grep:deploy/W832_OPT_PLAN_V2.md::10.9850	B8工程 W1394 判据：r35 正式件 D3：显著负收益（U-B）
+P737	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::NEW_INSTRUMENT;grep:deploy/W832_OPT_PLAN_V2.md::max_abs	B8工程 W1394 判据：r35 S1 继承证据不成立 + S2 标准 R 裁定
+P738	B8工程	grep:deploy/AUDIT68_W1132.md::426e4901;grep:deploy/AUDIT68_W1132.md::276f08e7	B8工程 W1394 判据：r37 20,480 B 的 ELF 级归因（实测）
+P739	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::moe_mmq.cu;grep:deploy/W832_OPT_PLAN_V2.md::0.55%	B8工程 W1394 判据：r37 稳定 +1% 定位到 moe_mmq.cu:733-737 并实测其占比
+P740	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::13eedf55;grep:deploy/W832_OPT_PLAN_V2.md::b1b770d9	B8工程 W1394 判据：r37 上游/tag 实测 + 参考实现枚举
+P741	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.7987;grep:deploy/W832_OPT_PLAN_V2.md::2.8251	B8工程 W1394 判据：r38 0.55% wall 因果否证 + 76 B 闭合
+P742	B8工程	grep:deploy/AUDIT_INDEX.md::3bba5ba4;grep:deploy/AUDIT_INDEX.md::426e4901	B8工程 W1394 判据：r38 确权三值一致 + 正式件 V2 重编
+P743	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::a956a852;grep:deploy/W832_OPT_PLAN_V2.md::published_at	B8工程 W1394 判据：r38 tag/支线口径裁定 + 全网检索矩阵 V2
+P744	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::9e66277a;grep:deploy/SOURCE_PROVENANCE.tsv::9e66277a	B8工程 W1394 判据：r39 落地对象实时纠错 + 升级区间 27 提交逐条定位
+P745	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::9e66277a;grep:deploy/W832_OPT_PLAN_V2.md::3bba5ba4	B8工程 W1394 判据：r39 pin 轴真升级：净室重编两次同 md5 9e66277a
+P746	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::6c48257a;grep:deploy/W832_OPT_PLAN_V2.md::vecdotq.cu	B8工程 W1394 判据：r39 F3 最小移植 + 硬前置并行状态 + 34 负例
+P747	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::9329b3b5;grep:deploy/W832_OPT_PLAN_V2.md::c5052ed9	B8工程 W1394 判据：r40 H-G2 树切换归因 + config 表落点定位
+P748	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::56fd8a37;grep:deploy/W832_OPT_PLAN_V2.md::0.43%	B8工程 W1394 判据：r40 tag 口径闭环 + 对齐 b12419 声明留痕
+P749	B8工程	grep:deploy/AUDIT71_W1135.md::c2a33647993eed87730cc6bcef8ddd69;grep:deploy/AUDIT71_W1135.md::c2a33647	B8工程 W1394 判据：r40 G1 config 表接回件 c2a33647 + 30 负例
+P750	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c2a33647;grep:deploy/W832_OPT_PLAN_V2.md::PROD_WINDOW_LOG	B8工程 W1394 判据：r40 账目补正（r41 任务零）
+P751	B8工程	grep:deploy/AUDIT72_W1136.md::ROUND_CLOSE;grep:deploy/AUDIT72_W1136.md::report_consistency	B8工程 W1394 判据：r41 治理六门 + r40 重验 + 账目补正
+P752	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.0139;grep:deploy/W832_OPT_PLAN_V2.md::NEW_INSTRUMENT	B8工程 W1394 判据：r41 硬前置判据变更（二选一选定移除）
+P753	B8工程	grep:deploy/W986_PLAN_V3.md::stream_k;grep:deploy/W966_CODE_LEVEL_VERDICT.md::stream_k	B8工程 W1394 判据：r41 参考实现检索矩阵（本地 fork + 联网上游）
+P754	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::HTTP200;grep:deploy/AUDIT74_W1138.md::HTTP200	B8工程 W1394 判据：r41 窗口与冒烟停机逐窗戳
+P755	B8工程	grep:deploy/HANDOFF_EXEC_EVIDENCE.tsv::r42_gates.py;grep:deploy/HANDOFF_EXEC_EVIDENCE.tsv::ROUND_CLOSE	B8工程 W1394 判据：r42 治理冻结复核 + 装置三修
+P756	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3bba5ba4;grep:deploy/W832_OPT_PLAN_V2.md::b365e827	B8工程 W1394 判据：r42 R2 单点预登记（先于任何本轮样本）
+P757	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::39366ad6d691be2f2b7c38d56b2434ce;grep:deploy/W832_OPT_PLAN_V2.md::ad6d691be2f2b7c38d56b2434ce	B8工程 W1394 判据：r42 R2 编译门 + 冒烟门 + 数值门规格缺陷
+P758	B8工程	grep:deploy/W943_R63_R84_ISA_CENSUS.md::global_load_dword;grep:deploy/W943_R63_R84_ISA_CENSUS.md::s_waitcnt	B8工程 W1394 判据：r42 联网核实纠回零数值语义前提 + 落点纠回
+P759	B8工程	grep:deploy/AUDIT73_W1137.md::0.9176;grep:deploy/AUDIT73_W1137.md::0.6212	B8工程 W1394 判据：r42 逐窗停机与 D3 终判
+P760	B8工程	grep:deploy/AUDIT74_W1138.md::r43_gates.py;grep:deploy/AUDIT74_W1138.md::PRE_SAMPLE_CHECK	B8工程 W1394 判据：r43 状态裁定 + 构造优先预登记（先于样本）
+P761	B8工程	grep:deploy/AUDIT74_W1138.md::be26c3cb76938492528b84add038ee74;grep:deploy/AUDIT74_W1138.md::PATCH_LINES_ADDED	B8工程 W1394 判据：r43 构造优先 R2v2 + 编译门五要件
+P762	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::SMOKE_PASS;grep:deploy/HANDOFF_EXEC_EVIDENCE.tsv::SMOKE_PASS	B8工程 W1394 判据：r43 数值门 + 冒烟 + 装置缺陷修复
+P763	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::1.3964;grep:deploy/W832_OPT_PLAN_V2.md::0.5518	B8工程 W1394 判据：r43 逐窗停机与 D3 终判
+P764	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::FOUR_ITEM_REPORT;grep:deploy/W832_OPT_PLAN_V2.md::SHA256_POST	B8工程 W1394 判据：r44 恢复自足性重验 + r43 终态独立重跑
+P765	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c7757280;grep:deploy/W832_OPT_PLAN_V2.md::13eedf55	B8工程 W1394 判据：r44 Strata 上游实测 + 升级区间逐提交定位
+P766	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::d12c6094;grep:deploy/W832_OPT_PLAN_V2.md::e1925b36	B8工程 W1394 判据：r44 rebase 干跑 + llama.cpp 两上游分开裁定
+P767	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::moe_mmq_tab.cu;grep:deploy/W832_OPT_PLAN_V2.md::NUMERIC_PASS_LOCAL	B8工程 W1394 判据：r44 两硬点核验 + R2 关闭后 R1/R3/R4 新树重定位
+P768	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ROUND_CLOSE;grep:deploy/W832_OPT_PLAN_V2.md::SHA256_POST	B8工程 W1394 判据：r45 恢复自足 + r44 终态独立重验 + 裁定书
+P769	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c7757280;grep:deploy/W832_OPT_PLAN_V2.md::13eedf55	B8工程 W1394 判据：r45 两上游实测 + Stage3 卡点表
+P770	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3bba5ba4;grep:deploy/W832_OPT_PLAN_V2.md::c7757280	B8工程 W1394 判据：r45 真 rebase 本地落地 + 编译门
+P772	B8工程	grep:docs/DOWNSTREAM.md::REFUSE;grep:docs/DOWNSTREAM.md::deploy_gate	B8工程 W1394 判据：r46 恢复自足+r44重验+全开放行授权裁定+RB-R35-GOLD断点件
+P773	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::bb9cf703;grep:deploy/W832_OPT_PLAN_V2.md::ggml_tree	B8工程 W1394 判据：r46 真rebase+b12438整树重编+五要件
+P774	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.4974;grep:deploy/W832_OPT_PLAN_V2.md::0.4974%	B8工程 W1394 判据：r46 数值门12次+冒烟8/8+记录性D3
+P775	B8工程	grep:deploy/reply_W1379.md::deploy.sh;grep:deploy/reply_W1378.md::deploy.sh	B8工程 W1394 判据：r46 落生产prov/3阻断+不落生产分支
+P777	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3bba5ba4;grep:deploy/W832_OPT_PLAN_V2.md::BUILD_RC	B8工程 W1394 判据：r47 C1装机组HEAD树+b12438重编+五要件
+P779	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3bba5ba4;grep:deploy/W832_OPT_PLAN_V2.md::CI_RUNS	B8工程 W1394 判据：r47 prov/3真PASS+Stage4/5落生产+回滚往返
+P780	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c7757280;grep:deploy/W832_OPT_PLAN_V2.md::HYBRID	B8工程 W1394 判据：r48 三层裁定+换轴结案+两上游实测+对比表
+P781	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_MMQ;grep:deploy/W832_OPT_PLAN_V2.md::moe_mmq.cu	B8工程 W1394 判据：r48 prefill路径归属实测（混合HYBRID）
+P782	B8工程	grep:docs/release-notes-0.2.0.md::STRATA_PREFILL_MMQ;grep:docs/SETTINGS.md::STRATA_PREFILL_MMQ	B8工程 W1394 判据：r48 参考矩阵+候选预登记+C1数值门FAIL
+P783	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::SPEC_DEPTH;grep:deploy/W832_OPT_PLAN_V2.md::3.95%	B8工程 W1394 判据：r48 C0数值门PASS+冒烟8/8+A/B窗口
+P784	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c7757280;grep:deploy/AUDIT_INDEX.md::c7757280	B8工程 W1394 判据：r49 恢复自足+r48终态重验+版本认账+两上游实测
+P785	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3bba5ba4;grep:deploy/W832_OPT_PLAN_V2.md::a36ad64c	B8工程 W1394 判据：r49 版本全字段审计+V1重建镜像+回滚往返
+P786	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.1078;grep:deploy/W832_OPT_PLAN_V2.md::0.1078%	B8工程 W1394 判据：r49 双基线真跑+准确性六层表征
+P787	B8工程	grep:docs/STRIX_HALO.md::STRATA_ENABLE_HIP;grep:docs/SPLIT_ENGINE.md::STRATA_ENABLE_HIP	B8工程 W1394 判据：r49 gfx906硬件画像+L0-L5路径+C2路径补齐
+P788	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3bba5ba4;grep:deploy/W832_OPT_PLAN_V2.md::CANDIDATE_POINTER	B8工程 W1394 判据：r50 命名标准裁定+认账+两选项否选+悬账处置
+P789	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::d6c31f89;grep:deploy/W832_OPT_PLAN_V2.md::image_tag_standard	B8工程 W1394 判据：r50 V1b重建镜像+version_identity六者一致+回滚往返
+P790	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.1078;grep:deploy/W832_OPT_PLAN_V2.md::0.1078%	B8工程 W1394 判据：r50 四缺口补B/C+继承边界
+P791	B8工程	grep:docs/W1003_PORT_DECISION.md::moe_mmq.cu;grep:docs/INTEL.md::moe_mmq.cu	B8工程 W1394 判据：r50 gfx906首候选处置
+P792	B8工程	grep:docs/INKLING_SM120.md::HYBRID;grep:deploy/W832_OPT_PLAN_V2.md::HYBRID	B8工程 W1394 判据：r51 恢复自足+r50重验+自研占比+代码项路线图
+P793	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::wait_copy;grep:deploy/W832_OPT_PLAN_V2.md::sec_2k	B8工程 W1394 判据：r51 装置补齐分列+分段(公共前置)
+P794	B8工程	grep:deploy/AUDIT_INDEX.md::4af5bb10;grep:deploy/AUDIT_INDEX.md::anchor_count2	B8工程 W1394 判据：r51 GX-01 L1 tile最小重编+数值门+冒烟
+P795	B8工程	grep:deploy/AUDIT82_W1146.md::r46_conflict	B8工程 W1394 判据：r51 分支治理实测+推新分支+CI状态
+P796	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::f640532e;grep:deploy/W832_OPT_PLAN_V2.md::fba04c10	B8工程 W1394 判据：r52 唯一方案归一+opt md回灌+别名/并集审计+PERF_METRIC_SPEC
+P797	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::cfb57feb;grep:deploy/W832_OPT_PLAN_V2.md::allow_force_pushes	B8工程 W1394 判据：r52 全分支合并处置(能合真合/不能合逐条)
+P798	B8工程	grep:deploy/AUDIT83_W1147.md::11.5%;grep:deploy/AUDIT83_W1147.md::6.75%	B8工程 W1394 判据：r52 三代基线专业量化对比(SSE逐token真跑)
+P799	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::PERF_METRIC_SPEC;grep:deploy/W832_OPT_PLAN_V2.md::QUERY_SWIZZLE	B8工程 W1394 判据：r52 gfx906专用代码普查+指标规格+census首候选
+P800	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::11.50%;grep:deploy/W832_OPT_PLAN_V2.md::13.00%	B8工程 W1394 判据：r53 方向纠偏双轨约定+回灌PERF/opt md
+P802	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::prefill.cpp;grep:deploy/W832_OPT_PLAN_V2.md::INDETERMINATE	B8工程 W1394 判据：r53 四件补完+version_identity自修复
+P803	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c7757280;grep:deploy/W832_OPT_PLAN_V2.md::ROUND_CLOSE	B8工程 W1394 判据：r53 任务零重验+联网+口径收敛+收口
+P804	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::c7757280;grep:deploy/W832_OPT_PLAN_V2.md::3bba5ba4	B8工程 W1394 判据：r54 真rebase落地主线onto c7757280+六断言
+P805	B8工程	grep:docs/BRANCHES.md::allow_force_pushes;grep:deploy/W832_OPT_PLAN_V2.md::allow_force_pushes	B8工程 W1394 判据：r54 保护规则事务+GitHub通道排障
+P806	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::cfb57feb;grep:deploy/W832_OPT_PLAN_V2.md::ROUND_CLOSE	B8工程 W1394 判据：r54 四项报告+负例+收口
+P807	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::b4275317;grep:deploy/W832_OPT_PLAN_V2.md::bb9cf703	B8工程 W1394 判据：r55 rebase冲突缺损修复b4275317+U-B五要件
+P808	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::b4275317;grep:deploy/W832_OPT_PLAN_V2.md::REBUILD_RECIPE	B8工程 W1394 判据：r55 镜像重建+证据门预演D1-D7
+P810	B8工程	grep:deploy/AUDIT_INDEX.md::PROVENANCE_V2;grep:deploy/W832_OPT_PLAN_V2.md::imatrix_micro3	B8工程 W1394 判据：r56 unsloth新基座整理+patch包补全+v2打补丁产出
+P811	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::verify_config;grep:deploy/W832_OPT_PLAN_V2.md::gen_config	B8工程 W1394 判据：r56 生产换权重v2+exe占位符事故自修复+verify两红修复
+P812	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ROUND_CLOSE;grep:deploy/W832_OPT_PLAN_V2.md::83.9%	B8工程 W1394 判据：r56 时间逻辑核查+四项报告+负例+收口
+P813	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::NUMERIC_PASS_LOCAL;grep:deploy/W832_OPT_PLAN_V2.md::PREREG_W1152	B8工程 W1394 判据：r57 W1数值门+W2 A/B 双窗实测
+P814	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::479a3364;grep:deploy/W832_OPT_PLAN_V2.md::0.0000	B8工程 W1394 判据：r57 deploy_gate七条+W3装机引擎r55-c1+镜像切换
+P815	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::b4275317;grep:deploy/W832_OPT_PLAN_V2.md::479a3364	B8工程 W1394 判据：r57 证据链重钉+四项报告+负例+收口
+P816	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::_t7_stage45.sh;grep:deploy/W832_OPT_PLAN_V2.md::PROVENANCE	B8工程 W1394 判据：r60 C0 v2治理收尾（四问判定入档）
+P817	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::dbb6ec45;grep:deploy/W832_OPT_PLAN_V2.md::weight_patrol.py	B8工程 W1394 判据：r60 C1 权重身份巡检自动化
+P818	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3e26b4e15;grep:deploy/W832_OPT_PLAN_V2.md::e26b4e15	B8工程 W1394 判据：r60 A 勘察：v0.2.16 rebase 分水岭发现
+P819	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::moe_fused;grep:deploy/W832_OPT_PLAN_V2.md::dev_info	B8工程 W1394 判据：A1-1 own-stack 映射定性（gfx906 无内核载体）
+P820	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0661cf30;grep:deploy/W832_OPT_PLAN_V2.md::1.124	B8工程 W1394 判据：A1BENCH 行业标准双臂 + 冷 prompt 补测
+P822	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::2e906b89;grep:deploy/W832_OPT_PLAN_V2.md::mmq_absent.cpp	B8工程 W1394 判据：A1b MMQ 桥 PoC：v0.2.16 恢复 MMQ 栈编译运行双证
+P823	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::cdb2ef12;grep:deploy/W832_OPT_PLAN_V2.md::moe_mmq.cu	B8工程 W1394 判据：混合 108/116 重放探针 + A1a 施工面
+P825	B8工程	grep:deploy/AUDIT92_W1158.md::generate.cpp;grep:deploy/AUDIT92_W1158.md::TAKE_THEIRS	B8工程 W1394 判据：混合 116 重放落地（v0.2.16）：8 冲突裁决+上游侧保留审查
+P826	B8工程	grep:deploy/REBUILD_RECIPE.tsv::d06a3699;grep:deploy/REBUILD_RECIPE.tsv::21d03e50	B8工程 W1394 判据：A1b MMQ 桥真接线（b12438 配对）+ 构建成功 + 冒烟
+P827	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.997;grep:deploy/W832_OPT_PLAN_V2.md::0.962	B8工程 W1394 判据：行业标准 bench 双 PASS（PREREG 先于数据）+ v2 基准重测合并
+P829	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::NUMERIC_PASS_LOCAL;grep:deploy/W832_OPT_PLAN_V2.md::IN_BAND	B8工程 W1394 判据：W1 数值门 12 臂 + W2 A/B 15 点（D3/D4）
+P830	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::479a3364;grep:deploy/W832_OPT_PLAN_V2.md::DEPLOY_GATE	B8工程 W1394 判据：deploy_gate 七条全绿 + W3 exe-only 装机
+P831	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::GFX906_TUNED	B8工程 W1394 判据：W1161 上游调研+Phase 0 验证+调优方案优化
+P832	B8工程	grep:deploy/W944_REASSESS_GFX906_PROJECTS.md::11.2%;grep:deploy/W944_REASSESS_GFX906_PROJECTS.md::0.4%	B8工程 W1394 判据：W1161 T-S1b KVA 长冷 prompt A/B
+P833	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::6ecd25f0d;grep:deploy/W832_OPT_PLAN_V2.md::ea7483af	B8工程 W1394 判据：W1161 r67 重建轮：P2-r103-bundle+build+U-B+数值+gate+装机
+P834	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::6ecd25f0;grep:deploy/W832_OPT_PLAN_V2.md::84.6%	B8工程 W1394 判据：W1161 DFlash2 落生产+命名修正 10 项+报告标准更新
+P835	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.04%;grep:deploy/W832_OPT_PLAN_V2.md::11.0%	B8工程 W1394 判据：W1161 DFlash2 A/B+收工
+P836	B8工程	grep:deploy/AUDIT93_FOUR_ITEM_REPORT.md::0.0757;grep:deploy/AUDIT93_FOUR_ITEM_REPORT.md::0.0053	B8工程 W1394 判据：W1162 Engram 换表 IQ4_NL→Q8_0+治理补记+环境自修复
+P837	B8工程	grep:deploy/FOUR_ITEM_REPORT_W1171.md::296974637a03d8823918735875d970a0;grep:deploy/FOUR_ITEM_REPORT_W1171.md::41c0be0ee863c98bcc5f25bf8a32070c	B8工程 W1394 判据：W1160（r65）三令轮补账：主线+支线 rebase / llama.cpp b12567 / 落生产
+P863	B8工程	grep:deploy/AUDIT_INDEX.md::AUDIT93;grep:deploy/AUDIT93_REMEDIATION.md::AUDIT93	B8工程 W1394 判据：AUDIT93：W1153/W1154/W1159/W1160/W1161/W1162 首审 + 治理基础设施审计
+P864	B8工程	grep:deploy/AUDIT_INDEX.md::audit_scope.py;grep:deploy/AUDIT_INDEX.md::audit_index.py	B8工程 W1394 判据：AUDIT93 整改台账：100% 闭环（含 3 个新增门）
+P868	B8工程	grep:deploy/AUDIT93_REMEDIATION.md::ea7483af;grep:deploy/AUDIT93_REMEDIATION.md::DEFERRED	B8工程 W1394 判据：AUDIT93 四项报告 + 全门复验
+P869	B8工程	grep:deploy/FOUR_ITEM_REPORT_W1170.md::REPORT_STANDARD;grep:deploy/FOUR_ITEM_REPORT_W1170.md::AUDIT93	B8工程 W1394 判据：W1164 报告格式整改：一报告一表 + lint T1/T2 机检
+P870	B8工程	grep:deploy/FOUR_ITEM_REPORT_W1164.md::c24d285e6;grep:deploy/FOUR_ITEM_REPORT_W1164.md::b4275317d	B8工程 W1394 判据：W1164 生产事实全量重测，推翻 5 项旧值
+P871	B8工程	grep:deploy/HANDOVER_W1165.md::drafting.py;grep:deploy/HANDOVER_W1165.md::strip_mtp_flags	B8工程 W1394 判据：W1164 DFlash2 名实澄清 + 运行时参数调优（5 档）
+P872	B8工程	grep:deploy/HANDOVER_W1165.md::HEADS_PER_NGRAM;grep:deploy/HANDOVER_W1165.md::NGRAM_SIZE	B8工程 W1394 判据：W1164 Engram/PLE 机理与 Q8_0/IQ4_NL 长 prompt 对拍
+P874	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::1caf49be8f86;grep:deploy/W832_OPT_PLAN_V2.md::caf49be8f86	B8工程 W1394 判据：W1165 会话交接：交接词 + 现场复核
+P875	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ea7483af;grep:deploy/W832_OPT_PLAN_V2.md::502c6612	B8工程 W1394 判据：W1166 开局复核+五门+§0.1 config md5 纠偏
+P876	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::b4275317;grep:deploy/W832_OPT_PLAN_V2.md::drafting.py	B8工程 W1394 判据：W1166 P873 整改方案产出（等点头）
+P878	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::d93c39e737a380a90f24c015a027cfee;grep:deploy/W832_OPT_PLAN_V2.md::387e190ec448	B8工程 W1394 判据：W1167 P873 路①落地：r67 镜像重建 + 容器换装 + deploy_gate D8
+P881	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::deploy_gate;grep:deploy/W832_OPT_PLAN_V2.md::rocm_code	B8工程 W1394 判据：W1168 命名规则钉死：101 = ROCm 版本号（去点）+ D8 扩为四方一致 + 技能纠错 + IMAGE_NAMING.md
+P882	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::8c26afecd25e;grep:deploy/W832_OPT_PLAN_V2.md::d227fc61e318	B8工程 W1394 判据：W1168 镜像正名：mi50-u0.2.17-6ecd25f0-b12567-101 重建 + 容器换装
+P883	B8工程	grep:deploy/reply_W1379.md::prod_history;grep:docs/DOWNSTREAM.md::prod_history	B8工程 W1394 判据：W1168 其它违规整改：git tag 门补打 / prod_history 补行 / 错误 tag 摘牌
+P887	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_KVA;grep:deploy/W832_OPT_PLAN_V2.md::cached_tokens	B8工程 W1394 判据：P859 判决：STRATA_KVA 无显著收益（10 臂交替区组）
+P889	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::PARTIAL;grep:deploy/W832_OPT_PLAN_V2.md::11.2%	B8工程 W1394 判据：W1169 KVA 旧值溯源：ts1b −11.2% 不成立（判据从未生效+激活从未验证）
+P890	B8工程	grep:docs/release-notes-0.2.7.md::STRATA_KVA;grep:docs/SETTINGS.md::STRATA_KVA	B8工程 W1394 判据：W1169 KVA 机理：chunk-tail 陷阱——「KVA on」≠生效（17.7K 下 0 近似）
+P891	B8工程	grep:deploy/W728_PCIE_TELEMETRY.md::server.py;grep:deploy/W728_PCIE_TELEMETRY.md::prefill_tok_s_mean	B8工程 W1394 判据：W1169 KVA 37K 真值：+19.5% prefill（monitor gauge 1011.6 复现机主目击）
+P892	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::DSTRATA_PREFILL_MMQ;grep:deploy/W832_OPT_PLAN_V2.md::DENSE_MMQ	B8工程 W1394 判据：W1169 DENSE_MMQ：可达但净慢 −3.7%（REJECTED，T-S0「唯一>10%机会」获硬数）
+P896	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::generate.cpp;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_KVA	B8工程 W1394 判据：W1170 KVA×MTP 兼容性实证：drafting=mtp+STRATA_KVA=1 共存生效
+P897	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::15.9%;grep:deploy/W832_OPT_PLAN_V2.md::15.1%	B8工程 W1394 判据：W1170 2×2 矩阵（同 prompt）：KVA 增益 +15~16% prefill，MTP 开销≈0，decode 三态量化
+P898	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.0139;grep:deploy/W832_OPT_PLAN_V2.md::0.018	B8工程 W1394 判据：KVA 质量/精度门溯源：三层问题一次钉死
+P1012	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::6ecd25f0;grep:deploy/W832_OPT_PLAN_V2.md::version_identity	B8工程 W1394 判据：声明面漂移登记：镜像 tag 的 u 段（u0.2.17）落后上游 live（v0.2.19）一个 tag
+P1013	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::bed8ec2f;grep:deploy/HANDOVER_W1165.md::bed8ec2f	B8工程 W1394 判据：llama.cpp「latest 更新」核实为误读：在产 pin bed8ec2f（11-20）比 release v1.0.0（11-13）新 7 天
+P1014	B8工程	grep:deploy/AUDIT116_W1200.md::FOUR_ITEM_TEMPLATE;grep:deploy/AUDIT116_W1200.md::PENDING_RELOCATE	B8工程 W1394 判据：ARTIFACT_MANIFEST 语义纠正：4 个未命中改为「本机当前根未命中·待重定位」，不作既定事实
+P1018	B8工程	grep:deploy/AUDIT118_W1202.md::albus/w1202/trackb.py;grep:deploy/AUDIT118_W1202.md::PERF_METRIC_SPEC	B8工程 W1394 判据：Track B harness 落地并空转自检：pp 得 prefill tps、tg 得 decode tps；口径等价与限制写进文件头
+P1066	B8工程	grep:deploy/AUDIT128_W1212.md::f993df47;grep:deploy/AUDIT128_W1212.md::handoff_check.py	B8工程 W1394 判据：handoff_check.py --live 的 config 路径修复：硬编码 strata-huihui-ud-iq4_xs.json（不存在）→ strata-qwen38flash-udq4kxl-v2.json
+P1068	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::diag_progress.py;grep:deploy/W832_OPT_PLAN_V2.md::PROGRESS.tsv	B8工程 W1394 判据：账本形状债登记：PROGRESS.tsv 10 列（311 行）与 11 列（663 行）混排，按 len>=11 过滤会静默漏掉一半账本
+P1171	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ERRORS;grep:deploy/W832_OPT_PLAN_V2.md::cache_n	B8工程 W1394 判据：收窄批次成立：6 条候选逐条六列（R64 DP4A / M3 int8 / U2 #3987 / P553 / P450 / R60），2 条进窗口、4 条给成本
+P1176	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.070006;grep:deploy/W832_OPT_PLAN_V2.md::3.141	B8工程 W1394 判据：R60「单编 rc=0 只差 A/B」系误记：W1060 已做 A/B（KL 0.070006 FAIL + 32K/64K 各慢 28%）；P553 跨 6 版不可单变量；P450 纯外证
+P1177	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::PENDING;grep:deploy/W832_OPT_PLAN_V2.md::FREEZE	B8工程 W1394 判据：新门 report_bind.py：把「门数/mirror 三元组/sync 件数/FREEZE-RW」从 raw/ 现场算出再断言报告逐字相同（止住 W1224 的三次自罚）
+P1179	B8工程	grep:deploy/AUDIT_INDEX.md::c5f8f0a5;grep:deploy/AUDIT_INDEX.md::f993df47	B8工程 W1394 判据：W1225 收口：AUDIT141（0 P0 / 1 P1 / 3 P2 / 2 P3）、19 门、mirror 按新定义、FREEZE 单次声明
+P1182	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::GATE_V6;grep:deploy/AUDIT142_W1226.md::GATE_V6	B8工程 W1394 判据：W1226 GATE_V6：撤回「② 不可判 ⇒ 自动不落产」这条映射；② 重写为「L1 未否决 + L2 三数已报 + 六列 6/6 + 机主勾收」
+P1183	B8工程	grep:deploy/AUDIT142_W1226.md::analyze_ag.py;grep:deploy/AUDIT140_W1224.md::run_reqs_w.py	B8工程 W1394 判据：W1226 AG 装置建成：12 道可机械判的短答题（temperature=0 / 跨臂同 nonce / logprobs）三族读数：答案正确率、与基线一致率、token LCP
+P1185	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::17.7%;grep:deploy/W832_OPT_PLAN_V2.md::17.8%	B8工程 W1394 判据：W1226 AF：`F16Q`(opt=32) 与 `F16D`(opt=8) 两条「不碰 Q 算术」实现都存在，相位 −17.7%/−17.8% 与 −19.8%/−20.5%
+P1187	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::100.0000;grep:deploy/W832_OPT_PLAN_V2.md::LDS_PAD	B8工程 W1394 判据：W1226 LDS_PAD 的数值贡献 = 0：`a`(pad on) 与 `c`(pad off) 的 dump **逐位相同**（max|Δ|=0、md5 相同、100.0000%）
+P1189	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::use_query_swizzle;grep:deploy/W828_UPSTREAM_028_PORT.md::use_query_swizzle	B8工程 W1394 判据：W1226 AH 根因改判：`attn-opt` 对我们的负载是死码（120 条请求 0 行、生产重启 10→10 不增），`bits 16/32` 警告在 swizzle 下永不触发
+P1190	B8工程	grep:deploy/reply_W1377.md::MISSING;grep:docs/RELEASE_RECEIPT.md::MISSING	B8工程 W1394 判据：W1226 派发证据三件套写死：dump 逐位指纹（非零即派发）+ `qsa attn` 相位 + config 声明值；`MISSING` 只许写「未自报」
+P1191	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::1.29%;grep:deploy/W832_OPT_PLAN_V2.md::1.50%	B8工程 W1394 判据：W1226 硬停止收口：本 pin / 本生产配置下**无已签字的安全可落收益**；三条候选全部停在 ② 的最后一格（机主勾收）
+P1192	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::f993df47;grep:deploy/W832_OPT_PLAN_V2.md::776a2a2f	B8工程 W1394 判据：W1227 DP4A 落产：生产 config 只加一个键 `STRATA_GFX906_ATTN_DP4A=1`（opt 4→6），**exe 一字节未动**；`qsa attn` 相位 232→206 ms（−11.2%）
+P1193	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::11.2%;grep:deploy/W832_OPT_PLAN_V2.md::0.5%	B8工程 W1394 判据：W1227 落产三条自证写死：config 声明 opt=6 / `qsa attn` 相位 −11.2% / 同 12 题逐 token 比对；不换 exe ⇒ 引擎 md5 不能当生效证据
+P1195	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::b_regress;grep:deploy/AUDIT_INDEX.md::b_regress	B8工程 W1394 判据：W1227 B 扩 AG：72 题 + 12 组多轮 + 6 条长文，两臂（a=opt4 / b=opt6）**零退化**
+P1198	B8工程	grep:docs/BRANCHES.md::PREREG;grep:deploy/W832_OPT_PLAN_V2.md::PREREG	B8工程 W1394 判据：W1227 三处**门先红**：`databin` 用 `os.listdir` 数到隐藏文件（124 vs 123）/ PREREG 的 `restarts≥1` 判据错 / 注释含 `systemctl` 字样致门误红
+P1200	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::19.8%;grep:deploy/W832_OPT_PLAN_V2.md::20.5%	B8工程 W1394 判据：W1228 收口判语写死：「已落 DP4A(opt=6) + F16D 挂起待勾 + 候选池/装置轴归档」
+P1201	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::f993df47;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_DUMP_FIRST_LOGITS	B8工程 W1394 判据：W1228 并行口径①：B 的 a/b 臂定义从**正本 config 差集**核实，不靠推定
+P1203	B8工程	grep:docs/TERMINAL_LAUNCH.md::max_tokens;grep:docs/QWEN4_35B.md::max_tokens	B8工程 W1394 判据：W1228 并行口径③：实验上限按 G1 解释 = **3 次窗口动作 / 上限仍 2 / 自罚留痕不删**
+P1204	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::prereg_order.py	B8工程 W1394 判据：W1228 并行口径④：新门 `prereg_order.py` —— 预登记必须早于**第一个样本（含基线）**
+P1205	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::dump_prefix.py;grep:deploy/AUDIT144_W1228.md::dump_prefix.py	B8工程 W1394 判据：W1228 并行口径⑤：新门 `dump_prefix.py` —— 冲突 = 同轮 + 同前缀 + **臂名相交**
+P1206	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::databin_face.py;grep:deploy/AUDIT144_W1228.md::databin_face.py	B8工程 W1394 判据：W1228 并行口径⑥：`databin` 口径写死「含不含隐藏文件」= **123 / 124**，并抓到同一个坑的第二个入口
+P1207	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_ROUTE_TAIL_SKIP;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_SRC	B8工程 W1394 判据：W1228 并行口径⑧：env 四面**复采**（不再让新 config 配旧进程数）
+P1208	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::84.6%;grep:deploy/REPORT_STANDARD.md::84.6%	B8工程 W1394 判据：W1228 并行口径⑨：S1 措辞改「config 声明 DP4A=1，opt=6 是派发组合值」；84.6% 标注沿用
+P1209	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::FREEZE;grep:deploy/W832_OPT_PLAN_V2.md::report_bind	B8工程 W1394 判据：W1228 并行口径⑩：`report_bind` 迁入 W1228 并**加绑 env 四面**；自指排除 / FREEZE-RW / mirror / sync 定义保持
+P1214	B8工程	grep:deploy/AUDIT145_W1229.md::d7dab605c;grep:deploy/AUDIT145_W1229.md::2af30cca	B8工程 W1394 判据：W1229 rebase 边界写死：我方可写 **10 支**、Niko/KIntegrated **只 fetch 只读**、所有 tag 单列不动
+P1215	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::conversation_snapshot.cpp;grep:deploy/W832_OPT_PLAN_V2.md::test_stop_closed_pipe.py	B8工程 W1394 判据：W1229 rebase 冲突筛查（只写对象库、不改 ref）：7 支共用 tip ⇒ **5 处冲突**；w1176 ⇒ **6 处**；`after_sha` 一律 `—`
+P1216	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::6e38f588a;grep:deploy/W832_OPT_PLAN_V2.md::6ecd25f0	B8工程 W1394 判据：W1229 生产特有实现清单 + **自动合并保真**：上游改动**没冲掉**六位 opt
+P1217	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::b1b770d9;grep:deploy/W832_OPT_PLAN_V2.md::2e2f5a03	B8工程 W1394 判据：W1229 上游 llama.cpp 最新 b 号实测：**b 号终止于 b12359**（= `v1.0.0`），我们**领先 208** 提交、落后 master **179**
+P1218	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::2e2f5a03;grep:deploy/W832_OPT_PLAN_V2.md::bed8ec2f	B8工程 W1394 判据：W1229 pin 策略变更（L1，台账层）：`不追` → **`跟 master（v1.x 线）`**，三格写全
+P1220	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ALBUS_ADVICE;grep:deploy/QUEUE.tsv::ALBUS_ADVICE	B8工程 W1394 判据：W1229 `ALBUS_ADVICE` **全列**：20 项 × 12 栏，落盘 **且 reply 内联全文**
+P1226	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::81ff0cab;grep:deploy/W832_OPT_PLAN_V2.md::ea722948	B8工程 W1394 判据：W1230 最新 b 实测（含 pre-release）：`b12726` 已发布、`b12728` 仅 tag；机主截图里的 `b12722` 是 10:37Z 时点值
+P1229	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0f8a6b78;grep:deploy/W832_OPT_PLAN_V2.md::d46f5f26	B8工程 W1394 判据：W1230 上游 Strata 版本轴（独立于 llama.cpp b 号）：`0.2.21` 是**正式 release**（非 pre-release），三引擎族与 Control 到 **0.1.67**；`v0.2.21.1` 只有 tag 无 release
+P1230	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::d7dab605c;grep:deploy/W832_OPT_PLAN_V2.md::conversation_snapshot.cpp	B8工程 W1394 判据：W1230 rebase 逐处：**26 hunk = 22 个独立判定点**，每处给「上游/我方/含义/建议/勾收位」，`after_sha` 全 `—`
+P1231	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::d7dab605c;grep:deploy/W832_OPT_PLAN_V2.md::2af30cca	B8工程 W1394 判据：W1230 冲突方向**机械核实**，并定位「生产实跑哪一侧」：`<<<`=上游 `2af30cca`、`>>>`=我方；**生产 = 我方侧**
+P1232	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::d7dab605c;grep:deploy/W832_OPT_PLAN_V2.md::generate.cpp	B8工程 W1394 判据：W1230 `generate.cpp` 第 9 处是**高危**：`ROUTE_TAIL_SKIP` 默认方向两侧相反，取我方 = 质量回退
+P1234	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::PAGE_CARRIER;grep:deploy/W832_OPT_PLAN_V2.md::iq4_xs	B8工程 W1394 判据：W1230 图片证据两套：Strata 截图**已落盘并钉哈希**；llama.cpp 截图**未取得字节，不伪造**
+P1236	B8工程	grep:deploy/AUDIT_INDEX.md::e80c353ac;grep:deploy/AUDIT_INDEX.md::72ab2446f	B8工程 W1394 判据：W1231 A16 rebase **执行**：22 判定点逐处解、10 支 after_sha 由 git 现算（squash 形状，不冒充逐提交重放）
+P1237	B8工程	grep:deploy/AUDIT147_W1231.md::pin_check;grep:deploy/W919_RELEASE_NOTES_READ.md::per_page	B8工程 W1394 判据：W1231 pin 三行写死（含「已发布」三字、不钉任何数字为恒定值）+ pin_check 四条 API 回归用例进门
+P1238	B8工程	grep:deploy/AUDIT147_W1231.md::a8ed77891;grep:deploy/AUDIT147_W1231.md::DIRECT	B8工程 W1394 判据：W1231 **159 提交 HIP 相关性穷举完成**（W1230 只能看到 API 截断后的 ~15 条）
+P1241	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::d7271c68;grep:deploy/W832_OPT_PLAN_V2.md::user_doc	B8工程 W1394 判据：W1231 页面两端点 **carried**（本轮无新完整可解析原文）
+P1242	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::3d87de605eba;grep:deploy/W832_OPT_PLAN_V2.md::d87de605eba	B8工程 W1394 判据：W1231 稳态自足校验 34/34 现算一致 + 生产复采零改动
+P1245	B8工程	grep:deploy/AUDIT149_W1233.md::f1d8cffd5806;grep:deploy/AUDIT149_W1233.md::806e6500597b	B8工程 W1394 判据：W1233 **④ squash 树编译预检执行**（两棵树）：判语 **FAIL**（不是环境不行，是解法缺陷）
+P1249	B8工程	grep:deploy/AUDIT149_W1233.md::DSTRATA_BUILD_INKLING;grep:deploy/AUDIT149_W1233.md::STRATA_BUILD_INKLING	B8工程 W1394 判据：W1234 ② **L2 configure 固定 `-DSTRATA_BUILD_INKLING=OFF`**（写进 `L2_GATE_W1232.md` 的固化项）
+P1250	B8工程	grep:deploy/AUDIT150_W1234.md::compile_precheck_	B8工程 W1394 判据：W1234 ④ **制度化**：冲突解法落定后必须跑过 ④ 才算收口
+P1248	B8工程	grep:deploy/AUDIT_INDEX.md::e80c353ac;grep:deploy/AUDIT_INDEX.md::72ab2446f	B8工程 W1394 判据：W1234 ① **`fused_gr.cu` 改判 union + 重生成 squash 树 + 只重跑 ④**：B2 解除，④ 仍 FAIL（换成上游 B3）
+P1251	B8工程	grep:deploy/AUDIT151_W1235.md::2e32893173af;grep:deploy/AUDIT151_W1235.md::a2b0dbd1c435	B8工程 W1394 判据：B3 定位+修复：`peer_experts.cpp:64` 的 `p2p_topology_safe` 守卫漏 `STRATA_HIP_GFX906`（W1234 定位 / W1235 修复并复跑 PASS）
+P1253	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::bed8ec2f;grep:deploy/W832_OPT_PLAN_V2.md::c5f8f0a5	B8工程 W1394 判据：W1236 **L2 落产执行**：① 实测 pin b12776 → 整编 → 换件 → health 200（**第一次真换 exe**）
+P1254	B8工程	grep:deploy/AUDIT_INDEX.md::cache_n;grep:deploy/AUDIT_INDEX.md::11.06%	B8工程 W1394 判据：W1236 **③ 新基线卡**：新 exe 上 opt4 vs opt6 = **−10.86% / −11.06%**（两次独立重复），质量两尺不反对
+P1256	B8工程	grep:deploy/AUDIT153_W1237.md::85b63f50;grep:deploy/AUDIT153_W1237.md::4.2784	B8工程 W1394 判据：W1237 **质量尺加强（12 题 × 256 token）**：相位 −11.06% 两轮同向；任务 content 逐字同 12/12、无截断
+P1257	B8工程	grep:deploy/AUDIT154_W1238.md::BUILD_RC;grep:deploy/AUDIT154_W1238.md::logtail_assert	B8工程 W1394 判据：W1237 **三条固化**：日志尾段行数断言进门 / D1 扩四条 / b12776 官方二进制与本地源码整编分记
+P1258	B8工程	grep:deploy/AUDIT154_W1238.md::2e32893173af;grep:deploy/AUDIT154_W1238.md::e32893173af	B8工程 W1394 判据：W1238 **case 12 复核**：补 swizzle 一行 → 隔离编译 → 受控 9/9 对 100.0000%；c12 补表前 8/8 非有限（不落产）
+P1259	B8工程	grep:deploy/AUDIT_INDEX.md::85b63f50;grep:deploy/AUDIT_INDEX.md::776a2a2f	B8工程 W1394 判据：W1238 **逐项核实硬门 + 立查立改**：受控前缀 / dump 文件名 / spec=1 / W1236 hashes 还原验证
+P1261	B8工程	grep:deploy/AUDIT155_W1239.md::e8451f90dee16a1f9a786638b2f3fce8;grep:deploy/AUDIT155_W1239.md::6a3d7b3b	B8工程 W1394 判据：W1239 **opt=12 落产**：DP4A→F16D 换键（pad 保留、Q0 不动）· exe 6a3d7b3b · health 200/48 s · proc env 机械复核 opt=12
+P1262	B8工程	grep:deploy/AUDIT155_W1239.md::6a3d7b3b;grep:deploy/AUDIT155_W1239.md::21.2389	B8工程 W1394 判据：W1239 **F16D 新基线**：226.0→178.0 ms = −21.2389%（r1/r2 一致）· 任务级 12/12 两臂 · L3 KL 受控 idx0 3.131e-04 · K=1
+P1264	B8工程	grep:deploy/AUDIT156_W1240.md::0955c33b;grep:deploy/AUDIT156_W1240.md::6a3d7b3b	B8工程 W1394 判据：W1240 **「六个 opt 位都要」可行性分析**：63 不可派发/四臂互斥/64 值普查 13 可用 51 静默失败
+P1265	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::QUERY_SWIZZLE;grep:deploy/W832_OPT_PLAN_V2.md::launch_chunks_batch	B8工程 W1394 判据：W1240 **未知掩码静默失败**（51/64 取值不发 kernel 却 return，无日志）：建议 default 打印 + 回落基线
+P1266	B8工程	grep:deploy/AUDIT163_W1246.md::b5d24206;grep:deploy/AUDIT162_W1245.md::b5d24206	B8工程 W1394 判据：W1241 **L2 重构**：opt=arm(5)×DPP×PAD，swizzle 19 例 + default 守卫；编译 273s/0 error/+0.22%
+P1267	B8工程	grep:deploy/AUDIT163_W1246.md::b5d24206;grep:deploy/AUDIT163_W1246.md::6a3d7b3b	B8工程 W1394 判据：W1241 **L2 exe 落产**：b5d24206；.pre-w1241 双备份；health 200/50s；proc env opt=12
+P1268	B8工程	grep:deploy/AUDIT_INDEX.md::0.0798;grep:deploy/AUDIT_INDEX.md::0.0737	B8工程 W1394 判据：W1241 **expert-profile 跨臂污染**（0.65 = 噪声 18×）→ 每臂独立 save 路径后 0.0798
+P1269	B8工程	grep:deploy/AUDIT158_W1242.md::LDS_PAD;grep:deploy/AUDIT158_W1242.md::LAUNCH	B8工程 W1394 判据：W1242 **opt=15 判定：不可派发 → 回基线，实测 +30.34%**
+P1270	B8工程	grep:deploy/AUDIT158_W1242.md::b5d24206;grep:deploy/AUDIT158_W1242.md::0.0796	B8工程 W1394 判据：W1242 **三臂窗口 c12/e0/f15：178.0 / 232.0 / 232.0 ms；守卫命中 1 次**
+P1272	B8工程	grep:deploy/AUDIT159_W1243.md::2fa2e893;grep:deploy/AUDIT159_W1243.md::0.0000	B8工程 W1394 判据：W1243 **补 case 15 实测：15≡7（0.0000%），比 12 慢 11.24% ⇒ 收益为负**
+P1273	B8工程	grep:deploy/AUDIT159_W1243.md::0.5618;grep:deploy/AUDIT159_W1243.md::0.2809	B8工程 W1394 判据：W1243 **四臂窗口 178/177/198/198 ms；opt=13 对 12 = −0.5618%**
+P1274	B8工程	grep:deploy/AUDIT160_W1244.md::9931d9f3;grep:deploy/AUDIT160_W1244.md::0.5618	B8工程 W1394 判据：W1244 **P·V cell-major 布局实测：+0.5618% ⇒ DONE_NEG**
+P1276	B8工程	grep:deploy/AUDIT161_W1245.md::2.113666;grep:deploy/AUDIT161_W1245.md::0.229817	B8工程 W1394 判据：W1245 **P·V fdot2：−4.7753% attn 但 logits 中位偏 0.2298 ⇒ DONE_NEG**
+P1277	B8工程	grep:deploy/AUDIT161_W1245.md::2.451833;grep:deploy/AUDIT161_W1245.md::2.649639	B8工程 W1394 判据：W1245 **诊断臂：加速全来自 fdot2；只把 P 存 fp16 也偏 2.65**
+P1278	B8工程	grep:deploy/AUDIT162_W1245.md::pk_fma_f16;grep:deploy/AUDIT162_W1245.md::fma_f32	B8工程 W1394 判据：W1245 **七条 dot 全可用：sdot8 = 45.45 T-MAC/s = fma 的 8.01 倍**
+P1279	B8工程	grep:deploy/AUDIT162_W1245.md::STRATA_HIPBLASLT_AVAILABLE;grep:deploy/AUDIT162_W1245.md::rq-w4a4-gemm.cuh	B8工程 W1394 判据：W1245 **gate/up 走 rocBLAS fallback ~5 TFLOPS ⇒ sdot8 有 18× 空间**
+R117	B8工程	grep:deploy/AUDIT163_W1246.md::b5d24206;grep:deploy/AUDIT163_W1246.md::0.0423	B8工程 W1394 判据：MoE gate/up 的 W4A4 骨架验证（LDS 双缓冲 / K-tile / split-K / 128ch×64tok）—— 不挂 9×，验收布尔三件
+OPT12_13	B8工程	grep:deploy/AUDIT163_W1246.md::e8451f90dee16a1f9a786638b2f3fce8;grep:deploy/AUDIT163_W1246.md::b5d24206	B8工程 W1394 判据：opt 12→13 落生产（config 单字段，唯一变更）
+R118	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.0703;grep:deploy/W832_OPT_PLAN_V2.md::0.23%	B8工程 W1394 判据：R118：P·V→fdot2 用 KLD 尺子重判（原否决依据作废 ≠ 候选通过）
+DOT7_D1	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::qsa_decode_attn.cu;grep:deploy/W832_OPT_PLAN_V2.md::attn_chunk_kernel	B8工程 W1394 判据：W1251 **D1 KEEP**：挂到真实热点并 KEEP
+DOT7_D2	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ROLLBACK;grep:deploy/W832_OPT_PLAN_V2.md::NO_PATH	B8工程 W1394 判据：W1251 **D2 ROLLBACK(NO_PATH)**：ROLLBACK
+DOT7_D3	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ROLLBACK;grep:deploy/W832_OPT_PLAN_V2.md::NO_PATH	B8工程 W1394 判据：W1251 **D3 ROLLBACK(NO_PATH)**：ROLLBACK
+DOT7_D4	B8工程	grep:deploy/W907_KERNEL_CORRESPONDENCE.md::native_mmvq_wave_kernel;grep:deploy/W907_KERNEL_CORRESPONDENCE.md::b6_mmvq_rows_kernel	B8工程 W1394 判据：W1251 **D4 KEEP**：挂到真实热点并 KEEP
+DOT7_D5	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ROLLBACK;grep:deploy/W832_OPT_PLAN_V2.md::NO_PATH	B8工程 W1394 判据：W1251 **D5 ROLLBACK(NO_PATH)**：ROLLBACK
+DOT7_D6	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ROLLBACK;grep:deploy/W832_OPT_PLAN_V2.md::v_dot8_i32_i4	B8工程 W1394 判据：W1251 **D6 ROLLBACK(未实现)**：ROLLBACK
+DOT7_D7	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::ROLLBACK;grep:deploy/ROLLBACK_BASELINE_RB-R35-GOLD.md::ROLLBACK	B8工程 W1394 判据：W1251 **D7 ROLLBACK(未实现)**：ROLLBACK
+R119	B8工程	grep:deploy/tags_from_git.tsv::2aa817533;grep:deploy/tags_from_git.tsv::aa817533	B8工程 W1394 判据：把 W1252 的 `STAGE_GRP` 32→64 补进主线并复验：该改动当前只存在于 166 `w1252/src_waitcopy` 的**未提交工作树**与在产二进制，git 全历史为空 ⇒ 从任一分支重建都会静默丢掉 +3.05%
+R120	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::d93c39e7;grep:deploy/W832_OPT_PLAN_V2.md::0.00000	B8工程 W1394 判据：llama.cpp build 钉 b12567 -> b12830：编译、数值门、镜像、落生产（L2 单线，REPLAY_SOP）
+P1280	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_ROUTE_TAIL_SKIP;grep:deploy/W832_OPT_PLAN_V2.md::0.0008	B8工程 W1394 判据：STRATA_ROUTE_TAIL_SKIP 0 vs 7 的 gfx906 A/B（承接 C80、P1271 的 spec 口径更正）：生产形状 decode，解码侧门（贪心长生成 + 底噪 0 + 36 题 + 2xCV + 禁哈希），另记 KL 与 argmax
+P1282	B8工程	grep:docs/UNSLOTH_Q4.md::draft_vocab;grep:docs/UNSLOTH_Q4.md::user_args	B8工程 W1394 判据：config args 的「双份真相」清理：--spec 4 与 user_args 的 6 合一；删掉永远到不了引擎的 --spec-min-p / --mtp-window
+P1283	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::962d0059;grep:deploy/W832_OPT_PLAN_V2.md::22.88%	B8工程 W1394 判据：TheRock 10.3.0a 的 linux-gfx906 运行时评估：2.53 GB tarball + 6.36 GB tests，逐日构建；先验内核/库面，再决定是否停服 A/B
+P1286	B8工程	grep:deploy/RETIRED_IDS.tsv::report_spec	B8工程 W1394 判据：报告第二/三段形状 + 第四段方案编号固化：T2A/T3A 表格形状门 + S4C 方案编号门 + `PLAN_REGISTER.tsv` 15 条
+P1287	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.0000;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_ROCBLAS_TUNING	B8工程 W1394 判据：把 rocBLAS 表真正接上之后的收口：候选 exe `strata-0.1.70-r70-c1`（14284589… / 48,432,496 B）已编好并存于 data/bin，提示侧证据已足，但按 W832:32 的采纳判据还缺一份「覆盖整包」的 Q: 质量门与 2K 形状的判读
+P1288	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::generate.cpp;grep:deploy/W832_OPT_PLAN_V2.md::prefill.cpp	B8工程 W1394 判据：gfx906 与 NVIDIA 默认块的边界：apply_nv_defaults / apply_spec_adapt_default / apply_nv_kq_default 三者今天对 MI50 只有一个有作用（MMQ_KQ=1），但判据是「ROCm 报的 compute capability」而不是「这
+P1290	B8工程	grep:docs/DOWNSTREAM.md::STRATA_ADAPT_MID;grep:docs/DOWNSTREAM.md::ADAPT_MID	B8工程 W1394 判据：gfx906 关掉 #4870 mid-coverage 默认（adapt 4/96/0.70）的 A/B：吞吐（decode tok/s，ABAB）+ 质量（36 题×3）
+P1291	B8工程	grep:deploy/PLAN_PROGRESS.md::STRATA_REFILL_BLOCKING;grep:deploy/PLAN_PROGRESS.md::expert_cache.cpp	B8工程 W1394 判据：gfx906 是否该有 HIP 的 ensure_blocking_staging（expert_cache.cpp 5 处 STRATA_USE_HIP 分支）
+P1292	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::dflash2.cpp;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_USE_HIP	B8工程 W1394 判据：MI50 上 MTP_SHARED_BRANCH 与 DFlash2 fork_default 该取什么（现取 NVIDIA 的 true）
+P1293	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::verify.cpp;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_USE_HIP	B8工程 W1394 判据：verify.cpp 的 10 处 AMD 调优默认在 MI50 上逐个定值（SH_STREAM / VERIFY_EARLY_PLE_FLAG / fuse_wait / 超时 20 vs 30 s）
+P1294	B8工程	grep:deploy/W718_P23_CPUSHARE.md::generate.cpp;grep:deploy/W718_P23_CPUSHARE.md::STRATA_HIP_GFX906	B8工程 W1394 判据：wave64 校验下沉到 gpu_arch_problem()：现在只有 generate 主路径查，--device-info 与其它工具不查
+P1295	B8工程	grep:docs/BRANCHES.md::generate.cpp;grep:docs/BRANCHES.md::STRATA_HIP_GFX906	B8工程 W1394 判据：两处架构守卫修复（零生产影响）：generate.cpp 的 NVIDIA --prefill auto 上限块补 !STRATA_HIP_GFX906；prefill.cpp 的 pf_wmma 补 STRATA_HIP_GFX906 早退
+P1298	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::db6683eede75;grep:docs/BRANCHES.md::1854a8ca	B8工程 W1394 判据：镜像内 pip 三包同步：pillow 13.0.0（现 12.3.0，带已修的图像解码 CVE GHSA-78g…）/ certifi 2026.10.19 / truststore 0.10.5
+P1303	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::1.7360;grep:deploy/W832_OPT_PLAN_V2.md::1.8001	B8工程 W1394 判据：ROCm 10.3（TheRock nightly 20261128）能不能升级：整机四臂 + 首台 103 镜像
+P1305	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::W4A4_HOTSPOT;grep:deploy/W832_OPT_PLAN_V2.md::DEFERRED	B8工程 W1394 判据：队列门 id 盲区：正则只认 [PRW]\d+，174 行（C/X/G/N/K/D/M/U/E）从未进检查，其中 8 条非终态被漏掉；修门 + HELD 机制 + 8 条逐条判决
+P1306	B8工程	grep:deploy/RETIRED_IDS.tsv::WITHDRAWN_NEVER_BOOKED;grep:deploy/RETIRED_IDS.tsv::OTHER_BOOK	B8工程 W1394 判据：编号空间收口：建 RETIRED_IDS.tsv（18 个真空 P + R41/R92 + P12-P14 属报告字段），参数册 4 条重复 id 拆到 P548-P551
+P1307	B8工程	grep:docs/DETAILS.md::Q4_K_XL;grep:docs/DETAILS.md::drafts_offered	B8工程 W1394 判据：生产 14 项表全面治理：建可复跑采集器（87 字段零「未取」），纠正 3 处事实，暴露权重无跨盘备份
+P1309	B8工程	grep:deploy/PLAN_PROGRESS.md::verify.cpp;grep:deploy/PLAN_PROGRESS.md::ensure_blocking_staging	B8工程 W1394 判据：P1288 第一批：39 行守卫逐位等价改写（WIN 20 + WAVE32 19）+ 103 条判决表
+P1310	B8工程	grep:docs/DOWNSTREAM.md::0.00000;grep:docs/DOWNSTREAM.md::100.00%	B8工程 W1394 判据：r74 落产：P1288 第二批（21 行等价守卫改名 + 3 条 AMD 语义修复，含 adapt-async 自决缺陷）
+P1311	B8工程	grep:deploy/W808_HIP_DEFAULTS_SWEEP.md::STRATA_SH_STREAM;grep:deploy/W808_HIP_DEFAULTS_SWEEP.md::verify.cpp	B8工程 W1394 判据：P1293 收口 + sh_stream 实测：verify.cpp 12 条默认值对全部 KEEP-SIDE（md5 不变，生产不用重落）
+P1312	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::0.00000;grep:deploy/W832_OPT_PLAN_V2.md::verify_kernels.cu	B8工程 W1394 判据：l2pf_cuda 修复并落产 r76：HIP 编译下 l2_prefetch_kernel 是空函数，gfx906 的 STRATA_L2_PF=1 会白付构建与一次 launch
+P1416	B8工程	grep:docs/BRANCHES.md::c4dfbecd;grep:docs/BRANCHES.md::gen_config.py	B8工程 W1394 判据：`gen_config.py` 的 META['exe'] 过时
+P1325	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::1.7360;grep:deploy/W832_OPT_PLAN_V2.md::1.8001	B8工程 W1394 判据：ROCm 10.3 栈升级复核：无 GA、新版 nightly 无 gfx906、编译器 spill 退化已定位
+P1326	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::1.7360;grep:deploy/W832_OPT_PLAN_V2.md::1.8001	B8工程 W1394 判据：升 10.3 再调表的长档上限：789 tok/s（768-813），低于今天的 801
+P1327	B8工程	grep:deploy/FOUR_ITEM_REPORT_W1166.md::e3dd2f5470e16214a483f38ef529e46dd70b1895;grep:deploy/FOUR_ITEM_REPORT_W1165.md::e3dd2f5470e16214a483f38ef529e46dd70b1895	B8工程 W1394 判据：ROCm/llvm-project 全面调研：6 条可用修复 + 5 条明确不适用 + 回归时间线（#180646→我们的 clang→#233979）
+P1328	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::IQ4_NL;grep:deploy/W832_OPT_PLAN_V2.md::IQ4_XS	B8工程 W1394 判据：spill 指纹：生产 exe 4423 内核中 870 个带 scratch；MMQ Q4_K 82/96 在 spill；attend 412 B 撞 256 VGPR 顶
+P1329	B8工程	grep:docs/DOWNSTREAM.md::mul_mat_q;grep:docs/DOWNSTREAM.md::1.5%	B8工程 W1394 判据：用含 #233979 的 clang 重编引擎：A 级静态看内核 scratch 是否下降，B 级才上机
+P1331	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::HSA_OVERRIDE_GFX_VERSION;grep:deploy/W832_OPT_PLAN_V2.md::generate.cpp	B8工程 W1394 判据：升级评估（栈/编译器/模型/硬件四层）：只有显存与算力值得动，且加卡前必须先标定
+P1332	B8工程	grep:docs/BRANCHES.md::3a5739012;grep:docs/BRANCHES.md::1854a8ca	B8工程 W1394 判据：主线取上游 0.1.71：rebase 实测不可行（263/512 语义冲突），改 merge，零冲突且生产提交仍可达
+P1367	B8工程	grep:docs/BRANCHES.md::f16e79da;grep:docs/BRANCHES.md::moe_mmq.cu	B8工程 W1394 判据：llama.cpp 跟上游：b12830 -> b12897 判否（MMQ 零提交 + 自研 FA）
+P1368	B8工程	grep:docs/BRANCHES.md::prefill.cpp;grep:docs/BRANCHES.md::14.7%	B8工程 W1394 判据：rocBLAS 表长档 A/B 结案：整包 Q 门已 FAIL，不再排一次重启
+P1329B	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::mul_mat_q;grep:deploy/W832_OPT_PLAN_V2.md::5.4%	B8工程 W1394 判据：新编译器换件运行时 A/B 结案：同源两版 2434 个内核 0 变化，无可测收益
+P1342	B8工程	grep:docs/QWEN4_35B.md::DSTRATA_BUILD_TESTS;grep:docs/OLDER_GPUS.md::DSTRATA_BUILD_TESTS	B8工程 W1394 判据：合并后主线在 gfx906 上的首次全量构建：861 个边、0 error，全部出厂件与测试目标都链出来了
+P1353	B8工程	grep:docs/DETAILS.md::prompt_ms;grep:docs/DETAILS.md::0.2%	B8工程 W1394 判据：候选件 prefill 判等价：691 vs 692 tok/s（斜率差 0.13%），四个长度档逐档差 -0.2%…+1.8%
+P1358	B8工程	grep:docs/DOWNSTREAM.md::209be8e6;grep:docs/DOWNSTREAM.md::8db8753d	B8工程 W1394 判据：主线 rebase 到上游 0.1.75.2：upstream/main 209be8e6 成为祖先，513 个下游提交重放为 463 个
+P1359	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::quantize.cuh;grep:deploy/W832_OPT_PLAN_V2.md::quantize.cu	B8工程 W1394 判据：llama.cpp 跟到 b12977（= v1.1.1，2026-12-04），树 40,280,228 B 取到并按新 b 号构建
+P1448	B8工程	grep:docs/BRANCHES.md::RUSTSEC;grep:deploy/AUDIT101_W1184.md::RUSTSEC	B8工程 W1394 判据：W1275：GPU 门编在 b12567 而树需 b12830；cookie 0.18.2 撞 RUSTSEC-2026-0594
+P1457	B8工程	grep:docs/BRANCHES.md::0525369a0dc1;grep:docs/BRANCHES.md::c4dfbecd	B8工程 W1394 判据：P1308 关闭：换容器到 mi50-u0.2.28-60318450-b13032-101（镜像 /src 60318450，引擎件不动）
+P1513	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_ROUTED_STREAM;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_PREFILL_CPU_SHARE_NT	B8工程 W1394 判据：prefill 1-2K 的 wait copy 占 28.8%/18.0%/12.1%（本轮相位表）；R95 判据在案但队列里没有条目
+W1332	B8工程	grep:deploy/PLAN_PROGRESS.md::b47f9bb8d;grep:deploy/PLAN_PROGRESS.md::generate.cpp	B8工程 W1394 判据：P1515 量到底（不采纳）+ CI 三红定位到 job 级
+P1535	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_KVA;grep:deploy/W832_OPT_PLAN_V2.md::prompt_n	B8工程 W1394 判据：STRATA_REFILL_BLOCKING 在 gfx906 上的 A/B（pinned staging + 同步 H2D vs queued async）
+P1537	B8工程	grep:deploy/W832_OPT_PLAN_V2.md::prompt_n;grep:deploy/W832_OPT_PLAN_V2.md::0.13%	B8工程 W1394 判据：STRATA_REFILL_PARTS 在生产形状（81K 提示）的 A/B：无效应（−0.13% vs 见证臂自身 −0.66%）；81K 上 wait copy 只占 wall 0.21%，机制上限 0.05%

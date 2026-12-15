@@ -588,3 +588,8 @@ W1370 在追"MI50 上还有谁在做"的时候撞到一个同名仓库，先把�
 
 - **P1595 batch11（196 条）**：`ci/ACCEPT_BATCH_W1393.tsv`，387 个 `grep:` 谓词，三根 166 dry-run **196/196 rows, 387/387 predicates, bad=0**（`albus/w1393/pred_dryrun_166.txt`）。覆盖 B6判定探针 214 条中 196 条，指向 `deploy/W8xx/W9xx/W10xx` 结果文档、`AUDIT16/24/29` 等审计、`FOUR_ITEM_REPORT` 与 `docs/*.md`；`ACCEPT_LEGACY` 777→581、`ACCEPT_FLOOR` 624→820（real=820）。
 - **P1655 新开（source W1393，OPEN）**：B6判定探针余 18 条无独立结果件——R81/P292/P301/P466/P585/P1078/P1082/P1086/P1091/P1098/P1120/P1127/P1128/P1160/P1167/P1407/P1409/P1410；按「不伪造」原则不写判据、不删 legacy，待补证或按 P1594 先例裁 evidence-lost。
+
+## W1394：P1595 batch12 B8工程 493/536 条补结果级判据 / P1656 登记余 43 条
+
+- **P1595 batch12（493 条）**：`ci/ACCEPT_BATCH_W1394.tsv`，978 个 `grep:` 谓词，三根 166 dry-run **493/493 rows, 978/978 predicates, bad=0**（`albus/w1394/pred_dryrun_166.txt`）。覆盖 B8工程 536 条中 493 条，指向 `deploy/W8xx/W9xx/W10xx/AUDIT*` 结果文档、`REBUILD_RECIPE.tsv`、`CANDIDATE_POINTER.tsv`、`docs/DOWNSTREAM.md` 等；`ACCEPT_LEGACY` 581→88、`ACCEPT_FLOOR` 820→1313（real=1313）。
+- **P1656 新开（source W1394，OPEN）**：B8工程余 43 条无独立结果件——G1a/G1d/P306/P352/P371/P375/P397/P422/P564/P565/P569/P570/P582/P633/P634/P636/P637/P677/P680/P693/P697/P698/P706/P719/P838/P771/P778/P801/P809/P821/P824/P880/P900/P1184/P1188/P1197/P1202/P1225/P1260/P1275/P1284/P1350/P1450；按「不伪造」原则不写判据、不删 legacy，待补证或按 P1594 先例裁 evidence-lost。
