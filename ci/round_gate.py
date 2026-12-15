@@ -26,33 +26,74 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(os.environ.get("STRATA_REPO") or HERE.parent).resolve()
 PY = sys.executable
 
-# A minimal but complete four-section report: the lint must accept it.
-GOOD = """## 一、生产容器（8 字段）
-| 1 | 容器 / 镜像 | 4f387a12e84b / strata-gfx906:0.2.10-101 image 5267df6dbdeb |
-| 2 | 运行中引擎 | eea5ea3749ad54b124330386605a18bc, 44,908,992 B, strata 0.1.56 |
-| 3 | config | md5 eea5ea3749ad54b124330386605a18bc exe=/data/bin/strata-0.1.56-090 args 37 env 9；argv 43（差集：−--mtp，+--draft dflash2） |
-| 4 | 健康 | /health ok, restarts=0, StartedAt 2026-11-05T11:58:52Z |
-| 5 | 资源隔离 | ulimit -l unlimited, VmLck: 0 kB |
-| 6 | 显存布局 | expert cache 7463 slots / 21.79 GiB, borrows 2606 (7.62 GiB), 882 MiB of VRAM free |
-| 7 | 回滚件 | strata-0.1.56-080; cp /data/x.json.bak /data/x.json |
-| 8 | 本轮改动 | 零；disk = build = running 三方一致 |
-| 9 | ROCm 版本 | 打包 .info/version 10.1.0；HIP 7.16.26323-0000000 |
-| 10 | llama.cpp 版本 | b12361 = 951d465f5c7c16fb486ff45bb14d99984e68c6db |
-## 二、主线
-branch @ 304bd3be · mi50-0.2.10-r32 · 落后 0 / 领先 16 · 上游 ffa80d73 · 工作树脏 0 行
-## 三、本次落生产
-改动 0；重启 0 次；停机 0；回滚件同上
-## 四、进度 + 队列
-196 条；ACCEPT_SPEC: PASS (196 rows, 120 closed)；已结 120；closed/rows = 120/196 = 61.22%；主线 168 / 120；死块池 0/28
-队列：R97 → R96 → R86 → R91 → R95 → R94 → R89 → R46
+# W1396: the fixture is now the standard's own shape -- four tables, one per section,
+# 3 columns `# / 项 / 值`, 14 + 6 + 4 + 4 rows.  A report that drops 3a/6c or goes back
+# to prose must fail the lint, so the positive sample has to carry every row.
+GOOD = """# W9000 四项报告
+
+**一、生产容器（10 字段，14 行）**
+
+| # | 项 | 值 |
+|---|---|---|
+| 1 | 容器 / 镜像 | 4f387a12e84b / strata-gfx906:0.2.10-101 / image 5267df6dbdeb |
+| 2 | 运行中引擎 | eea5ea3749ad54b124330386605a18bc / 44,908,992 B / strata 0.1.56 |
+| 3 | config | md5 eea5ea3749ad54b124330386605a18bc；exe=/data/bin/strata-0.1.56-090；args 37；env 9；argv 43；差集：−--mtp，+--draft dflash2 |
+| 3a | args 明细 | `--pack` `--native` `--expert-profile` `--expert-cache` `--pcie-frac` `--mtp` `--max-context` `--kv` `--prefill` `--prompt-cache-every` `--expert-profile-save` `--conversation-cache-mib` `--conversation-cache-slots` `--kv-grow` `--vision` `--vram-reserve-mib` `--ple-io` `--pool-workers` `--conversation-cache-min-tokens` 合计 19 flag；server 摘 `--mtp` 并追加 `--serve`/`--draft`/`--draft-model`/`--draft-fallback`/`--mtp-draft-vocab` |
+| 3b | env 明细 | HSA_OVERRIDE_GFX_VERSION=9.0.6；STRATA_CKPT_MOVE_PARK=1；STRATA_DECODE_TIMING=1；STRATA_GFX906_ATTN_LDS_PAD=1；STRATA_GFX906_TUNED=1；STRATA_HC_DOWN_DP4A=1；STRATA_KVA=1；STRATA_PREFILL_CPU_SHARE=auto；STRATA_PREFILL_CPU_SHARE_MAX=3072；STRATA_ROCBLAS_TUNING=/data/x；STRATA_SPEC_DEPTH=1；共 13 |
+| 4 | 健康 | /health status ok；restarts=0；StartedAt 2026-11-05T11:58:52Z |
+| 5 | 资源隔离 | ulimit -l unlimited；VmLck: 0 kB |
+| 6a | 显存布局 | expert cache 7463 slots / 21.79 GiB；borrows 2606 slots (7.62 GiB)；VRAM free 882 MiB（时点 2026-11-05T11:58Z） |
+| 6b | 投机解码 | drafting=auto → DFlash2 drafter；--spec 4；--draft-conf 0.7；--draft-fallback none；接受率 120 of 200（口径：n=3 请求汇总） |
+| 6c | Engram/PLE | PLE on，--ple-io mmap，表 320001536 rows/表，170 B/行，Q8_0，基座 681a69f，与 pack 同版匹配 |
+| 7 | 回滚件 | strata-0.1.56-080；rollback.sh --exe strata-0.1.56-080 --apply |
+| 8 | 本轮改动 / 三方一致 | 零改动；disk = build = running 三方一致 |
+| 9 | ROCm 版本（容器内） | .info/version 10.1.0；HIP 7.16.26323-0000000；clang 24.0.0git |
+| 10 | llama.cpp（容器内） | b12361 = 951d465f5c7c16fb486ff45bb14d99984e68c6db |
+
+**二、主线（6 行）**
+
+| # | 项 | 值 |
+|---|---|---|
+| 1 | branch@commit | gfx906/mi50 @ 304bd3be1234567890abcdef1234567890abcdef |
+| 2 | tag / describe | mi50-0.2.10-r32 |
+| 3 | 上游 commit + tag | ffa80d73 / v0.2.10 |
+| 4 | 落后 / 领先 | 落后 0 / 领先 16 |
+| 5 | 工作树脏行数 | 脏 0 行 |
+| 6 | 远端是否一致 | 本地 HEAD == origin/gfx906/mi50 |
+
+**三、本次落生产（4 行）**
+
+| # | 项 | 值 |
+|---|---|---|
+| 1 | 逐项改动 | 改动 0；生产零改动 |
+| 2 | 回滚命令 | bash ci/rollback.sh --exe strata-0.1.56-080 --apply |
+| 3 | 重启次数 | 重启 0 次 |
+| 4 | 累计停机 | 停机 0 s |
+
+**四、进度（4 行）**
+
+| # | 项 | 值 |
+|---|---|---|
+| 1 | 分母 | 196 条 / 已结 120 / closed/rows = 120/196 = 61.22%；ACCEPT_SPEC: PASS (196 rows, 120 closed) |
+| 2 | 主线同口径 | fork 168 提交 / 零丢失 |
+| 3 | 死块池 | 无新增（0/28） |
+| 4 | 有序队列 | R97 → R96 → R86 → R91 → R95 → R94 → R89 → R46 |
+
+治理进度：治理 10/25 (40.00%)（批次 10/25）。
 """
 BAD = "conclusion only, no four sections"
 # W1381/P1630: old-style percentage without the tool's raw line must be rejected.
-BAD_PCT = GOOD.replace("ACCEPT_SPEC: PASS (196 rows, 120 closed)；", "")
+BAD_PCT = GOOD.replace("ACCEPT_SPEC: PASS (196 rows, 120 closed)", "")
 # W1389: this fixture hits the other branch of check_progress_percent -- a percentage on a line
 # with neither ACCEPT_SPEC nor a closed/rows ratio nor an a/b denominator.  Its failure message
 # used to carry an unescaped literal `%` and crash with ValueError instead of listing the issue.
 BAD_PCT_MSG = GOOD + "\n覆盖率 94%（没有写分母）\n"
+# W1396: the two drift shapes that used to pass -- a dropped row and a fifth table.
+BAD_ROWS = GOOD.replace("| 6c | Engram/PLE |", "| 6c-旧的 | Engram/PLE |")
+BAD_TABLE5 = GOOD + "\n| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |\n"
+BAD_PROSE2 = GOOD.replace("| 4 | 落后 / 领先 | 落后 0 / 领先 16 |\n", "").replace(
+    "**二、主线（6 行）**\n\n| # | 项 | 值 |\n|---|---|---|\n| 1 | branch@commit | gfx906/mi50 @ 304bd3be1234567890abcdef1234567890abcdef |\n| 2 | tag / describe | mi50-0.2.10-r32 |\n| 3 | 上游 commit + tag | ffa80d73 / v0.2.10 |\n| 5 | 工作树脏行数 | 脏 0 行 |\n| 6 | 远端是否一致 | 本地 HEAD == origin/gfx906/mi50 |",
+    "**二、主线（6 行）**\n\ngfx906/mi50 @ 304bd3be · mi50-0.2.10-r32 · 领先 16 · 脏 0 行\n")
 
 
 # W1361: a git hook runs with GIT_DIR (and friends) exported, and every child this gate starts inherits
@@ -312,7 +353,10 @@ def ci():
         print("  " + se.stdout.strip().splitlines()[-1])
     for payload, expect, label in ((GOOD, True, "positive"), (BAD, False, "negative"),
                                    (BAD_PCT, False, "negative-pct"),
-                                   (BAD_PCT_MSG, False, "negative-pct-msg")):
+                                   (BAD_PCT_MSG, False, "negative-pct-msg"),
+                                   (BAD_ROWS, False, "negative-rows"),
+                                   (BAD_TABLE5, False, "negative-table5"),
+                                   (BAD_PROSE2, False, "negative-prose2")):
         ok, last = lint_text(payload, expect)
         if not ok:
             fails.append("report_lint %s self-test did not behave as expected (%s)" % (label, last))
