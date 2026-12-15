@@ -50,7 +50,10 @@ def check_progress_percent(text):
         elif RATIO_DEF.search(line):
             continue      # denominator visible on the same line (e.g. 治理 24/25 (96%))
         else:
-            fails.append("W1381 百分比缺少同行 ACCEPT_SPEC 原样行或 a/b (x%) 分母定义: %s"
+            # W1389: the message itself said `a/b (x%)`; that literal percent sign was read as a
+            # format spec and raised ValueError instead of listing the failure (exit 1 either way,
+            # but the reason was lost).  Escape it so a bad percentage is reported, not crashed.
+            fails.append("W1381 百分比缺少同行 ACCEPT_SPEC 原样行或 a/b (x%%) 分母定义: %s"
                          % line.strip()[:120])
     return fails
 

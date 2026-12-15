@@ -561,3 +561,9 @@ W1370 在追"MI50 上还有谁在做"的时候撞到一个同名仓库，先把�
 - **P1649 收口（tag 索引与快照一致到 r118）**：166 检出先经本地 tag bundle 补齐 r116/r117/r118（到 104 个 `mi50-*` tag，含 `mi50-test`）；`ci/git_snapshot.py` 在 166 检出重生 `gitlog.txt`（12,382 subjects）/ `tags_from_git.tsv`（35→104）/ `tree.txt`（9,718 paths），旧件留 `.bak_w1388`；`deploy/RELEASE_TAGS.tsv` 83→104 行（补 r98..r118 共 21 行，`kind` 由 `git cat-file -t` 判定——r111=lightweight 按 W1386 裁定只登记不重建，其余 annotated；`sha_full` = `tag^{commit}`）。`ledger_check` C2 现对全部 104 个 tag 求值且 PASS（0 unseen）。
 - **快照刷新暴露并同轮修掉的两笔旧债**：① C4 —— P1580/P1587 的 ref 仍指 W1383 已删的 `ci/ROUNDS_DISPOSITION.tsv`，改指 `deploy/ROUND_INTEGRITY.tsv`（文本已并入唯一权威）；② C1 —— W1360/W1368/W1373 三个有提交无台账行的轮次（旧 git 快照停在较早 HEAD 所以 C1 一直没看见），新开 `P1650` 登记为 OPEN debt（source 同时含三个轮号以让 C1 有户头）。
 - **纪律**：快照是视图不是全集；刷新视图会把旧绿变成红——红要修账或开行，不许把新发现塞回 baseline 掩盖。
+
+## W1389：P1595 batch7 小宗块 28 条补结果级判据 / report_lint 百分比报错转义修复
+
+- **P1595 batch7（小宗块 28 条）**：`ci/ACCEPT_BATCH_W1389.tsv`，61 个 `grep:`/`minrows:`/`exists:` 谓词，三根 166 dry-run **28/28 rows, 61/61 predicates, bad=0**（`albus/w1389/pred_dryrun_166.txt`）。B3入口与死块 4（E1/E2/E3/D28）、B9否决不适用 5（N1/N2/N3/P297/P318）、B9显存 5（P444/R104/P488/P490/P494）、UI与观测 5（P919/P920/P921/P923/P936）、依赖与版本 6（P931/P939/P944/P953/P968/P1554）、B3内存与缓存 2（R75/R76）、B3git 1（P358）；ACCEPT_LEGACY 959→931、ACCEPT_FLOOR 442→470（real=470）；六块 legacy 清零。
+- **P1651 新开（source W1389，OPEN）**：小宗块余 4 条无独立结果件——P929/P930（主线与分支）、P933（运维）、P1549（依赖与版本，`deploy/albus/w1342` 只有 patch 无回复/测量件）；按不伪造原则留 legacy 并登记，下一步找回产物或按 P1594 先例裁 evidence-lost（`albus/w1389/pred_dryrun_166.txt` 与此条 note）。
+- **report_lint 缺陷修复（W1388 记债）**：`ci/report_lint.py` 的 `W1381 百分比缺少…a/b (x%) 分母定义` 消息未转义 `%`，遇到该分支会抛 `ValueError`（退出码仍 1，但失败原因丢失）——改 `(x%%)` 并加 `ci/round_gate.py` 自测夹具 `BAD_PCT_MSG`（`negative-pct-msg`，断言输出不含 ValueError/Traceback）。

@@ -49,6 +49,10 @@ branch @ 304bd3be · mi50-0.2.10-r32 · 落后 0 / 领先 16 · 上游 ffa80d73 
 BAD = "conclusion only, no four sections"
 # W1381/P1630: old-style percentage without the tool's raw line must be rejected.
 BAD_PCT = GOOD.replace("ACCEPT_SPEC: PASS (196 rows, 120 closed)；", "")
+# W1389: this fixture hits the other branch of check_progress_percent -- a percentage on a line
+# with neither ACCEPT_SPEC nor a closed/rows ratio nor an a/b denominator.  Its failure message
+# used to carry an unescaped literal `%` and crash with ValueError instead of listing the issue.
+BAD_PCT_MSG = GOOD + "\n覆盖率 94%（没有写分母）\n"
 
 
 # W1361: a git hook runs with GIT_DIR (and friends) exported, and every child this gate starts inherits
@@ -307,10 +311,14 @@ def ci():
     else:
         print("  " + se.stdout.strip().splitlines()[-1])
     for payload, expect, label in ((GOOD, True, "positive"), (BAD, False, "negative"),
-                                   (BAD_PCT, False, "negative-pct")):
+                                   (BAD_PCT, False, "negative-pct"),
+                                   (BAD_PCT_MSG, False, "negative-pct-msg")):
         ok, last = lint_text(payload, expect)
         if not ok:
             fails.append("report_lint %s self-test did not behave as expected (%s)" % (label, last))
+        elif label == "negative-pct-msg" and ("ValueError" in last or "Traceback" in last):
+            fails.append("report_lint %s crashed instead of listing the bad-percentage issue (%s)"
+                         % (label, last))
         else:
             print("  report_lint %-12s self-test ok" % label)
     # W1387/P1437: report_lint was only ever run on inline fixtures -- no gate linted the real

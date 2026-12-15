@@ -1,0 +1,29 @@
+id	block	predicate	why
+E1	B3入口与死块	grep:deploy/W839_ARCH_ENTRY.md::2 exact speed switches on by default;grep:deploy/W839_ARCH_ENTRY.md::the rounding-level recipe is on	B3入口与死块 W1389 判据：gfx906 精确表 + banner（W837）
+E2	B3入口与死块	grep:deploy/W839_ARCH_ENTRY.md::1309b1d;grep:engine/src/program/generate.cpp::apply_arch_defaults	B3入口与死块 W1389 判据：apply_arch_defaults 调用点（W839）
+E3	B3入口与死块	grep:deploy/params/PARAM_REGISTER.tsv::生产 env 14→6（TUNED=1）;grep:docs/audits/2026-11-10-m7-freeze/evidence47/ci__workbuddy__deploy__AUDIT13_W832_W839.md::生产 env 14→6	B3入口与死块 W1389 判据：env 14→6（9 项由引擎自设）
+D28	B3入口与死块	grep:deploy/W832_OPT_PLAN_V2.md::STRATA_HIP_ADAPT_KERNEL_COPY;grep:deploy/W832_OPT_PLAN_V2.md::每张卡都有该二进制代码	B3入口与死块 W1389 判据：generate.cpp 28 个 HIP 死块（逐块 A/B）
+N1	B9否决不适用	grep:deploy/params/PARAM_REGISTER.tsv::四项 gfx12 上的 bitwise 开关在 gfx906 上实测;grep:deploy/W835_GFX906_PORT_FEASIBILITY.md::同一批开关在 gfx906 上是 0	B9否决不适用 W1389 判据：四开关 LANECELL/TSUM/MERGE_V2/EXPDEC
+N2	B9否决不适用	grep:deploy/W828_UPSTREAM_028_PORT.md::2.95 GiB each;grep:deploy/params/PARAM_REGISTER.tsv::2.95 GiB	B9否决不适用 W1389 判据：--batch ≥2（256K 下）
+N3	B9否决不适用	grep:deploy/W828_UPSTREAM_028_PORT.md::6.14 降位宽（UD-Q3_K_XL）的账;grep:deploy/W828_UPSTREAM_028_PORT.md::2.3 倍 KL	B9否决不适用 W1389 判据：UD-Q3_K_XL
+P297	B9否决不适用	grep:deploy/W832_OPT_PLAN_V2.md::残余 1.57× 在哪里：不在 MMQ 核内;grep:deploy/W832_OPT_PLAN_V2.md::0.0033 ms/row;minrows:ci/repack_ab/WIDTH_SWEEP.tsv::19	B9否决不适用 W1389 判据：R95 三候选全出局；残余 1.57× 不在 MMQ 核内（WIDTH_SWEEP 每行成本平坦）
+P318	B9否决不适用	grep:deploy/W832_OPT_PLAN_V2.md::这一族整体关闭;grep:deploy/W832_OPT_PLAN_V2.md::1K 档 +7.6% 回退	B9否决不适用 W1389 判据：「专家流式/预取」一族整体关闭：四个负结果同一个解释
+P444	B9显存	grep:deploy/W832_OPT_PLAN_V2.md::2.391 GiB;grep:deploy/W832_OPT_PLAN_V2.md::816 B/cell	B9显存 W1389 判据：R104 新候选：KV 按 `--max-context` **全额预分配**（本轮实测证明）——开 `--kv-grow` 可把 2.39 GiB 让给专家池（≈820 槽，+11%），比 int8↔k8v4 那 240 槽大一个量级
+R104	B9显存	grep:deploy/W832_OPT_PLAN_V2.md::槽 7463→8301;grep:deploy/W832_OPT_PLAN_V2.md::R104 装机	B9显存 W1389 判据：`--kv-grow`：KV 从「按 `--max-context` 全额预分配」改成按需分配——**已结（W1040 `P490` 装机）**：槽 7463→8301（+11.2%）、config `ee69ebc2`、停机 275 s、四长度 logits 逐位相同
+P488	B9显存	grep:deploy/W832_OPT_PLAN_V2.md::expert cache 8301 slots, 24.23 GiB;grep:deploy/W832_OPT_PLAN_V2.md::elastic K/V: 16384 of 262144 cells	B9显存 W1389 判据：`kvg` 窗口实测：**专家槽 7463 → 8301（+838 / +11.2%）**，K/V 只占 **0.21 of 2.65 GiB**；prefill 四个形状全部落在噪声内或略快（−0.13% ~ −1.13%），20K 请求走通（增长路径无 `could not map`、无 `ERR the 
+P490	B9显存	grep:deploy/W832_OPT_PLAN_V2.md::strata-0.1.57-kvg;grep:deploy/W832_OPT_PLAN_V2.md::a85743d7f554159e8ac1e2d432d2e5ea	B9显存 W1389 判据：R104 装机落地：`--kv-grow` 进生产（引擎 `strata-0.1.57-kvg`，config 加 `--kv-grow`），专家槽 **7463 → 8301（+838 / +11.2%）**
+P494	B9显存	grep:deploy/W832_OPT_PLAN_V2.md::K/V grown to 20512 cells;grep:deploy/W832_OPT_PLAN_V2.md::15 个更热的专家被搬到更冷者的槽里	B9显存 W1389 判据：增长到底怎么发生的（实测原文）：一次 20K token 请求只借 **19–55 槽**，且**更热的专家是换到冷专家的槽里、不是被赶走** ⇒ 20000 token 的 logits 仍逐位不变
+P919	UI与观测	grep:deploy/W1174_MODEL_CARD.md::#4968, from PR #4968 by noahark;grep:terminal/serve/web/app.js::the model card (#4968	UI与观测 W1389 判据：Model 卡片来源定性：上游 PR #4968（noahark），v0.2.16 引入，非本轮引入
+P920	UI与观测	grep:deploy/W1174_MODEL_CARD.md::.st-metric__spark { margin-top: auto;grep:deploy/W1174_MODEL_CARD.md::.model-card{grid-column:1/-1};exists:terminal/serve/test_web_model_card.py	UI与观测 W1389 判据：整行信息条 + 火花线同基线：8 张仪表回到一排，卡片内不再高高低低
+P921	UI与观测	grep:deploy/W1174_MODEL_CARD.md::b730d457;grep:deploy/W1174_MODEL_CARD.md::377a33f5;grep:deploy/W1174_MODEL_CARD.md::app.css.image-6ecd25f0	UI与观测 W1389 判据：容器热补 1 件 app.css：零重启生效，镜像待固化（声明式偏差）
+P923	UI与观测	grep:deploy/W1174_MODEL_CARD.md::44986628472 / 44987333562 / 44987603539;grep:deploy/W1174_MODEL_CARD.md::9/9 绿	UI与观测 W1389 判据：推送触发真 run ×3：44986628472 / 44987333562 / 44987603539，全部 9/9 绿
+P936	UI与观测	grep:deploy/AUDIT94_W1163_W1176.md::7726efc98;grep:deploy/AUDIT94_W1163_W1176.md::pre-w1176/r67-kva-taps-fa77d1d35	UI与观测 W1389 判据：W1174 Monitor 修复被分支归并抹掉：活分支回到旧 CSS、测试件只剩备份 tag（P0，已修）
+P931	依赖与版本	grep:deploy/AUDIT94_W1163_W1176.md::P931 的「最新 b12619/52 提交」已过时;grep:deploy/AUDIT95_W1178.md::b12619	依赖与版本 W1389 判据：llama.cpp 上游 tag 调研：暂缓升级
+P939	依赖与版本	grep:deploy/W832_OPT_PLAN_V2.md::b11062` = `3cf03257;grep:deploy/W832_OPT_PLAN_V2.md::mi50-u0.2.17-6ecd25f0-b12567-103	依赖与版本 W1389 判据：llama.cpp 三方口径钉死：声明 b11062 / 镜像 b12567 / 引擎实建 b12567，且默认路径不可编（P1，记录）
+P944	依赖与版本	grep:deploy/W832_OPT_PLAN_V2.md::b11062→b12099→b12110→b12180→;grep:deploy/W948_REPORT_LINT_AND_LLAMA_VERSION.md::上游 master（b12099, 今天）	依赖与版本 W1389 判据：llama.cpp 七次追上游回溯：爆炸半径 4–7 文件，声明钉从未随动
+P953	依赖与版本	grep:deploy/AUDIT100_W1183.md::推送后 **44 秒**;grep:deploy/AUDIT100_W1183.md::tolerable_risk	依赖与版本 W1389 判据：存量：Dependabot cargo 两条持续失败（zip×3 / glib×1）——W1183 分路结清
+P968	依赖与版本	grep:deploy/AUDIT101_W1184.md::RUSTSEC-2026-0382;grep:deploy/AUDIT101_W1184.md::RUSTSEC-2026-0592;grep:deploy/AUDIT101_W1184.md::RUSTSEC-2026-0486	依赖与版本 W1389 判据：OSV 全量扫描发现 4 条 Dependabot 从未报出的在范围公告，全部补丁级升掉
+P1554	依赖与版本	grep:deploy/CANDIDATE_POINTER.tsv::W1347/P1554;grep:deploy/CANDIDATE_POINTER.tsv::落后 19 天;grep:deploy/REBUILD_RECIPE.tsv::strata-0.1.62-r64-c1	依赖与版本 W1389 判据：CANDIDATE_POINTER 停在 r64/0.1.62（落后 19 天）：deploy.sh 没有可用候选
+R75	B3内存与缓存	grep:deploy/W921_R66_OPTIN_AB.md::1578 slots (4.62 GiB);grep:deploy/W921_R66_OPTIN_AB.md::−22.3%	B3内存与缓存 W1389 判据：R66 三条 opt-in × `--prefill auto:16384` 组合：用 PF_GROUP_SCRATCH/PF_HC_REGION/PREFILL_ROUTED_STREAM 把 borrows 从 2606 压回约 2030，看能否让大 chunk 在 >64K 上也不再变慢
+R76	B3内存与缓存	grep:deploy/W932_R75_AND_CHUNK16384_ADOPT.md::0 reused + 61246 read;grep:deploy/W932_R75_AND_CHUNK16384_ADOPT.md::8192 reused + 53054 read	B3内存与缓存 W1389 判据：`auto:16384` 下的**部分前缀复用**：长文档多轮（第二次只在末尾加几句）时，8192 chunk 能复用整 8192，16384 chunk 复用 0 ⇒ 量化这类场景的代价
+P358	B3git	grep:deploy/W832_OPT_PLAN_V2.md::git diff 85297483 22abb0c0;grep:deploy/W832_OPT_PLAN_V2.md::ahead 0 / behind 0	B3git W1389 判据：rebase 复核：`git diff 85297483 22abb0c0` 为空（树等价）、66=64+2 merge、上游 3 个引擎 TU 零改动、exp/R90-080 已对齐

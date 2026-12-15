@@ -32,6 +32,7 @@
 | B2数值债 | **已定（W1388）**：数值债/判据表 → `deploy/W832_OPT_PLAN_V2.md` §4.4 结果表或 `deploy/params/PARAM_REGISTER.tsv` 的符号+数值；判否教训 → 同文档结果段 | `grep:deploy/W832_OPT_PLAN_V2.md::STRATA_HC_Q8=0`；`grep:deploy/W832_OPT_PLAN_V2.md::0.0171`；`grep:deploy/params/PARAM_REGISTER.tsv::STRATA_MMQ_KQ` |
 | B7配置旋钮 | **已定（W1388）**：旋钮实测/判否 → `docs/DOWNSTREAM.md` 轮次段、`deploy/W986_PLAN_V3.md`、`deploy/W832_OPT_PLAN_V2.md` 或 `PARAM_REGISTER.tsv` 的 env 行 | `grep:docs/DOWNSTREAM.md::conversation-cache-min-tokens`；`grep:deploy/W986_PLAN_V3.md::0.2–0.7%`；`grep:deploy/params/PARAM_REGISTER.tsv::STRATA_PREFILL_TIMING=1` |
 | B8工程 / B6判定探针 | 待做：同上（一次性实测结论 → 结论表 + 行字面量） | — |
+| 小宗块（B3入口与死块/B9否决不适用/B9显存/UI与观测/B3内存与缓存/B3git/依赖与版本） | **已定（W1389）**：结果文档里的唯一结果字面量（数值/哈希/run id/配置 md5/行号）+ 该行产物或源码符号；`PARAM_REGISTER.tsv` 的测量行、`W8xx`/`AUDIT*`/`W1174_MODEL_CARD.md`、`W832_OPT_PLAN_V2.md`、`W835/W828/W921/W932/W948/W1174/AUDIT94/95/100/101`、`CANDIDATE_POINTER.tsv`；表格用 `minrows:`（注意实有行数），无独立结果件的 4 条（P929/P930/P933/P1549）留 legacy→P1651 | `grep:deploy/W832_OPT_PLAN_V2.md::槽 7463→8301`；`grep:deploy/W1174_MODEL_CARD.md::b730d457`；`grep:deploy/AUDIT101_W1184.md::RUSTSEC-2026-0382` |
 
 ## 批次记录（累计 floor）
 
@@ -45,5 +46,6 @@
 | W1387 | B10环境与版本 | 61（见 `ci/ACCEPT_BATCH_W1387.tsv`） | 结果级字面量指向 `deploy/AUDIT*.md` / `W832_OPT_PLAN_V2.md` / `W8xx-W9xx` 结果文档 / `PARAM_REGISTER.tsv` / `FOUR_ITEM_REPORT_W1172.md` / `AUDIT94\|95\|97` / `docs/BRANCHES.md` / `docs/DETAILS.md` 与已提交的 `docs/audits/2026-11-10-m7-freeze/evidence47` W1047-W1060 轮回复快照；dry-run 61/61 rows、113/113 predicates、bad=0（`albus/w1387/pred_dryrun_166.txt`） | 359→420（+P1437 收口=421） | 1040→979 |
 
 | W1388 | B2数值债 + B7配置旋钮 | 20（见 `ci/ACCEPT_BATCH_W1388.tsv`） | B2 12 条指向 `deploy/W832_OPT_PLAN_V2.md` / `PARAM_REGISTER.tsv` / evidence47 w1060 回复；B7 8 条指向 `docs/DOWNSTREAM.md` / `W986_PLAN_V3.md` / `W832_OPT_PLAN_V2.md` / `PARAM_REGISTER.tsv`；dry-run 20/20 rows、40/40 predicates、bad=0（`albus/w1388/pred_dryrun_166.txt`） | 421→441（+P1649 收口=442） | 979→959 |
+| W1389 | 小宗块（B3入口与死块 4 + B9否决不适用 5 + B9显存 5 + UI与观测 5 + 依赖与版本 6 + B3内存与缓存 2 + B3git 1） | 28（见 `ci/ACCEPT_BATCH_W1389.tsv`） | 指向 `W839_ARCH_ENTRY.md` / `generate.cpp` / `PARAM_REGISTER.tsv` / evidence47 AUDIT13 / `W835` / `W828` / `W832_OPT_PLAN_V2.md` / `W921` / `W932` / `W1174_MODEL_CARD.md` / `app.js` / `AUDIT94/95/100/101` / `W948` / `CANDIDATE_POINTER.tsv` / `REBUILD_RECIPE.tsv` / `WIDTH_SWEEP.tsv`；P929/P930/P933/P1549 4 条无独立结果件留 legacy（新开 P1651）；dry-run 28/28 rows、61/61 predicates、bad=0（`albus/w1389/pred_dryrun_166.txt`） | 442→470 | 959→931 |
 
-B10环境与版本、B2数值债、B7配置旋钮三块已在 legacy 清零；B1参数轴 余 3 条（P1c/P264/P489，P1647）、CI与治理 余 2 条（W1352-B/P932，P1648）仍在 `ACCEPT_LEGACY.tsv`（共 959 条跨块待补：B8工程 536 / B6判定探针 214 / B5本机缺口 93 / B4上游移植 37 / 度量更正 26 / 性能与标定 16 / 依赖与版本 7 等），P1595 保持 OPEN；后续批次按同模板续补。
+B10环境与版本、B2数值债、B7配置旋钮、B3入口与死块、B9否决不适用、B9显存、UI与观测、B3内存与缓存、B3git 九块已在 legacy 清零；余 931 条跨块待补：B8工程 536 / B6判定探针 214 / B5本机缺口 93 / B4上游移植 37 / 度量更正 26 / 性能与标定 16 / 依赖与版本 1（P1549）/ 主线与分支 2（P929/P930）/ 运维 1（P933）/ B1参数轴 3（P1c/P264/P489，P1647）/ CI与治理 2（W1352-B/P932，P1648）仍在 `ACCEPT_LEGACY.tsv`（小宗块 4 条另开 P1651），P1595 保持 OPEN；后续批次按同模板续补。
