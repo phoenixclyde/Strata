@@ -1,0 +1,38 @@
+id	block	predicate	why
+U1	B4上游移植	grep:deploy/W858_THREE_LINES.md::9924f3a0;grep:deploy/W858_THREE_LINES.md::164/164	B4上游移植 W1391 判据：#4283 STRATA_PREFILL_ROUTED_STREAM
+U3	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::#4158 PF_MMVQ;grep:deploy/W832_OPT_PLAN_V2.md::MAX_T=1024	B4上游移植 W1391 判据：#4158 STRATA_PF_MMVQ（gfx906 prefill 小 chunk）
+R60	B4上游移植	grep:deploy/W906_KI_GFX906_KERNELS_VERDICT.md::26.9–27.1;grep:deploy/W906_KI_GFX906_KERNELS_VERDICT.md::stream_k=false	B4上游移植 W1391 判据：MMQ Q4_K 打开 **stream-k（K 方向切分）**：我们 gcn 表是 `stream_k=false`＝每块走完整条 K（正是 ki 实测慢 2.2–4.3× 的 full-K 形状）
+R54	B4上游移植	grep:deploy/W899_R54_PHASE1_MEGAKERNEL_PORT.md::163.61;grep:deploy/W899_R54_PHASE1_MEGAKERNEL_PORT.md::142.89	B4上游移植 W1391 判据：GDN 逐层 persistent megakernel：把 quantize_q8_1+mmvq+conv_l2+ab+step_norm 融进一个常驻块
+R66	B4上游移植	grep:deploy/W921_R66_OPTIN_AB.md::fbf6e1c7;grep:deploy/W921_R66_OPTIN_AB.md::STRATA_PF_GROUP_SCRATCH	B4上游移植 W1391 判据：0.2.10 的三个 opt-in prefill 开关 cherry-pick + A/B：`STRATA_PF_GROUP_SCRATCH`（MMQ 缓冲按专家组）/ `STRATA_PF_HC_REGION`（HC scratch 进共享区）/ `STRATA_PREFILL_ROUTED_STREA
+R68	B4上游移植	grep:deploy/W922_R68_STOP_BOUND.md::243fdb21;grep:deploy/W922_R68_STOP_BOUND.md::STRATA_SERVE_STOP_BOUND	B4上游移植 W1391 判据：#4677 serve stop bound 移植（243fdb21）：HIP 专用、单请求投机 + park 的最后一窗口快照被截断，避免快照被拒后回退旧 checkpoint（上游实测 4/16→0/16 回退、复用 98.36→99.74%）
+R72	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::从 7463 槽扩到;grep:deploy/W921_R66_OPTIN_AB.md::1.03 GiB	B4上游移植 W1391 判据：用 R66 三开关省下的 1.03 GiB 把 GPU expert cache 从 7463 槽扩到 ~7800（配合降 --vram-reserve-mib 832→~600），看 decode 命中率与速度
+R77	B4上游移植	grep:deploy/W936_R77_FATAL_GPU_ADOPT.md::e1b27d54;grep:deploy/W936_R77_FATAL_GPU_ADOPT.md::STRATA_INJECT_FATAL	B4上游移植 W1391 判据：cherry-pick `e1b27d54`（fatal GPU error 自退）：GPU 出致命错后引擎 `_Exit(3)` + server 503 并自动重启，而不是带着死上下文继续返回 400；带 10 分钟 3 次的防抖
+R82	B4上游移植	grep:deploy/W938_REBASE_AND_CONTAINER.md::ffa80d73;grep:deploy/W938_REBASE_AND_CONTAINER.md::0 / 37	B4上游移植 W1391 判据：主线 rebase 到 upstream v0.2.10（ffa80d73）：37 条本地提交重放，三处冲突按语义解，分支按标准归档，force-with-lease 推回 fork
+P270	B4上游移植	grep:deploy/W986_PLAN_V3.md::基线 1.246 ms / 6.73 TMAC/s;grep:deploy/W986_PLAN_V3.md::R86（Q5_1 repack	B4上游移植 W1391 判据：`kq_bench` 按 build-r32 同款 flags 重编并复测（R86 第一步）
+P273	B4上游移植	grep:deploy/W986_PLAN_V3.md::3.55 / 4.62 / 6.22 / 6.77 / 7.69 TMAC/s;grep:deploy/W986_PLAN_V3.md::小行数掉 54%	B4上游移植 W1391 判据：Q5_1/Q4_K 的形状扫描（每专家行数 → TMAC/s）
+P274	B4上游移植	grep:deploy/W986_PLAN_V3.md::SALU 674 vs VALU 21,233;grep:deploy/W986_PLAN_V3.md::VALUBusy 53–59%	B4上游移植 W1391 判据：Q5_1 MMQ kernel 的 PMC 指令构成
+P275	B4上游移植	grep:deploy/W986_PLAN_V3.md::decode mat-vec +3.5%/−15.9%;grep:deploy/W986_PLAN_V3.md::PP16384 +14.1%	B4上游移植 W1391 判据：外网核对 mx repack 的收益口径
+P276	B4上游移植	grep:deploy/W986_PLAN_V3.md::16.8% / 18.1%;grep:deploy/W986_PLAN_V3.md::16.2%	B4上游移植 W1391 判据：Q5_1 MMQ 主 kernel 的地址指令占比（反汇编实测）
+P277	B4上游移植	grep:deploy/W986_PLAN_V3.md::Q8_0 反而慢 2–35%;grep:deploy/W986_PLAN_V3.md::字节 +33%	B4上游移植 W1391 判据：Q8_0 平面布局 vs Q5_1 交错布局（repack 收益的代理实验）
+P279	B4上游移植	grep:deploy/W1002_ENGINEERING_STATUS.md::C1 权重上传侧 GPU repack;grep:docs/W1003_PORT_DECISION.md::磁盘上的 canonical 字节变成常驻的 repacked 字节	B4上游移植 W1391 判据：完整生产移植 repack 的三条接入通道与我们的差距
+P280	B4上游移植	grep:deploy/AUDIT27_W1006_W1031.md::840.1→899.9;grep:deploy/AUDIT27_W1006_W1031.md::#29948	B4上游移植 W1391 判据：外网核对：repack/融合类优化的公开收益量级
+P281	B4上游移植	grep:deploy/W986_PLAN_V3.md::0.237 ms;grep:deploy/W1002_ENGINEERING_STATUS.md::0.659 / 0.935 / 1.149 / 1.007	B4上游移植 W1391 判据：公平 A/B：两臂共用同一份 grouped 激活
+R86-C1	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::R86-C1;grep:docs/W1003_PORT_DECISION.md::NOT_STARTED	B4上游移植 W1391 判据：R86 的 C1 权重上传：arena 装载时一次性 GPU 侧 repack（不进热路径，借槽/换出保持 repacked 布局）
+R86-C2	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::R86-C2;grep:deploy/W832_OPT_PLAN_V2.md::repack_gcn_nbytes	B4上游移植 W1391 判据：R86 的 C2 调度分派：`Context::run` 三路分派 + `expert_stride` 换 `repack_gcn_nbytes` + `Product.layout`（同层混布局）
+R86-C5	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::R86-C5;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_REPACK_D	B4上游移植 W1391 判据：R86 的 C5 验收链：逐位等价 + 六长度档 + 2×CV + KL/top-1 + `STRATA_REPACK_D` 灰度 + 镜像回滚
+P296	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::mmvq.cu:190;grep:deploy/W832_OPT_PLAN_V2.md::ncols p50=331	B4上游移植 W1391 判据：上游 MMVQ 的 `MUL_MAT_ID` 阈值：GCN 上 Q4_K/Q5_K/Q6_K = 4 行
+P302	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::2597→2848;grep:deploy/AUDIT28_OUTPUT_REMEDIATION.md::2597.04→2848.26 (+9.67%)	B4上游移植 W1391 判据：外网复核更正两条上游数字：#22174 是「关掉 stream-k +9.67%」，#31188 PR 内无性能栏
+P307	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::tandem.cpp;grep:deploy/AUDIT27_W1006_W1031.md::tandem.cpp 不立项	B4上游移植 W1391 判据：外网新发现 `tandem.cpp`（GPU 专家缓存 + CPU 并行承担缺失专家），登记不立项
+P317	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::LAYER_MAJOR;grep:deploy/W832_OPT_PLAN_V2.md::Expert traffic drops	B4上游移植 W1391 判据：`LAYER_MAJOR` 在 0.2.10 是现成开关（单 GPU/HIP 默认关），但收益已被 chunk=16384 吃掉
+P338	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::aa678f10;grep:deploy/W832_OPT_PLAN_V2.md::STRATA_GFX12_RING	B4上游移植 W1391 判据：上游两项与我们无关但有判据价值：Q5_0 的 −16 `Σq` 偏移、`STRATA_GFX12_RING` 反向印证 R98
+P428	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::八、手法四条;grep:deploy/PORT_PLAN.md::已拿、已判否（W1037	B4上游移植 W1391 判据：手法①「载入暂存」在 Q4_K 上编译通过但 ISA 只省 0.44% 的 s_waitcnt：编译器本来就把 8 轮载入排在一起了
+P431	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::PORT_PLAN §4.F;grep:deploy/PORT_PLAN.md::F 组的一句话	B4上游移植 W1391 判据：手法清单收口：四条里 F2 已落地待测、F1 已用 ISA 判否、F3 被验收口径判不适用、F4 被前置判否；F 组已写进移植方案
+P434	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::窗口已跑;grep:deploy/W832_OPT_PLAN_V2.md::13578.0;grep:deploy/W832_OPT_PLAN_V2.md::5480.7	B4上游移植 W1391 判据：窗口三臂实测：pa1 的 ATTN_DP4A 与 DPP/LDS/ROUTE 整包对预填**零效果**（8K −0.10%/−0.02%，2×CV 0.20%/0.00%）
+P435	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::P435;grep:deploy/W832_OPT_PLAN_V2.md::qsa_prompt_attn_batch` 在 gfx906 **按构造	B4上游移植 W1391 判据：更正 B1/B2 的落点：它们改的 attn_chunk_kernel 预填根本不走——预填吃的是 qsa_prompt_attn_batch（fp32 fmaf）
+P441	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::OPT 开关接在别的函数上;grep:deploy/W832_OPT_PLAN_V2.md::P441	B4上游移植 W1391 判据：窗口零效果的真因找到了：OPT 开关接在 _batch_rows/_slots 上，预填走 launch_chunks_batch（无 OPT 分支）；已接线并编译通过
+P445	B4上游移植	grep:deploy/REBUILD_RECIPE.tsv::strata-0.1.57-pa3;grep:deploy/W832_OPT_PLAN_V2.md::43,306,640	B4上游移植 W1391 判据：pa3 建成：port-all 按 b12180 的 llama 树重编（换 /llama.cpp + 重 configure），clean rebuild 与增量件**位相同** md5 `b2ba6304…` ⇒ 可复现
+P459	B4上游移植	grep:deploy/REBUILD_RECIPE.tsv::strata-0.1.57-pa7;grep:deploy/artifact_ledger.tsv::f04b91a6ebcbc649449632c39e8fdf01	B4上游移植 W1391 判据：pa7 建成：两个诊断位（bit4 CTLREAD = 基线算术走 OPT 读法；bit5 F16Q = fp16 查询 + fp32 fma），八开关全在册，窗口脚本就位
+P517	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::R103 移植面（`P517`）;grep:deploy/W832_OPT_PLAN_V2.md::只落 B1 一条	B4上游移植 W1391 判据：R103 移植面盘点：全量方案只落 B1 一条，B2/B3/A1/A5 未移植，A2/A3 与诊断位移植了没开
+P1092	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::只有 J=32/40/48 三行;grep:deploy/W832_OPT_PLAN_V2.md::P1091 / P1092	B4上游移植 W1391 判据：R60 stream_k：源码先否掉一半前提——本 pin 的 Q4_K **不是全 false**
+P1175	B4上游移植	grep:engine/src/kernels/cuda/qsa_select.cu::qsa_block_topk_split;grep:w1225/PREREG_W1225.md::STRATA_TOPK_SPLIT;grep:w1225/PREREG_W1225.md::#3987	B4上游移植 W1391 判据：U2 #3987 的成本与触发概率写实：HIP 侧根本没有这个内核（236 行在 `!HIPCC` 内），2K 触发概率 ≈0.06%
+P1519	B4上游移植	grep:deploy/W832_OPT_PLAN_V2.md::Qwen4MoeForConditionalGeneration;grep:deploy/W832_OPT_PLAN_V2.md::Qwen4ExpForConditionalGeneration;grep:deploy/W832_OPT_PLAN_V2.md::1048576	B4上游移植 W1391 判据：0.2.29「新 Qwen MTP 草稿层」对我们是 NOT_APPLICABLE：Qwen4-35B-A3B 不是 Qwen3.8-Flash-Next
