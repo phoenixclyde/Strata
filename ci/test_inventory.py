@@ -129,6 +129,23 @@ def inventory(root, files, graph_paths=()):
     return rows, globs
 
 
+def identity_note(root):
+    """W1406/P1584: before an empty scan is read as "the tree has no such test", say what tree this is.
+
+    The W1355 trap: /home/albus/strata166/gfx906 is another checkout (gfx906/0.2.8-mi50, no engine/);
+    a scan there finds nothing and "nothing" was misread as "upstream has no such test".  paths166.probe
+    walks the owning git root and calls it WRONG_CHECKOUT (or NOT_CHECKOUT) instead.
+    """
+    try:
+        import paths166
+    except Exception as exc:  # a self-contained script must still run if the sibling is absent
+        return "WRONG_CHECKOUT? (paths166 unavailable: %s)" % exc
+    res = paths166.probe(os.path.join(root, "engine", "tests", "__test_inventory_probe__"))
+    if res["verdict"] == "MISSING":
+        return "MISSING in a verified checkout -- %s" % res["reason"]
+    return "%s -- %s" % (res["verdict"], res["reason"])
+
+
 def list_files(root, force_walk=False):
     """Tracked files, or -- when there is no git here -- every file actually on disk.
 
@@ -229,6 +246,9 @@ def self_test():
              {r["path"]: r["verdict"] for r in rows2} == by, "walk vs git")
         case("a walk of an empty directory yields nothing", list_files(os.path.join(tmp, "docs"),
                                                                      force_walk=True)[0] != [], "docs only")
+        note = identity_note(tmp)
+        case("an empty scan names a non-checkout instead of pretending the file is missing",
+             note.startswith("NOT_CHECKOUT"), note)
         # and a walk of the real tree must not raise: this repository has a 0-byte file called `nul`
         # (a Windows redirect artefact) whose relpath is a mount error, which is exactly how the
         # fallback first broke.  Cheap enough to keep: the walk of 9.5k files takes a second.
@@ -263,11 +283,13 @@ def main():
     files, how = list_files(args.root, force_walk=args.walk)
     if not files:
         print("FAIL: %s found nothing under %s -- an empty scan is not a pass" % (how, args.root))
+        print("checkout: %s" % identity_note(args.root))
         return 2
     print("listing: %s (%d files)" % (how, len(files)))
     rows, globs = inventory(args.root, files, args.graph)
     if not rows:
         print("FAIL: no engine test sources found among %d tracked files" % len(files))
+        print("checkout: %s" % identity_note(args.root))
         return 2
 
     allowed = set()

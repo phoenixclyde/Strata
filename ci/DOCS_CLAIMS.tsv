@@ -1,0 +1,14 @@
+# W1406/P1590: docs 与 README 里可验证的声称（每条一个检查；未通过即红）。
+# 列: id<TAB>doc<TAB>need<TAB>check<TAB>expect
+# need 是该文档里必须仍然存在的原文片段：文档被改写后片段消失 ⇒ 这条声称陈旧（STALE），必须更新登记。
+# check 是 ci/docs_claims.py 里 CHECKS 的函数名。
+id	doc	need	check	expect
+settings_generated_header	docs/SETTINGS.md	Generated from terminal/data/settings-register.json by tools/settings_register.py --docs. Do not edit by hand; change the register.	settings_page_renders	docs/SETTINGS.md == render_page(terminal/data/settings-register.json)
+settings_section_counts	docs/SETTINGS.md	## Switches you can turn on (684)	settings_section_counts	each (N) header equals the table row count below it
+settings_names_strata	docs/SETTINGS.md	names start with `STRATA_`	settings_names_strata	all opt-in/rollback rows are STRATA_* and in the register (684+277=961)
+settings_kva_example	docs/SETTINGS.md	for example `STRATA_KVA=1`	settings_kva_example	STRATA_KVA is opt-in in the register and a row in the page
+settings_launch_set	docs/SETTINGS.md	`strata launch --set NAME=value`	launch_set_flag	launch/cmd.py has --set and merges settings_from_pairs into s.extra; runner reads s.extra
+contrib_title_area	.github/CONTRIBUTING.md	a check on the title fails when the prefix is missing	title_area	title-area.yml lists the 6 areas; prefixed+description accepted, missing prefix/description rejected
+contrib_tools_check_covers	.github/CONTRIBUTING.md	`python tools/check` runs what GitHub's **Checks** workflow runs	tools_check_covers	every only: step in check.yml is a step tools/check --list prints
+agents_version	AGENTS.md	Version 0.2.33, engine 0.1.83.	versions_consistent	AGENTS == app/host/package.json 0.2.33 == engine/CMakeLists.txt project VERSION 0.1.83
+readme_installers	README.md	Strata-0.2.33-windows-x64-setup.exe	readme_asset_version	README names the three installers at the package.json version

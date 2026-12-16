@@ -8,6 +8,8 @@
 # allowlist config.sh -- and a bulk `scp ci/*` then overwrote 166's REPO (w1376/repo) back to this
 # default, so the dry-run asked GitHub about pr/strata-fork's HEAD at 0/8.  From now on this file
 # is byte-identical on both hosts and the host difference is one visible line in host.local.sh.
+# W1406/P1584: 166 上每个路径是什么身份（权威检出 / 陈旧 clone / build* 残留 / 镜像内 /src）单一出处在
+# ci/166_PATHS.tsv，由 ci/paths166.py 读取；探针在报「文件不存在」前先核对检出身份。REPO 只指权威检出。
 REPO=/home/albus/strata166/pr/strata-fork
 # r15: BUILD must be the directory the CANDIDATE_POINTER points at.  It said r34-2 while the
 # pointer said build-pipeline-r35, so deploy.sh hashed the WRONG binary (631b5c97 = r34-2) and

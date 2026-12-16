@@ -449,6 +449,26 @@ def ci():
         fails.append("test_inventory: " + (ti.stdout + ti.stderr).strip().replace("\n", " | ")[-500:])
     else:
         print("  " + ti.stdout.strip().splitlines()[-1])
+    # W1406/P1584: 166 的权威路径单一出处 ci/166_PATHS.tsv + 探针（先核对检出身份再报缺）。
+    # Fixtures run everywhere; the live registry check is --status on 166 only.
+    p16 = run([PY, str(HERE / "paths166.py"), "--self-test"])
+    if p16.returncode != 0:
+        fails.append("paths166 --self-test: " + (p16.stdout + p16.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + p16.stdout.strip().splitlines()[-1])
+    print("  PATHS166: registry check SKIP (needs the 166 host; run --status on 166)")
+    # W1406/P1590: docs claims (ci/DOCS_CLAIMS.tsv) must still hold: every declared claim's snippet is
+    # present and its check passes.  Red here means the docs say something the code no longer does.
+    dcs = run([PY, str(HERE / "docs_claims.py"), "--self-test"])
+    if dcs.returncode != 0:
+        fails.append("docs_claims --self-test: " + (dcs.stdout + dcs.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + dcs.stdout.strip().splitlines()[-1])
+    dc = run([PY, str(HERE / "docs_claims.py"), "--root", str(ROOT)])
+    if dc.returncode != 0:
+        fails.append("docs_claims: " + (dc.stdout + dc.stderr).strip().replace("\n", " | ")[-500:])
+    else:
+        print("  " + [l for l in dc.stdout.strip().splitlines() if l.startswith("DOCS_CLAIMS")][-1])
     rt = run([PY, str(HERE / "rollback_target.py"), "--self-test"])
     if rt.returncode != 0:
         fails.append("rollback_target.py --self-test: " + (rt.stdout + rt.stderr).strip().replace("\n", " | "))
@@ -522,6 +542,14 @@ def status():
             # git silently skips a hook it cannot execute, so "the file is there" is not enough.
             # On Windows the bit does not exist (git runs the file anyway), hence the guard.
             fails.append("%s is not executable (git skips it silently): chmod +x" % hook_name)
+    if os.path.isdir("/home/albus/strata166"):
+        p16c = run([PY, str(HERE / "paths166.py"), "--check"])
+        if p16c.returncode != 0:
+            fails.append("paths166 --check: " + (p16c.stdout + p16c.stderr).strip().replace("\n", " | ")[-400:])
+        else:
+            print("  " + p16c.stdout.strip().splitlines()[-1])
+    else:
+        print("  PATHS166 --check: SKIP (not the 166 host)")
     checks = [
         (["git", "status", "--porcelain"], "working tree is dirty"),
         (["git", "rev-list", "--left-right", "--count", "@{u}...HEAD"], None),

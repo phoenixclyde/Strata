@@ -1,0 +1,21 @@
+# W1406/P1584: 166 上哪个路径是什么 —— 唯一的出处。ci/paths166.py 读它；探针在说「文件不存在」之前
+# 先核对检出身份。新增或改名路径时改这里，不要在探针里再写死第二份。
+# 列: id<TAB>path<TAB>role<TAB>authority<TAB>expect<TAB>note
+# authority: CANONICAL 权威检出 / STALE 陈旧检出(禁用) / BUILD 构建树 / MIRROR 镜像 / STATE 账本与状态 /
+#            RUNTIME 运行期 / ARCHIVE 归档 / IMAGE 镜像内 / LEFTOVER 历史残留
+id	path	role	authority	expect	note
+canonical_checkout	/home/albus/strata166/pr/strata-fork	source checkout (git)	CANONICAL	git;branch=gfx906/mi50;engine=yes	唯一该被探的检出：deploy / bench / 账本 / 轮次回写都用它（ci/config.sh 的 REPO，host.local.sh 同值）。实测 9828 文件，1.2G。
+stale_clone	/home/albus/strata166/gfx906	old checkout (git)	STALE	git;branch=gfx906/0.2.8-mi50;engine=no;describe=v0.2.9-11-gcc8a07115;files=5319	W1355 的坑：在它下面探 engine 测试只得到「文件不存在」。没有 engine/，不是本仓的树；永不作为探针根。258M。
+scratch_build_a	/home/albus/strata166/gfx906-b2	CMake scratch (not git)	LEFTOVER	nongit;size=464K	旧的非 git CMake 临时目录；不是检出。
+scratch_build_b	/home/albus/strata166/gfx906-build	CMake scratch (not git)	LEFTOVER	nongit;size=2.6M	旧的非 git CMake 临时目录；不是检出。
+build_trees	/home/albus/strata166/build*	historical build trees	LEFTOVER	dirs=23;with_build_ninja=19	历史轮次残留的 build* 目录（23 个）；只有 build-cand 是当前 tests=ON 的候选树。
+candidate_tree	/home/albus/strata166/build-cand	tests-ON build tree	BUILD	nongit;tests=ON	W1355/W1356 用 `cmake --preset`/ctest 验证的候选树（CMakeCache STRATA_BUILD_TESTS=ON）。
+round_workspace	/home/albus/w<round>	per-round scratch on 166	RUNTIME	dir=w1405	每轮证据与试编树（如 /home/albus/w1403/trial、/home/albus/w1405）；<round> 是模板，不参与存在性检查。
+ci_mirror	/home/albus/strata166/ci	ci/ mirror on 166	MIRROR	dir	从权威检出 ci/ 同步（mirror_check.py）；host.local.sh 为宿主局部，config.sh 两边逐字节同（LF）。
+ci_state	/home/albus/strata166/ci/state	runtime state on 166	STATE	dir	last_report.md、prod_history.tsv、backups/、runs/ 等运行期状态。
+deploy_dir	/home/albus/strata166/deploy	ledger + deploy tables	STATE	dir	PROGRESS.tsv、ROUND_INTEGRITY.tsv、CI_RUNS.tsv、params/、tmp/（旧 token 已随 W1404 清走）。
+data_bin	/home/albus/strata166/data/bin	production engine binaries	RUNTIME	dir	现役/回滚/前回滚引擎件的宿主镜像（W1404 后 30 文件 1.19G）。
+prod_config	/home/albus/strata166/data/strata-qwen38flash-udq4kxl-v2.json	production config json	RUNTIME	file	容器内 /data/strata-qwen38flash-udq4kxl-v2.json 的宿主副本；W1405 时 md5 8aa65cc2…
+evidence_archive	/home/albus/strata166/archive	backup archives	ARCHIVE	dir	W1405 备份保留策略的 tar.gz 与 manifest（deploy/state 旧 .bak/.pre_）。
+evidence_mirror	/home/albus/albus	albus/ mirror on 166	MIRROR	dir	工作区 albus/w<round>/ 证据在 166 的镜像（accept_spec 谓词的第三根）。
+image_src	/src	engine source inside image	IMAGE	nongit	生产镜像内编译源：非 git 仓（`git rev-parse` 报 not a git repository），身份看 /src/BUILD-IMAGE.json（source_sha=3d23de26…）。
