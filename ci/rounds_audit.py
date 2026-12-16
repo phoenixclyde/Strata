@@ -17,10 +17,18 @@ and both were measured here:
     a probe that measures nothing still prints a number.
 
 What it reports, none of which depends on perfect pairing:
-  A. substantive replies (>= --chars) by month, and how many carry all four report tables;
-  B. replies that say 四项报告 but carry no tables -- split into "the report went to albus/w####/reply.md" (the
-     file convention that was in force until W1342) and the rest, which are the rounds that really drifted;
+  A. substantive replies (>= --chars) by month, and how many carry all four report parts (W1409);
+  B. replies that say 四项报告 but carry no report parts -- split into "the report went to albus/w####/reply.md"
+     (the file convention that was in force until W1342) and the rest, which are the rounds that really drifted;
   C. rounds (W####) named in replies with no row in the ledger, above the ledger's own floor.
+
+W1409: part A was a literal-substring machine (`"生产容器" in text and "落生产" in text and ...`) and it started
+lying the day the headings drifted.  Rounds W1377-W1395 titled the first part `一、生产十字段（10 字段…）` and the
+third `三、本次落生产` / `三、落产情况`, so the old check counted 28 December report replies as drift.  `four()` now
+looks for four heading lines (any markdown emphasis: `#`, `**`, `一、`/`①`) that name the four parts.  The difference
+is measured, not assumed: on this host's records (2026-12-17) literal 383/1052 (36%) vs structural 521/1052 (50%);
+December 93/132 (70%) vs 130/132 (98.5%), the remaining two being the real 2026-12-07 non-report answers (Actions
+disabled debugging).  The self-test pins both a variant heading style and a prose-only claim.
 
 Usage
   python3 ci/rounds_audit.py --sessions DIR [--ledger deploy/PROGRESS.tsv] [--chars 1500]
@@ -35,7 +43,15 @@ import os
 import re
 import sys
 
-HEADS = ("生产容器", "主线", "落生产", "进度")
+# W1409: the four parts by the words rounds used in their section headings.  Keep each tuple generous -- the point
+# is the four-part structure, not one round's wording; the self-test pins a variant style and a negative.
+PARTS = (
+    ("production", ("生产", "容器", "十字段", "十段")),
+    ("mainline", ("主线",)),
+    ("landed", ("落生产", "落产", "落库", "本次落", "本轮落", "本轮成果", "本轮改动")),
+    ("progress", ("进度", "队列")),
+)
+HEAD_LINE = re.compile(r"^\s*(#{1,4}\s|\*\*|[一二三四][、.]|[①②③④])")
 UQ = re.compile(r"<user_query>(.*?)</user_query>", re.S)
 WID = re.compile(r"\bW(1[0-3]\d\d)\b")
 
@@ -78,7 +94,9 @@ def read_sessions(path):
 
 
 def four(ok_text):
-    return all(h in ok_text for h in HEADS)
+    """True when the reply has a heading for each of the four report parts (W1409: structure, not exact wording)."""
+    hs = [l.strip() for l in ok_text.splitlines() if l.strip() and HEAD_LINE.match(l)]
+    return all(any(any(w in h for w in words) for h in hs) for _, words in PARTS)
 
 
 def ledger_facts(path):
@@ -140,6 +158,7 @@ def self_test():
             f.write(json.dumps({"type": "message", "role": "user", "timestamp": 1000,
                                 "content": "<system-reminder data-role=\"user-context\">noise</system-reminder>"}) + "\n")
             good = "结论\n## 一、生产容器\n## 二、主线\n## 三、本次落生产\n## 四、进度\n" + "x" * 1600
+            good_v = "结论\n## 一、生产十字段（10 字段）\n## 二、主线\n## 三、本次落生产\n## 四、进度与队列\n" + "x" * 1600
             bad = "四项报告。\n" + "y" * 1600
             filed = "四项报告在 albus/w9/reply.md\n" + "z" * 1600
             rec("user", "<user_query>继续推进</user_query>", 2_000_000_000_000)
@@ -148,11 +167,15 @@ def self_test():
             rec("assistant", bad, 2_000_000_003_000)
             rec("user", "<user_query>换一件事做</user_query>", 2_000_000_004_000)
             rec("assistant", filed, 2_000_000_005_000)
+            rec("user", "<user_query>再换一件事做</user_query>", 2_000_000_006_000)
+            rec("assistant", good_v, 2_000_000_007_000)
         months, cnt, drift, np, dup = audit(tmp, "no-such-ledger.tsv", 1500)
         checks = [
-            ("noise record is not a prompt", np == 3, np),
+            ("noise record is not a prompt", np == 4, np),
             ("duplicate prompt merged", dup == 1, dup),
-            ("one substantive reply has the four tables", sum(v[1] for v in months.values()) == 1, months),
+            ("replies with the four parts, both heading styles", sum(v[1] for v in months.values()) == 2, months),
+            ("a missing fourth part is not a report",
+             not four("## 一、生产\n## 二、主线\n## 三、本次落生产\n" + "x" * 1600), "three parts"),
             ("the drift is counted apart from the filed one",
              cnt["in-conversation drift"] == 1 and cnt["filed to reply.md"] == 1, dict(cnt)),
         ]
@@ -177,7 +200,7 @@ def main():
         return 2
     months, cnt, drift, np, dup = audit(a.sessions, a.ledger, a.chars)
     print("prompts %d (%d duplicate records merged)" % (np, dup))
-    print("substantive replies (>=%d chars), four report tables by month:" % a.chars)
+    print("substantive replies (>=%d chars), four report parts by heading, by month:" % a.chars)
     tot = got = 0
     for m in sorted(months):
         n, k = months[m]
@@ -185,7 +208,7 @@ def main():
         got += k
         print("   %s  %3d/%3d (%.0f%%)" % (m, k, n, 100.0 * k / n))
     print("   total  %d/%d (%.0f%%)" % (got, tot, 100.0 * got / max(1, tot)))
-    print("replies that say 四项报告 without the tables: %s" % dict(cnt) if cnt else "none")
+    print("replies that say 四项报告 without the four parts: %s" % dict(cnt) if cnt else "none")
     for d in drift[:10]:
         print("   drift %s len=%d | %s" % d)
     src, floor = ledger_facts(a.ledger)
