@@ -28,7 +28,32 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-import zstandard as zstd
+try:                      # the wheel is the fast path; an offline box with only the zstd CLI writes and reads the same frames
+    import zstandard as zstd
+except ImportError:       # pragma: no cover - exercised on hosts without the wheel
+    zstd = None
+
+
+def zstd_compress(data: bytes, level: int = 6) -> bytes:
+    if zstd is not None:
+        return zstd.ZstdCompressor(level=level).compress(data)
+    import shutil
+    import subprocess
+    exe = shutil.which("zstd")
+    if not exe:
+        raise RuntimeError("neither the zstandard module nor the zstd command is installed")
+    return subprocess.run([exe, "-q", "-c", "-%d" % level], input=data, stdout=subprocess.PIPE, check=True).stdout
+
+
+def zstd_decompress(data: bytes) -> bytes:
+    if zstd is not None:
+        return zstd.ZstdDecompressor().decompress(data)
+    import shutil
+    import subprocess
+    exe = shutil.which("zstd")
+    if not exe:
+        raise RuntimeError("neither the zstandard module nor the zstd command is installed")
+    return subprocess.run([exe, "-q", "-d", "-c"], input=data, stdout=subprocess.PIPE, check=True).stdout
 
 MAGIC = b"STRATA\x00\x01"
 PAGE_SIZE = 4096
@@ -257,8 +282,7 @@ class StrataWriter:
 
     def write_manifest(self, manifest: Dict[str, Any]) -> StrataSectionEntry:
         raw = json.dumps(manifest, separators=(",", ":")).encode("utf-8")
-        cctx = zstd.ZstdCompressor(level=6)
-        comp = cctx.compress(raw)
+        comp = zstd_compress(raw, level=6)
         return self.write_section_bytes(0, comp)
 
     def finalize(self) -> None:
@@ -329,8 +353,7 @@ def verify_strata_file(path: str, verify_hashes: bool = True) -> Dict[str, Any]:
         s0 = sections[0]
         f.seek(s0.file_offset)
         manifest_comp = f.read(s0.byte_length)
-        dctx = zstd.ZstdDecompressor()
-        manifest = json.loads(dctx.decompress(manifest_comp).decode("utf-8"))
+        manifest = json.loads(zstd_decompress(manifest_comp).decode("utf-8"))
     return {
         "flags": flags,
         "profile": profile,
