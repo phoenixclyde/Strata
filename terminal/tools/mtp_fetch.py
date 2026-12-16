@@ -334,6 +334,12 @@ WINDOW_S = 180.0            # the pace is judged over this long (and not before 
 MAX_MINUTES = 30.0          # given up when the rest would take longer than this at the pace of the last WINDOW_S seconds (STRATA_MTP_MAX_MIN, 0 = never)
 
 
+#: the watchdog a fetch() call started, so that call can stop it however it ends.  Without this the thread outlived
+#: the call and ended the process five minutes later - `tools/check`'s py-tools run left with exit 6 and no junit
+#: (W1339/P1538): test_mtp_fetch.py runs fetch() in the test process, so the leftover thread killed pytest 300 s
+#: after the last byte.  A Watchdog built by anyone else (test_mtp_fetch_slow.py drives check() directly) is untouched.
+_WATCHDOG = [None]
+
 def max_minutes() -> float:
     try:
         return float((os.environ.get("STRATA_MTP_MAX_MIN") or "").strip() or MAX_MINUTES)
@@ -662,6 +668,20 @@ def inventory(out):
 
 
 def fetch(out, only, table=None):
+    """Fetch the tensors, and leave no watchdog behind: whatever way _fetch ends - a return, or a sys.exit the
+    caller catches - the thread it started is told to stop.  That thread ends the process with SLOW five minutes
+    after the last byte, which is right for `python mtp_fetch.py fetch` and wrong for a caller that has to keep
+    running (terminal/tools/test_mtp_fetch.py runs this in the test process: W1339/P1538, `tools/check`'s py-tools
+    run left with exit 6 and no junit because of it)."""
+    try:
+        return _fetch(out, only, table=table)
+    finally:
+        watch, _WATCHDOG[0] = _WATCHDOG[0], None
+        if watch is not None:
+            watch.stop.set()
+
+
+def _fetch(out, only, table=None):
     inv_path = os.path.join(out, "mtp-inventory.json")
     tdir = os.path.join(out, "tensors")
     inv = None
@@ -690,7 +710,9 @@ def fetch(out, only, table=None):
     source = urllib.parse.urlsplit(REPO).netloc or REPO
     print("  The draft layer's tensors: %d (%.2f GB), read from %s (%s)" % (len(todo), sum(r["bytes"] for r in todo) / 1e9, source, repo_label(REPO)),
           file=sys.stderr, flush=True)
-    Watchdog(progress, source).start()
+    watch = Watchdog(progress, source)
+    watch.start()
+    _WATCHDOG[0] = watch
     if table is None:
         table = pins()
     if not table:

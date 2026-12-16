@@ -200,7 +200,7 @@ def run_one(pred, roots):  # noqa: D401
         key = (root, args[0], args[1])
         if key in _GIT_CACHE:
             return _GIT_CACHE[key]
-        r = subprocess.run(["git", "-C", root, "log", "--format=%x01%s", "--name-only", "--", args[1]],
+        r = subprocess.run(["git", "-C", root, "log", "--full-history", "--format=%x01%s", "--name-only", "--", args[1]],
                            capture_output=True, text=True, timeout=600)
         want = args[0]
         hit, subjects = False, 0
