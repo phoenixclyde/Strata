@@ -30,6 +30,9 @@
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#include "strata/kernels/q8_1_finite.hpp"   // W1408b: the non-gfx906 HIP build links the fused gate+q8 epilogue
+#endif
 
 #include <cfloat>
 #include <cstdio>
@@ -2129,5 +2132,89 @@ bool qsa_decode_attn_verify_shared(const float* q, const QsaAttnPools& pools, co
     }
     return true;
 }
+
+// W1408b: upstream v0.2.33's verify.cpp calls qsa_decode_attn_batch_gated_q8 whenever a HIP build is NOT gfx906
+// (`#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)`), but the W1403 merge kept this gfx906 file and
+// dropped upstream's r97 kernels, leaving that symbol undefined on gfx1100/gfx1201 builds.  Under the same
+// !STRATA_HIP_GFX906 guard (so the gfx906 production machine code is byte-for-byte unchanged) this adds the
+// generic-path implementation: launch_chunks_batch partials + the upstream merge kernel that fuses the QSA gate
+// and the Q8_1 quantisation (the same arithmetic as attn_merge_v2_kernel + native_qsa_gate_apply + the q8_1
+// quantizer, which is what the gated contract promises).
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+namespace {
+struct alignas(4) QsaQ81Block {
+    __half2 ds;
+    int8_t qs[32];
+};
+static_assert(sizeof(QsaQ81Block) == 36, "QsaQ81Block must match Q81Block");
+
+template <int U, int CHUNK_SZ = CHUNK>
+__global__ void __launch_bounds__(HD) attn_merge_v2_gate_q8_r97_kernel(
+    const float* __restrict__ part_acc, const float* __restrict__ part_m, const float* __restrict__ part_l,
+    int n_chunks, const int32_t* __restrict__ steps, const float* __restrict__ q_full,
+    QsaQ81Block* __restrict__ out_q8, long long scratch_stride) {
+    part_acc += (size_t) blockIdx.y * (size_t) scratch_stride;
+    part_m   += (size_t) blockIdx.y * (size_t) scratch_stride;
+    part_l   += (size_t) blockIdx.y * (size_t) scratch_stride;
+    const int width = steps[(size_t) blockIdx.y * kStepCount + kStepWidth];
+    int n_act = 0;
+    if constexpr (CHUNK_SZ == 0) n_act = n_chunks;
+    else n_act = width > 0 ? min(n_chunks, (width - 1) / CHUNK_SZ + 1) : 0;
+    const int h = blockIdx.x;
+    const int kvh = h / G, hl = h % G;
+    const int d = threadIdx.x;
+    const size_t base = (size_t) kvh * (size_t) n_chunks * G + (size_t) hl;
+    const float* pm = part_m + base;
+    const float* pl = part_l + base;
+    const float* pa = part_acc + base * HD + (size_t) d;
+    const int n_full = n_act - n_act % U;
+    float M = -FLT_MAX;
+    for (int c0 = 0; c0 < n_full; c0 += U) merge_max_block<U, false>(pm, c0, n_act, M);
+    if (n_full < n_act) merge_max_block<U, true>(pm, n_full, n_act, M);
+    float L = 0.0f, acc = 0.0f;
+    for (int c0 = 0; c0 < n_full; c0 += U) merge_sum_block<U, false>(pm, pl, pa, c0, n_act, M, L, acc);
+    if (n_full < n_act) merge_sum_block<U, true>(pm, pl, pa, n_full, n_act, M, L, acc);
+    const float val = L > 0.0f ? acc / L : 0.0f;
+    // Exact native_qsa_gate_apply formula (native_qsa.cu:99-101)
+    const size_t head_glob = (size_t) blockIdx.y * (size_t) gridDim.x + (size_t) h;
+    const float raw = q_full[head_glob * (size_t) (2 * HD) + (size_t) HD + (size_t) d];
+    const float xi = val * (1.0f / (1.0f + expf(-raw)));
+    // Exact native_quantize_q8_1_kernel formula (native_mmvq.cu:180-185)
+    const float amax = warp_max(fabsf(xi));
+    const float sum  = warp_sum(xi);
+    const float sc   = q8_1_finite(amax / 127.0f);
+    const int8_t qv  = q8_1_quant(xi, sc, amax);
+    const size_t blk_idx = head_glob * (size_t) (HD / 32) + (size_t) (d >> 5);
+    const int lane = d & 31;
+    out_q8[blk_idx].qs[lane] = qv;
+    if (lane == 0) out_q8[blk_idx].ds = q8_1_ds(sc, sum);
+}
+}  // namespace
+
+void qsa_decode_attn_batch_gated_q8(const float* q, const QsaAttnPools& pools, const int32_t* ids,
+                                    const int32_t* steps, int64_t cap, const QsaShapes& s, float* scratch,
+                                    const float* q_full, void* x_q8_1, int64_t n_q, void* stream) {
+    if (n_q <= 0) return;
+    if (s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch || !ids || !steps ||
+        !pools.page_table || !q_full || !x_q8_1 || n_q > 65535) {
+        std::fprintf(stderr, "qsa_decode_attn_batch_gated_q8: unsupported geometry or missing buffers\n");
+        std::exit(1);
+    }
+    cudaStream_t st = (cudaStream_t) stream;
+    launch_chunks_batch(q, pools, ids, steps, cap, s, scratch, n_q, st, -1);
+    const int n_chunks = (int) ((cap + CHUNK - 1) / CHUNK);
+    const long long stride = (long long) qsa_decode_attn_scratch_floats(cap, s);
+    const float* part_acc = scratch;
+    const float* part_m = part_acc + (size_t) n_chunks * s.n_head * HD;
+    const float* part_l = part_m + (size_t) n_chunks * s.n_head;
+    attn_merge_v2_gate_q8_r97_kernel<kMergeU, CHUNK><<<dim3((unsigned) s.n_head, (unsigned) n_q), dim3(HD), 0, st>>>(
+        part_acc, part_m, part_l, n_chunks, steps, q_full, static_cast<QsaQ81Block*>(x_q8_1), stride);
+    const cudaError_t e = cudaGetLastError();
+    if (e != cudaSuccess) {
+        std::fprintf(stderr, "qsa_decode_attn_batch_gated_q8: %s\n", cudaGetErrorString(e));
+        std::exit(1);
+    }
+}
+#endif
 
 }  // namespace strata::kernels
