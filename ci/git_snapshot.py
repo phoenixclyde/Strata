@@ -50,6 +50,18 @@ def main():
     (out / "tags_from_git.tsv").write_text("\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
     (out / "tree.txt").write_text(git(repo, "ls-tree", "-r", "--name-only", "HEAD"), encoding="utf-8")
 
+    # P1577/W1405: the same step applies the backup retention next to the ledger -- for every
+    # *.bak* file keep the newest two copies, pack the rest into an archive (verified member by
+    # member) and remove only those.  A snapshot with no old backups does nothing here.
+    try:
+        import backup_keep
+        rep = backup_keep.prune_dir(str(out), keep=backup_keep.DEFAULT_KEEP)
+        if rep["archived"]:
+            print("GIT_SNAPSHOT: backup retention archived %d file(s) (%d bytes) -> %s"
+                  % (rep["archived"], rep["bytes"], rep["archive"]))
+    except Exception as exc:   # never fail the snapshot itself because of housekeeping
+        print("GIT_SNAPSHOT: backup retention skipped: %s" % exc)
+
     print("GIT_SNAPSHOT: %d subjects, %d tags, %d paths -> %s"
           % (len((out / "gitlog.txt").read_text(encoding="utf-8").splitlines()), len(rows),
              len((out / "tree.txt").read_text(encoding="utf-8").splitlines()), out))
