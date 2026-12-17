@@ -117,10 +117,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   if(STRATA_HAVE_Q4S_BUILD)   # the Qwen4 .strata (Q4S) experts' kernels: the q4_lite shape only (cmake/strata_geometry.cmake)
     target_sources(strata_kernels PRIVATE src/kernels/cuda/q4s_expert.cu)
   endif()
-  if(STRATA_ENABLE_HIP OR STRATA_HIP_GFX906)
-    # W1419/P1289: gfx906 builds iq_kernels.cu (which references nvfp4_decode_sm120_*) but did not get
-    # the absent stub; any test target that pulls that archive member failed to link.  The stub defines
-    # available()=false, so nothing SM120 can run; only the missing symbols are supplied.
+  if(STRATA_ENABLE_HIP OR (STRATA_HIP_GFX906 AND STRATA_BUILD_TESTS))
+    # W1419/P1289: gfx906 test builds pull iq_kernels.cu (which references nvfp4_decode_sm120_*) and
+    # failed to link without the absent stub; the stub defines available()=false.  Scoped to
+    # STRATA_BUILD_TESTS so the production binary (tests OFF) keeps its exact link inputs.
     target_sources(strata_kernels PRIVATE
       src/kernels/cuda/nvfp4_decode_sm120_absent.cpp)
     if(STRATA_ENABLE_HIP)
