@@ -9,7 +9,7 @@ CI 面	我方工具读的文件是否带 BOM	ci/bom_scan.py	github	covered	W1366
 生产	装机许可（D1..D9）	ci/deploy_gate.py tools/packaging/engine_prov.py	166	covered	52/52 自测	P1550 的 sidecar 溯源
 配置面	register→config 一致性	ci/ledger_check.py ci/cfg_apply.py	166	covered	LEDGER_CHECK PASS 1610 行	P1328 单一来源
 台账结构	行/字段/引用/总量	ci/ledger_check.py	166	covered	1610 rows, C1-C5 全过	不校验 DONE 的**真值** ⇒ P1589
-台账真值	闭合行是否真做完（accept 列）	ci/accept_spec.py ci/ledger_check.py	166	partial	**93/1349 = 6.9%** 有可执行判据；1256 条列入 ACCEPT_LEGACY；R7 强制新行、R4 棘轮防倒退	P1589 未结：P1594（80 行 ref 与本轮提交不符）、P1595（存量 1256 行无验收约定）
+台账真值	闭合行是否真做完（accept 列）	ci/accept_spec.py ci/accept_ratchet.py ci/ledger_check.py	166	covered	ACCEPT_SPEC PASS (1439 closed / 1351 real = 93.9 pct; 88 evidence-lost in ACCEPT_LEGACY); R4/R7 + ACCEPT_RATCHET PASS (floor 92->1351 32 revs monotonic, legacy 1256->88 15 revs added=0, stale=0)	P1589 收口（W1410）：accept 列可执行判据 + floor 棘轮 + legacy 仅减，均由历史与账本双向核对
 代码面	引擎守卫宏/极性	ci/backend_guard_audit.py	166	covered	0 FAIL 125 WARN 0 STALE（两机一致）	W1355 修 albus 子串
 代码面	引擎路径白名单	ci/engine_paths.py	166	covered	21 夹具	W1353
 代码面	构建产物/死块	ci/repack_ab/verify.py ci/bundle_budget	166	covered	VERIFY PASS 6 组	-

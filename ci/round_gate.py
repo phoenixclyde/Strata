@@ -201,6 +201,16 @@ def ci():
     else:
         print("  " + acc.stdout.strip().splitlines()[-1])
     print("  ACCEPT_SPEC: SKIP (reads the ledger; run with --status on 166)")
+    # W1410/P1589: the ratchet files constrain the commit they ride in -- appending an id to
+    # ACCEPT_LEGACY (R7 bypass) or lowering the floor (R4 bypass) used to pass green.  Fixtures run
+    # everywhere; the history check needs a repository with history, so it lives in --status.
+    arr = run([PY, str(HERE / "accept_ratchet.py"), "--self-test"])
+    if arr.returncode != 0:
+        fails.append("accept_ratchet --self-test: "
+                     + (arr.stdout + arr.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + arr.stdout.strip().splitlines()[-1])
+    print("  ACCEPT_RATCHET: SKIP (reads the ratchet files' git history; run with --status on 166)")
     # W1378/P1636: the ledger cites evidence under albus/, and `.gitignore:151` has claimed since
     # W1323 that albus/ is "mirrored to 166 (/home/albus/albus)".  On 2026-12-15 that mirror held
     # w1321 and w1323 and nothing else, so two predicates (a selftest and a grep) were unreadable
@@ -681,6 +691,15 @@ def status():
         fails.append("accept_spec: " + (ac.stdout + ac.stderr).strip().replace("\n", " | ")[-400:])
     else:
         print("  " + [l for l in ac.stdout.strip().splitlines() if l.startswith("ACCEPT:")][-1])
+    # W1410/P1589: R4/R7 are only as strong as the ratchet files' own history -- lowering `floor` or
+    # appending an id to ACCEPT_LEGACY in the same commit used to pass both rules.  Check the files
+    # against every revision that touched them, and legacy against the closed NO_ACCEPT rows here.
+    arr = run([PY, str(HERE / "accept_ratchet.py"), "--ledger", led, "--repo", _src])
+    if arr.returncode != 0:
+        fails.append("accept_ratchet: "
+                     + (arr.stdout + arr.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + arr.stdout.strip().splitlines()[-1])
     # W1387/P1437: the real report gate.  accept_spec checks the ledger; nothing checked the
     # four-section report the newest FULL_ROUND row names.  The matrix lives next to the ledger
     # and the report lives in the evidence mirror (/home/albus/albus/w####/reply.md), so every
