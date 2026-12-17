@@ -9,6 +9,12 @@
 // device's layout. The two non-static templates are renamed so the linker cannot fold them with the W4A4 instance.
 #include "common.cuh"
 
+// W1411: b13379 split common.cuh and defines blackwell_mma_available in common-arch.cuh. Parse that header before
+// the stub macro below, or the macro rewrites the function definition (syntax error); on b13085 the header is absent.
+#if __has_include("common-arch.cuh")
+#include "common-arch.cuh"
+#endif
+
 #undef BLACKWELL_MMA_AVAILABLE
 #define blackwell_mma_available(cc) false
 #define mul_mat_q_switch_J strata_w4a8_mul_mat_q_switch_J

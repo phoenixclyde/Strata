@@ -634,11 +634,22 @@ void Context::run(const Product& p, void* stream) {
     ck(cudaGetLastError(), "tile_spec");
     nprobe::spec_check(tile_spec.get(), ntj, rows_dst, p.bounds, s);
 
+    // W1411: b13379's mmq-config.cuh inserts dst's type between dst and y_scale in mmq_args
+    // (void * dst; ggml_type type_dst;). Our destination is always f32. common-arch.cuh exists
+    // only in the split-header layout (b13379+); b13085 keeps the short initializer.
+#if __has_include("common-arch.cuh")
+    const mmq_args a = {(const char*) p.w, t, (const int*) p.xq, p.ids, tile_spec.get(), (void*) p.dst, GGML_TYPE_F32, p.y_scale,
+                        p.w_cols, p.w_rows, rows_dst, bpr, p.total_rows, p.ld_dst,
+                        p.n, 1, p.tab ? 0 : (int64_t) (p.expert_bytes / type_bytes((int) t)), 0, 0,
+                        1, 1, 0, 0, 0,
+                        ntj, (int) J_best};
+#else
     const mmq_args a = {(const char*) p.w, t, (const int*) p.xq, p.ids, tile_spec.get(), p.dst, p.y_scale,
                         p.w_cols, p.w_rows, rows_dst, bpr, p.total_rows, p.ld_dst,
                         p.n, 1, p.tab ? 0 : (int64_t) (p.expert_bytes / type_bytes((int) t)), 0, 0,
                         1, 1, 0, 0, 0,
                         ntj, (int) J_best};
+#endif
     if (p.tab) {
         if (p.n > kGatherGroupMax) {
             std::fprintf(stderr, "prefill mmq: a pointer table holds at most %d experts (got %d)\n", kGatherGroupMax, p.n);
