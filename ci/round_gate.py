@@ -251,6 +251,23 @@ def ci():
     cws = run([PY, str(HERE / "ci_wiring.py"), "--self-test"])
     if cws.returncode != 0:
         fails.append("ci_wiring.py --self-test: " + (cws.stdout + cws.stderr).strip().replace("\n", " | "))
+    # W1412/P1576: ci_wiring says whether a workflow *would* fire on the pushed branch; it cannot
+    # see GitHub's per-workflow on/off switch (repository settings, not file content -- W1352 found
+    # 5 disabled_manually with 0 runs ever).  The register is ci/WORKFLOW_STATE.tsv: every required
+    # gate expected active, 3 opt-in workflows disabled by the W1412 decision, 2 read-only helpers
+    # active from W1352.  The tree half runs here; the live GitHub state compare is --status on 166.
+    wst = run([PY, str(HERE / "workflow_state.py"), "--repo", str(ROOT)])
+    if wst.returncode != 0:
+        fails.append("workflow_state.py: " + (wst.stdout + wst.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + wst.stdout.strip().splitlines()[-1])
+    wss = run([PY, str(HERE / "workflow_state.py"), "--self-test"])
+    if wss.returncode != 0:
+        fails.append("workflow_state.py --self-test: "
+                     + (wss.stdout + wss.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + wss.stdout.strip().splitlines()[-1])
+    print("  WORKFLOW_STATE: live state check SKIP (needs GitHub API + token; run --status on 166)")
     lc = run([PY, str(HERE / "ledger_check.py"), "--self-test"])
     if lc.returncode != 0:
         fails.append("ledger_check --self-test: " + (lc.stdout + lc.stderr).strip().replace("\n", " | "))
@@ -602,6 +619,14 @@ def status():
         fails.append("ggml_home: " + (gh.stdout + gh.stderr).strip().replace("\n", " | "))
     else:
         print("  " + gh.stdout.strip().splitlines()[-1])
+
+    # W1412/P1576: the live half of ci/WORKFLOW_STATE.tsv -- is each workflow actually switched on
+    # in GitHub right now?  A manually disabled gate looks like a gate with nothing to do.
+    wl = run([PY, str(HERE / "workflow_state.py"), "--repo", _src, "--live"])
+    if wl.returncode != 0:
+        fails.append("workflow_state --live: " + (wl.stdout + wl.stderr).strip().replace("\n", " | ")[-400:])
+    else:
+        print("  " + wl.stdout.strip().splitlines()[-1])
 
     # W1365: the v0.2.30 merge produced a tree that does not compile, and every gate in this file
     # was green when it did -- none of them compiles the engine.  This one does not compile either;

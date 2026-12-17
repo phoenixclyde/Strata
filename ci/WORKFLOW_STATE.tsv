@@ -1,0 +1,25 @@
+# GitHub Actions workflow state register -- what each workflow is expected to be SET TO on GitHub.
+# The file says whether a workflow can fire; this table says whether it is switched on at all.
+# GitHub keeps that in repository settings, not in the tree (W1352: 5 workflows disabled_manually
+# with 0 runs ever).  Checked by ci/workflow_state.py (tree here, live on 166 with --live).
+# Fields: workflow	kind	expected	reason	decided
+workflow	kind	expected	reason	decided
+check.yml	required	active	CI_WIRING required: fast checks (tools/check) must guard every gfx906/mi50 push	W1326
+backends.yml	required	active	CI_WIRING required: CUDA 12.9/13.0 + HIP + SYCL + Metal compile-and-link on every push	W1326
+downstream-gate.yml	required	active	CI_WIRING required: repo gates at the pushed sha; a disabled one leaves pushes ungated	W1326
+gpu-gate.yml	required	active	CI_WIRING required: compiles and runs the engine on the gfx906 box	W1326
+desktop-gate.yml	required	active	CI_WIRING required: cargo check --locked for the desktop app	W1326
+dependency-scan.yml	required	active	CI_WIRING required: OSV scan of every lock file	W1326
+docs.yml	required	active	CI_WIRING required: docs build	W1326
+snapshot.yml	required	active	CI_WIRING required: config snapshot	W1326
+terminal-minimal-server.yml	required	active	CI_WIRING required: the minimal serving runtime	W1326
+terminal-portable-monitor.yml	required	active	CI_WIRING required: the portable monitor client	W1326
+title-area.yml	opt_in	active	W1352 enabled: read-only title check; CONTRIBUTING promises a PR without its area prefix fails on GitHub	W1352
+scripts-test.yml	opt_in	active	W1352 enabled: read-only node tests of .github/scripts (no write scope)	W1352
+intel-runner.yml	opt_in	active	workflow_dispatch only, needs an Intel GPU runner we do not have; upstream file kept byte-identical	W1326
+metal-build.yml	opt_in	active	upstream macOS job; backends.yml already compiles the metal target; active, opt-in (not a push guard)	W1326
+rebase-oracle.yml	opt_in	active	workflow_dispatch only: answers a question, guards no push	W1326
+upstream-watch.yml	opt_in	active	cron + workflow_dispatch: reports upstream movement, guards no push	W1326
+intake.yml	opt_in	disabled_manually	W1412 decision (P1576): upstream intake bot labels/comments/closes issues with a write token; a downstream fork needs no outbound-writing bot -- keep disabled	W1412
+reopen.yml	opt_in	disabled_manually	W1412 decision (P1576): issue_comment bot writes to issues/PRs; upstream PR helper guarding no gate on this fork -- keep disabled	W1412
+docker-images.yml	opt_in	disabled_manually	W1412 decision (P1576): manual image publish pushes to upstream ghcr.io/niko1221 namespace; cannot serve this fork, fires on nothing -- keep disabled	W1412

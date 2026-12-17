@@ -13,8 +13,8 @@ metal-build.yml	-	opt_in	macOS only, and backends.yml already compiles the metal
 intake.yml	-	opt_in	upstream intake, disabled on purpose
 docker-images.yml	-	opt_in	image publishing, disabled on purpose
 reopen.yml	-	opt_in	upstream reopen helper, disabled on purpose
-scripts-test.yml	-	opt_in	scripts only, disabled on purpose
-title-area.yml	-	opt_in	upstream PR helper, disabled on purpose
+scripts-test.yml	-	opt_in	scripts only; read-only; enabled in W1352 (opt_in: guards no push)
+title-area.yml	-	opt_in	read-only title check; enabled in W1352 (opt_in: guards no push)
 terminal-minimal-server.yml	gfx906/mi50	required	the minimal serving runtime
 terminal-portable-monitor.yml	gfx906/mi50	required	the portable monitor client
 upstream-watch.yml	-	opt_in	cron + workflow_dispatch: it reports upstream movement, it does not guard a push
