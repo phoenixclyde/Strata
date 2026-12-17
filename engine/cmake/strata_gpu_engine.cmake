@@ -117,11 +117,17 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   if(STRATA_HAVE_Q4S_BUILD)   # the Qwen4 .strata (Q4S) experts' kernels: the q4_lite shape only (cmake/strata_geometry.cmake)
     target_sources(strata_kernels PRIVATE src/kernels/cuda/q4s_expert.cu)
   endif()
-  if(STRATA_ENABLE_HIP)
+  if(STRATA_ENABLE_HIP OR STRATA_HIP_GFX906)
+    # W1419/P1289: gfx906 builds iq_kernels.cu (which references nvfp4_decode_sm120_*) but did not get
+    # the absent stub; any test target that pulls that archive member failed to link.  The stub defines
+    # available()=false, so nothing SM120 can run; only the missing symbols are supplied.
     target_sources(strata_kernels PRIVATE
-      src/kernels/cuda/nvfp4_decode_sm120_absent.cpp
-      src/kernels/hip/hip_unsloth_wmma.cu
-      src/kernels/hip/hip_unsloth_dp4a.cu)
+      src/kernels/cuda/nvfp4_decode_sm120_absent.cpp)
+    if(STRATA_ENABLE_HIP)
+      target_sources(strata_kernels PRIVATE
+        src/kernels/hip/hip_unsloth_wmma.cu
+        src/kernels/hip/hip_unsloth_dp4a.cu)
+    endif()
   endif()
   if(STRATA_ISA_FLOOR STREQUAL "avx")
     if(MSVC)
@@ -817,6 +823,17 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     if(TARGET hip_prefill_rocblas_gemm)
       set_tests_properties(hip_prefill_rocblas_gemm PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
     endif()
+  endif()
+
+  # W1419/P1289: gfx906 test block (STRATA_HIP_GFX906) for HIP sources that only need strata_prefill + rocBLAS.
+  # The repo-wide hip_* tests live under if(STRATA_ENABLE_HIP) and link strata_hip_runtime, an INTERFACE target
+  # that only hip_backend.cmake defines; gfx906 uses strata_hip_gfx906_toolchain() instead, so none were built.
+  if(STRATA_BUILD_TESTS AND STRATA_HIP_GFX906 AND STRATA_ROCBLAS_AVAILABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/hip/prefill_rocblas_gemm.cpp")
+    add_executable(hip_prefill_rocblas_gemm tests/hip/prefill_rocblas_gemm.cpp)
+    target_include_directories(hip_prefill_rocblas_gemm PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill")
+    target_link_libraries(hip_prefill_rocblas_gemm PRIVATE strata_prefill roc::rocblas roc::hipblas)
+    add_test(NAME hip_prefill_rocblas_gemm COMMAND hip_prefill_rocblas_gemm)
+    set_tests_properties(hip_prefill_rocblas_gemm PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
   endif()
 
   add_executable(dequant_s2_parity src/kernels/dequant_s2_parity.cpp)
