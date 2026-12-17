@@ -34,3 +34,5 @@ ci/hy4_arch_matrix.py	W1374: which capability macros each target really ends up 
 ci/accept_ratchet.py	W1410: the accept-coverage ratchet checked against its own git history (floor never drops, legacy never grows, legacy == closed NO_ACCEPT) (P1589)
 ci/workflow_state.py	W1412: GitHub Actions workflow state register/checker -- required gates must be active, opt-in states match ci/WORKFLOW_STATE.tsv (P1576)
 ci/WORKFLOW_STATE.tsv	W1412: the state register itself (16 active / 3 disabled_manually expected), same reason ci/GATE_FILES.tsv is hashed
+ci/rounds_audit.py	W1414: four-report heading geometry and the drift baseline check (--baseline fails on new/stale drift) -- P1580 closing sub-item
+ci/ROUNDS_DRIFT_BASELINE.tsv	W1414: the drift baseline itself (13 known in-conversation drift minutes before W1409, 0 new), same reason the gate's registers are hashed

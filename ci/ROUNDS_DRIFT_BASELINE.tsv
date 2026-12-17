@@ -1,0 +1,22 @@
+# W1414: drift baseline for `ci/rounds_audit.py --baseline` (P1580 remaining sub-item: drift must not grow).
+# Known in-conversation drift minutes on the host session records as of 2026-12-18:
+# 13 entries, all before W1409 (8 on 2026-11-14, 3 on 2026-11-28, 2 real drifts on 2026-12-07).
+# Checker is read-only; refresh only with the host writer albus/w1414/record_drift_baseline.py.
+key	value
+date	2026-12-18
+substantive	1056
+four	525
+drift	13
+known	2026-11-14 01:03
+known	2026-11-14 02:09
+known	2026-11-14 03:46
+known	2026-11-14 04:24
+known	2026-11-14 04:49
+known	2026-11-14 05:03
+known	2026-11-14 05:22
+known	2026-11-14 05:24
+known	2026-11-28 18:44
+known	2026-11-28 18:53
+known	2026-11-28 19:47
+known	2026-12-07 20:15
+known	2026-12-07 20:22

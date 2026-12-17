@@ -30,8 +30,16 @@ is measured, not assumed: on this host's records (2026-12-17) literal 383/1052 (
 December 93/132 (70%) vs 130/132 (98.5%), the remaining two being the real 2026-12-07 non-report answers (Actions
 disabled debugging).  The self-test pins both a variant heading style and a prose-only claim.
 
+W1414: the other half of P1580 -- "drift does not grow".  W1409 fixed which replies count as drift; nothing yet
+recorded what the drift was, so a new drifting round would just be a bigger number in a prose report.  The
+baseline `ci/ROUNDS_DRIFT_BASELINE.tsv` lists the known drift minutes (13 as of 2026-12-18: 8 on 2026-11-14,
+3 on 2026-11-28, the 2 real 2026-12-07 drifts).  `--baseline FILE` fails on any drift entry not listed and on a
+listed entry that went missing (stale baseline), and fails if the records shrank.  The checker is read-only;
+the writer is `albus/w1414/record_drift_baseline.py` on the host.
+
 Usage
   python3 ci/rounds_audit.py --sessions DIR [--ledger deploy/PROGRESS.tsv] [--chars 1500]
+                             [--baseline ci/ROUNDS_DRIFT_BASELINE.tsv]
   python3 ci/rounds_audit.py --self-test
 """
 import argparse
@@ -144,6 +152,50 @@ def audit(sessions, ledger, chars):
     return months, claim_no_table, drift, len(prompts), dup
 
 
+def load_baseline(path):
+    """The recorded drift baseline: key/value TSV, one `known` row per drift minute (W1414)."""
+    b = {"known": [], "drift": None, "substantive": None}
+    with io.open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.rstrip("\n").rstrip("\r")
+            if not line.strip() or line.lstrip("\ufeff").startswith("#") or line == "key\tvalue":
+                continue
+            k, _, v = line.partition("\t")
+            if k == "known":
+                b["known"].append(v)
+            elif k == "drift":
+                b["drift"] = int(v)
+            elif k == "substantive":
+                b["substantive"] = int(v)
+            elif k not in ("date", "four"):
+                raise ValueError("unknown baseline key %r" % k)
+    if b["drift"] is None:
+        raise ValueError("baseline has no drift count")
+    if b["drift"] != len(b["known"]):
+        raise ValueError("baseline drift=%d but %d known rows" % (b["drift"], len(b["known"])))
+    return b
+
+
+def drift_verdict(drift, substantive, baseline):
+    """(ok, line) comparing the measured drift list against the recorded baseline, read-only."""
+    known = list(baseline["known"])
+    seen = [d[0] for d in drift]
+    new = [d for d in drift if d[0] not in known]
+    stale = [k for k in known if k not in seen]
+    fails = []
+    if new:
+        fails.append("new drift: " + "; ".join("%s len=%d | %s" % (d[0], d[1], d[2][:60]) for d in new))
+    if stale:
+        fails.append("stale baseline: listed drift gone: " + ", ".join(stale))
+    if len(drift) != baseline["drift"]:
+        fails.append("drift count %d != baseline %d" % (len(drift), baseline["drift"]))
+    if baseline["substantive"] is not None and substantive < baseline["substantive"]:
+        fails.append("session records shrank: substantive %d < baseline %d" % (substantive, baseline["substantive"]))
+    if fails:
+        return False, "ROUNDS_DRIFT: FAIL (" + "; ".join(fails) + ")"
+    return True, "ROUNDS_DRIFT: PASS (%d known drift entries, 0 new; substantive %d)" % (len(drift), substantive)
+
+
 def self_test():
     """A fixture with the three shapes the real records have: an injection, a duplicated prompt, epoch ms."""
     import tempfile
@@ -170,6 +222,24 @@ def self_test():
             rec("user", "<user_query>再换一件事做</user_query>", 2_000_000_006_000)
             rec("assistant", good_v, 2_000_000_007_000)
         months, cnt, drift, np, dup = audit(tmp, "no-such-ledger.tsv", 1500)
+        # W1414: the drift baseline -- exact list passes; an unknown drift minute fails; a listed minute that
+        # disappeared fails (stale); fewer substantive replies than recorded fails (records cannot shrink).
+        tot = sum(v[0] for v in months.values())
+        bl = os.path.join(tmp, "baseline.tsv")
+        def write_base(known, substantive, label):
+            with io.open(bl, "w", encoding="utf-8", newline="") as f:
+                f.write("# fixture\nkey\tvalue\ndate\t2026-12-18\nsubstantive\t%d\ndrift\t%d\n" % (substantive, len(known)))
+                for k in known:
+                    f.write("known\t%s\n" % k)
+        write_base([drift[0][0]], tot, "ok")
+        ok1, m1 = drift_verdict(drift, tot, load_baseline(bl))
+        write_base(["2000-01-01 00:00"], tot, "new")
+        ok2, m2 = drift_verdict(drift, tot, load_baseline(bl))
+        write_base([drift[0][0]], tot, "old")
+        b = load_baseline(bl); b["known"].append("2026-12-07 20:15")
+        ok3, m3 = drift_verdict(drift, tot, b)
+        write_base([drift[0][0]], tot + 1, "shrunk")
+        ok4, m4 = drift_verdict(drift, tot, load_baseline(bl))
         checks = [
             ("noise record is not a prompt", np == 4, np),
             ("duplicate prompt merged", dup == 1, dup),
@@ -178,6 +248,10 @@ def self_test():
              not four("## 一、生产\n## 二、主线\n## 三、本次落生产\n" + "x" * 1600), "three parts"),
             ("the drift is counted apart from the filed one",
              cnt["in-conversation drift"] == 1 and cnt["filed to reply.md"] == 1, dict(cnt)),
+            ("drift baseline matching passes", ok1 and "PASS" in m1, m1),
+            ("an unlisted drift minute fails", (not ok2) and "new drift" in m2, m2),
+            ("a listed minute that disappeared fails", (not ok3) and "stale baseline" in m3, m3),
+            ("fewer substantive replies than baseline fails", (not ok4) and "shrank" in m4, m4),
         ]
         for name, cond, got in checks:
             print("  %-46s %s (%s)" % (name, "ok" if cond else "FAIL", got))
@@ -191,6 +265,7 @@ def main():
     ap.add_argument("--sessions", help="the host's project directory holding *.jsonl session records")
     ap.add_argument("--ledger", default=os.path.join("deploy", "PROGRESS.tsv"))
     ap.add_argument("--chars", type=int, default=1500, help="what counts as a substantive reply")
+    ap.add_argument("--baseline", help="W1414: recorded drift baseline (ci/ROUNDS_DRIFT_BASELINE.tsv); fails on new drift")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
@@ -220,6 +295,16 @@ def main():
                     miss[w] += 1
     print("ledger floor W%d; rounds named in replies with no ledger row: %s"
           % (floor, ", ".join("W" + w for w in sorted(miss)) or "none"))
+    if a.baseline:
+        try:
+            base = load_baseline(a.baseline)
+        except (OSError, ValueError) as e:
+            print("ROUNDS_DRIFT: FAIL (cannot read baseline %s: %s)" % (a.baseline, e))
+            return 2
+        ok, line = drift_verdict(drift, tot, base)
+        print(line)
+        if not ok:
+            return 1
     return 0
 
 
