@@ -91,11 +91,11 @@ jobs:
       - name: llama.cpp at the pin (the ggml-cuda sources the prompt kernels compile against)
         # engine/third_party/strata-ggml is the CPU/test pin (b11062) and carries no ggml-cuda, so a CUDA/HIP
         # configure stops at cmake/strata_ggml.cmake:85 asking for -DSTRATA_GGML_DIR. The tree is the one the
-        # shipped engine was built from: ci/lcpp_picks/PIN.toml role=build_pin, b13085 = aa16847d.
+        # shipped engine was built from: ci/lcpp_picks/PIN.toml role=build_pin, b13467 = ef5421c5.
         run: |
           git init -q "$RUNNER_TEMP/llama.cpp"
           git -C "$RUNNER_TEMP/llama.cpp" remote add origin https://github.com/ggml-org/llama.cpp
-          git -C "$RUNNER_TEMP/llama.cpp" fetch -q --depth 1 origin aa16847d7c49c1094d076dc8e1cdd2413b485a98
+          git -C "$RUNNER_TEMP/llama.cpp" fetch -q --depth 1 origin ef5421c58de4dc8a16d43b920701f5e83589621c
           git -C "$RUNNER_TEMP/llama.cpp" checkout -q FETCH_HEAD
           test -f "$RUNNER_TEMP/llama.cpp/ggml/src/ggml-cuda/mmq.cuh" && echo "ggml-cuda present"
       - name: Configure (preset cuda-compile)
@@ -131,11 +131,11 @@ jobs:
       - name: llama.cpp at the pin (the ggml-cuda sources the prompt kernels compile against)
         # engine/third_party/strata-ggml is the CPU/test pin (b11062) and carries no ggml-cuda, so a CUDA/HIP
         # configure stops at cmake/strata_ggml.cmake:85 asking for -DSTRATA_GGML_DIR. The tree is the one the
-        # shipped engine was built from: ci/lcpp_picks/PIN.toml role=build_pin, b13085 = aa16847d.
+        # shipped engine was built from: ci/lcpp_picks/PIN.toml role=build_pin, b13467 = ef5421c5.
         run: |
           git init -q "$RUNNER_TEMP/llama.cpp"
           git -C "$RUNNER_TEMP/llama.cpp" remote add origin https://github.com/ggml-org/llama.cpp
-          git -C "$RUNNER_TEMP/llama.cpp" fetch -q --depth 1 origin aa16847d7c49c1094d076dc8e1cdd2413b485a98
+          git -C "$RUNNER_TEMP/llama.cpp" fetch -q --depth 1 origin ef5421c58de4dc8a16d43b920701f5e83589621c
           git -C "$RUNNER_TEMP/llama.cpp" checkout -q FETCH_HEAD
           test -f "$RUNNER_TEMP/llama.cpp/ggml/src/ggml-cuda/mmq.cuh" && echo "ggml-cuda present"
       - name: Configure (preset hip-compile)
