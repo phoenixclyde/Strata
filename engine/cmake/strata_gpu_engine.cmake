@@ -835,6 +835,15 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME hip_prefill_rocblas_gemm COMMAND hip_prefill_rocblas_gemm)
     set_tests_properties(hip_prefill_rocblas_gemm PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
   endif()
+  # W1420/P1289: host-side ExpertCache staging test (tests/hip/expert_cache_staging.cpp) on gfx906.
+  # It needs no WMMA / hipBLASLt: it links only strata_engine, whose ExpertCache is the same HIP VMM arena
+  # the production engine uses.  Guarded by STRATA_BUILD_TESTS so production flags keep the same link inputs.
+  if(STRATA_BUILD_TESTS AND STRATA_HIP_GFX906 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/hip/expert_cache_staging.cpp")
+    add_executable(hip_expert_cache_staging tests/hip/expert_cache_staging.cpp)
+    target_link_libraries(hip_expert_cache_staging PRIVATE strata_engine)
+    add_test(NAME hip_expert_cache_staging COMMAND hip_expert_cache_staging)
+    set_tests_properties(hip_expert_cache_staging PROPERTIES TIMEOUT 120)
+  endif()
 
   add_executable(dequant_s2_parity src/kernels/dequant_s2_parity.cpp)
   # The tests are HOST C++ files that call cudaMalloc/cudaMemcpy themselves, so they need the toolkit headers
