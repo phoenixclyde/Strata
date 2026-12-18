@@ -911,6 +911,34 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       add_test(NAME hip_qsa_nr_parity COMMAND hip_qsa_nr_parity)
       set_tests_properties(hip_qsa_nr_parity PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
     endif()
+    # W1427/P1289: third gfx906 test batch (prefill host/HIP parity tests; probe-built + run on MI50):
+    # gemm_dequant_side_parity  STRATA_DEQUANT_SIDE Gemm::native side-stream dequant vs serial, bitwise, 8 weights x
+    #                           busy 0/20000, Q4_K/Q6_K/Q5_K, sliced + non-sliced shapes (MI50: all 16 rows bitwise equal);
+    # lm_kernels_parity         layer-major prompt kernels moe_shared_init (T=1/512/2049, worst rel 5.89e-07) and
+    #                           moe_scatter_add (512/4096/8192/300 tokens, 0 values differ vs host + second launch);
+    # gemm_bf16_parity          Gemm::bf16 vs hipBLAS/cuBLAS BF16 product on 7 prompt-path shapes (MI50: worst |diff| 0).
+    # Guarded by STRATA_BUILD_TESTS + STRATA_HIP_GFX906 so production flags keep the same link inputs.
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill/gemm_dequant_side_parity.cu")
+      add_executable(hip_gemm_dequant_side_parity src/prefill/gemm_dequant_side_parity.cu)
+      target_include_directories(hip_gemm_dequant_side_parity PRIVATE ${_strata_gpu_include_directories})
+      target_link_libraries(hip_gemm_dequant_side_parity PRIVATE strata_prefill ${_strata_gpu_runtime_target})
+      add_test(NAME hip_gemm_dequant_side_parity COMMAND hip_gemm_dequant_side_parity)
+      set_tests_properties(hip_gemm_dequant_side_parity PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+    endif()
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill/lm_kernels_parity.cu")
+      add_executable(hip_lm_kernels_parity src/prefill/lm_kernels_parity.cu)
+      target_include_directories(hip_lm_kernels_parity PRIVATE ${_strata_gpu_include_directories})
+      target_link_libraries(hip_lm_kernels_parity PRIVATE strata_prefill ${_strata_gpu_runtime_target})
+      add_test(NAME hip_lm_kernels_parity COMMAND hip_lm_kernels_parity)
+      set_tests_properties(hip_lm_kernels_parity PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+    endif()
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/prefill/gemm_bf16_parity.cu")
+      add_executable(hip_gemm_bf16_parity src/prefill/gemm_bf16_parity.cu)
+      target_include_directories(hip_gemm_bf16_parity PRIVATE ${_strata_gpu_include_directories})
+      target_link_libraries(hip_gemm_bf16_parity PRIVATE strata_prefill ${_strata_gpu_runtime_target} ${_strata_gpu_blas_target})
+      add_test(NAME hip_gemm_bf16_parity COMMAND hip_gemm_bf16_parity)
+      set_tests_properties(hip_gemm_bf16_parity PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+    endif()
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/flag_order_test.cu")
       add_executable(hip_flag_order_test tests/core/flag_order_test.cu)
       target_include_directories(hip_flag_order_test PRIVATE ${_strata_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/include)
