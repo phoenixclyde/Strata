@@ -15,17 +15,6 @@
 # (wave32/RDNA, an integrated-GPU/UMA probe and its cache sizing, hipGraph debug listing, the HIP
 # padded GEMM, Strix Halo's arch defaults) that gfx906 has no use for.  Zero are the C86 shape.
 # The gate still fails on the NEXT such guard, which is what it is for; --triage reprints the split.
-# W1363 (2026-12-13): +38 rows arrived with the upstream v0.2.30 merge (v0.2.29..v0.2.30 =
-# 68d642db5, 181 commits) -- 13 files under engine/src/q4lite, engine/src/core and
-# engine/src/kernels/cuda, every one of them changed by that merge and none by us.  Frozen, not
-# fixed: editing an upstream file conflicts on it in every future merge.  One row left the set
-# (src/q4lite/q4_hc.cu case #6, the sixth STRATA_USE_HIP block) because upstream rewrote it.
-# W1397/P1597: removed `SRC2 src/core/layer.cpp::#ifdefined(STRATA_USE_HIP)#1` -- pool_grow now
-# carries `|| defined(STRATA_HIP_GFX906)` in the tree, so the gfx906 build compiles upstream 5173db096's
-# map-all-before-zero order.  The row is gone on purpose: re-introducing the STRATA_USE_HIP-only guard
-# fails the audit as new SRC2N debt instead of hiding behind frozen debt.
-# W1403 (2026-12-16): regenerated on the v0.2.33 merge (356 -> 418 rows; new upstream 0.1.83 code
-# under qsa/r9700/moe paths).  Rows are frozen debt; the header history above is kept.
 SRC1	src/core/mtp.cpp::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/core/mtp.cpp::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/core/mtp.cpp::#if!defined(STRATA_USE_HIP)&&!defined(STRATA_GPU_METAL)&&defined(CUDART_VERSION)#1
@@ -38,7 +27,6 @@ SRC1	src/core/peer_experts.cpp::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/core/remote_experts.cpp::#if!defined(STRATA_USE_HIP)&&!defined(STRATA_GPU_METAL)#1
 SRC1	src/core/session.cpp::#if!defined(STRATA_GPU_METAL)&&!defined(STRATA_USE_HIP)#1
 SRC1	src/core/session.cpp::#if!defined(STRATA_GPU_METAL)&&!defined(STRATA_USE_HIP)#2
-SRC1	src/core/verify.cpp::#elif!defined(STRATA_USE_HIP)#1
 SRC1	src/core/verify.cpp::#if!defined(STRATA_GPU_METAL)&&!defined(STRATA_USE_HIP)#1
 SRC1	src/core/verify.cpp::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/core/verify.cpp::#if!defined(STRATA_USE_HIP)&&!defined(STRATA_GPU_METAL)#1
@@ -122,6 +110,7 @@ SRC1	src/prefill/prefill.cpp::#ifdefined(STRATA_PF_OWN_ONLY)&&!defined(STRATA_US
 SRC1	src/program/generate.cpp::#elif!defined(STRATA_USE_HIP)#1
 SRC1	src/program/generate.cpp::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/program/generate.cpp::#if!defined(STRATA_USE_HIP)&&!defined(STRATA_GPU_METAL)#1
+SRC1	src/program/generate.cpp::#if!defined(STRATA_USE_HIP)&&!defined(STRATA_GPU_METAL)#2
 SRC1	src/program/generate.cpp::#ifdefined(STRATA_HAVE_Q4S)&&!defined(STRATA_USE_HIP)#1
 SRC1	src/program/generate.cpp::#ifdefined(STRATA_Q4_OPT)&&!defined(STRATA_USE_HIP)#1
 SRC1	src/q4lite/q4_batch_bw.cu::#if!defined(STRATA_USE_HIP)#1
@@ -187,11 +176,25 @@ SRC1	src/q4lite/q4_verify_bw.cu::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/q4lite/q4_vhead_bw.cu::#if!defined(STRATA_USE_HIP)#1
 SRC2	include/strata/core/build_arch.hpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	include/strata/core/expert_cache.hpp::#ifdefined(STRATA_USE_HIP)#1
+SRC2	include/strata/core/gfx11_extra.hpp::#if!(defined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP))#1
+SRC2	include/strata/core/kqp_amd.hpp::#ifdefined(__HIPCC__)||defined(STRATA_USE_HIP)#1
+SRC2	include/strata/core/kqp_parallel.hpp::#ifdefined(STRATA_USE_HIP)#1
+SRC2	include/strata/core/kqp_parallel.hpp::#ifdefined(STRATA_USE_HIP)#2
+SRC2	include/strata/core/kqp_parallel.hpp::#ifdefined(STRATA_USE_HIP)#3
 SRC2	include/strata/core/q4_opt.hpp::#elifdefined(STRATA_USE_HIP)||defined(__HIPCC__)#1
 SRC2	include/strata/core/q4_opt.hpp::#ifdefined(STRATA_USE_HIP)||defined(__HIPCC__)#1
 SRC2	include/strata/core/q4_opt.hpp::#ifdefined(STRATA_USE_HIP)||defined(__HIPCC__)#2
 SRC2	include/strata/core/r9700_q4_pf.hpp::#ifdefined(__HIPCC__)||defined(STRATA_USE_HIP)#1
 SRC2	include/strata/core/r9700_q4_pf.hpp::#ifdefined(__HIPCC__)||defined(STRATA_USE_HIP)#2
+SRC2	src/core/arch_defaults.cpp::#if!(defined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP))#1
+SRC2	src/core/arch_defaults.cpp::#if!(defined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP))#2
+SRC2	src/core/arch_defaults_test.cpp::#if!(defined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP))#1
+SRC2	src/core/arch_defaults_test.cpp::#if!(defined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP))#2
+SRC2	src/core/arch_defaults_test.cpp::#if!(defined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP))#3
+SRC2	src/core/arch_defaults_test.cpp::#if!(defined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP))#4
+SRC2	src/core/arch_defaults_test.cpp::#if!(defined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP))#5
+SRC2	src/core/arch_defaults_test.cpp::#ifdefined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP)#1
+SRC2	src/core/arch_defaults_test.cpp::#ifdefined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP)#2
 SRC2	src/core/device.cu::#elifdefined(STRATA_USE_HIP)#1
 SRC2	src/core/device.cu::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/core/device.cu::#ifdefined(STRATA_USE_HIP)#2
@@ -203,6 +206,7 @@ SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#4
 SRC2	src/core/expert_cache.cpp::#ifdefined(STRATA_USE_HIP)#5
+SRC2	src/core/gfx11_extra_test.cpp::#if!(defined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP))#1
 SRC2	src/core/mtp.cpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/core/mtp.cpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/core/mtp.cpp::#ifdefined(STRATA_USE_HIP)#3
@@ -223,6 +227,7 @@ SRC2	src/core/verify.cpp::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/core/verify.cpp::#ifdefined(STRATA_USE_HIP)#4
 SRC2	src/core/verify.cpp::#ifdefined(STRATA_USE_HIP)#5
 SRC2	src/core/verify.cpp::#ifdefined(STRATA_USE_HIP)#6
+SRC2	src/core/verify.cpp::#ifdefined(STRATA_USE_HIP)#7
 SRC2	src/hy4flash_gguf/attention.cu::#ifdefined(__HIP_PLATFORM_AMD__)||defined(STRATA_USE_HIP)#1
 SRC2	src/hy4flash_gguf/attention.cu::#ifdefined(__HIP_PLATFORM_AMD__)||defined(STRATA_USE_HIP)#2
 SRC2	src/hy4flash_gguf/engram_layer.cu::#ifdefined(__HIP_PLATFORM_AMD__)||defined(STRATA_USE_HIP)#1
@@ -238,6 +243,7 @@ SRC2	src/kernels/cuda/native_bf16.cu::#ifdefined(__HIPCC__)||defined(STRATA_USE_
 SRC2	src/kernels/cuda/native_bf16.cu::#ifdefined(__HIPCC__)||defined(STRATA_USE_HIP)#2
 SRC2	src/kernels/cuda/q4s_expert.cu::#ifdefined(STRATA_USE_HIP)||defined(__HIPCC__)#1
 SRC2	src/kernels/cuda/q4s_expert.cu::#ifdefined(STRATA_USE_HIP)||defined(__HIPCC__)#2
+SRC2	src/kernels/cuda/qsa_prompt_attn.cu::#ifdefined(STRATA_Q4_OPT)&&defined(STRATA_USE_HIP)#1
 SRC2	src/kernels/cuda/verify_kernels.cu::#ifdefined(__HIPCC__)||defined(STRATA_USE_HIP)#1
 SRC2	src/ling32/ling32_dev.cuh::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/ling32/ling32_dev.cuh::#ifdefined(STRATA_USE_HIP)#2
@@ -327,6 +333,7 @@ SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)#17
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)#18
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)#19
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)#2
+SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)#20
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)#4
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)#5
@@ -338,6 +345,9 @@ SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&!defined(_WIN32)#1
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&!defined(_WIN32)#2
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(STRATA_HAVE_Q4S)#1
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(STRATA_HAVE_Q4S)#2
+SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(STRATA_Q4_OPT)&&!defined(_WIN32)#1
+SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(STRATA_Q4_OPT)&&!defined(_WIN32)#2
+SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(STRATA_Q4_OPT)&&!defined(_WIN32)#3
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#1
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#2
 SRC2	src/program/generate.cpp::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#3

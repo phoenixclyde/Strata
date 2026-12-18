@@ -65,6 +65,11 @@ macro(strata_hip_pf_own)
     target_include_directories(strata_pf_own PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml" "${CMAKE_CURRENT_SOURCE_DIR}/third_party/strata-ggml/ggml/src"
       "${_strata_gg}/include" "${_strata_gg}/src" "${_strata_gg}/src/ggml-cuda" "${STRATA_HIP_COMPAT_INCLUDE_DIR}" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
+    # PP890: the fused prompt kernels' gfx1150 sections (moe_fused_iq.cu) were never compiled: the define reached strata_prefill through strata_hip_runtime but not this
+    # library.  A build without gfx1150 in its list compiles the same translation units as before.
+    if("gfx1150" IN_LIST STRATA_HIP_ARCH_LIST)
+      target_compile_definitions(strata_pf_own PRIVATE STRATA_HIP_GFX1150=1)
+    endif()
     target_link_libraries(strata_pf_own PUBLIC strata_quant hip::host roc::hipblas)
     # W1329/P1509: the A1b MMQ bridge (r63, c15345ce1) was wired into cuda.cmake only -- the 13
     # a1b_inst TUs that instantiate mul_mat_q_case, a1b_quantize.cu's quantize_mmq_q8_1_cuda, and
@@ -133,6 +138,9 @@ macro(strata_hip_prompt_tests)
     add_test(NAME hip_prefill_expert_paths_bench COMMAND hip_prefill_expert_paths_bench --quick)
     set_tests_properties(hip_prefill_expert_paths_bench PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     list(APPEND _strata_hip_tests hip_prefill_expert_paths_bench)
+    add_executable(hip_kqp_wmma_exact_test tests/cuda/hip_kqp_wmma_exact_test.cpp)
+    target_link_libraries(hip_kqp_wmma_exact_test PRIVATE strata_kernels strata_hip_runtime)
+    list(APPEND _strata_hip_tests hip_kqp_wmma_exact_test)
     # the hyper-connection read's fused up projection + mix (gr_upmix, STRATA_HC_UPMIX) on gfx11: BF16 images against the default pair, and the FP16 prompt
     # path's FP16 images (STRATA_HIP_PROMPT_F16=1) against the FP64 reference; exit 77 off gfx11 / without a card
     set_source_files_properties(src/prefill/gr_upmix_parity.cu PROPERTIES LANGUAGE HIP INCLUDE_DIRECTORIES "${STRATA_HIP_COMPAT_INCLUDE_DIR}")
