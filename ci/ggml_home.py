@@ -27,8 +27,9 @@ unreferenced copy of ggml-cuda and ggml-cuda-tq, 1768 commits behind the tree th
 gone; G4 now fails if they come back.
 
 Usage:
-  python ci/ggml_home.py --build /home/albus/w1303/build_13032 \
-      --engine /home/albus/strata166/data/bin/strata-0.1.75.2-w1303-c4dfbecd [--json]
+  python ci/ggml_home.py --build /home/albus/w1425/out/b \
+      --ggml-host /home/albus/w1425/ggml13467 \
+      --engine /home/albus/strata166/data/bin/strata-0.1.84-w1425-1867b32f [--json]
 Exit 0 = PASS, 1 = FAIL.  Run it on 166 (it reads paths that exist there).
 """
 import argparse
@@ -168,7 +169,7 @@ def engine_symbols(engine):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=os.environ.get("STRATA_REPO", "/home/albus/strata166/pr/strata-fork"))
-    ap.add_argument("--build", default="/home/albus/w1303/build_13032")
+    ap.add_argument("--build", default="/home/albus/w1425/out/b")
     ap.add_argument("--engine", default="")
     # The cache records the path *inside the build container* (/ggml), which does not exist on the
     # host.  W1320: without this mapping the gate reports "not a git tree" and the one thing it

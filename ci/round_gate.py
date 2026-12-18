@@ -540,6 +540,63 @@ def ci():
     return fails
 
 
+def ggml_probe_args():
+    """W1425c: (build dir, ggml host tree, production engine) for ggml_home, from the deploy pointer.
+
+    W1323 had to move these defaults from w1303 to w1322 when production moved; W1425 moved
+    production to w1425 and they were stale again (ggml_home checked the old b13085 tree and
+    failed G1 with 94863d4d != 116860e7).  Read them from deploy/CANDIDATE_POINTER.tsv (the same
+    pointer deploy.sh and gate.py prov/2 use) and the matching REBUILD_RECIPE.tsv row instead of
+    pinning a round's scratch path; env overrides still come first.
+    """
+    build = os.environ.get("STRATA_GGML_BUILD", "")
+    host = os.environ.get("STRATA_GGML_HOST", "")
+    engine = os.environ.get("STRATA_PROD_ENGINE", "")
+    ptr = os.environ.get("DEPLOY_POINTER", "")
+    if not ptr:
+        d = HERE
+        for _ in range(5):
+            cand = d / "deploy" / "CANDIDATE_POINTER.tsv"
+            if cand.is_file():
+                ptr = str(cand)
+                break
+            if d.parent == d:
+                break
+            d = d.parent
+    if not ptr and os.path.isfile("/home/albus/strata166/deploy/CANDIDATE_POINTER.tsv"):
+        ptr = "/home/albus/strata166/deploy/CANDIDATE_POINTER.tsv"
+    fields = {}
+    has_ptr = bool(ptr) and os.path.isfile(ptr)
+    if has_ptr:
+        for line in pathlib.Path(ptr).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+            if "\t" in line and line.strip() and not line.lstrip().startswith("#"):
+                k, v = line.split("\t", 1)
+                fields[k.strip()] = v.strip()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(ptr))) if has_ptr else ""
+    if not build:
+        build = fields.get("build_dir") or "/home/albus/w1425/out/b"
+    if not engine:
+        if fields.get("path") and root:
+            engine = os.path.join(root, fields["path"].lstrip("/"))
+        elif fields.get("exe") and root:
+            engine = os.path.join(root, "data", "bin", fields["exe"])
+        else:
+            engine = "/home/albus/strata166/data/bin/strata-0.1.84-w1425-1867b32f"
+    if not host and has_ptr:
+        rec = os.path.join(os.path.dirname(ptr), "REBUILD_RECIPE.tsv")
+        if os.path.isfile(rec):
+            exe = fields.get("exe", "")
+            for line in pathlib.Path(rec).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                if exe and line.split("\t", 1)[0] == exe and "/ggml=" in line:
+                    host = line.split("/ggml=", 1)[1].split()[0]
+                    break
+    if not host and not has_ptr:
+        host = "/home/albus/w1425/ggml13467"
+    return build, host, engine
+
+
 def status():
     fails = ci()
     # A gate that exists but is never called is the exact bug this file fixes.
@@ -608,13 +665,14 @@ def status():
     # (which holds deploy/ + albus/) only ever enters as an extra ROOT for ref resolution.  Using
     # STRATA_LEDGER_REPO for both made ggml_home read a PIN.toml that does not exist (three FAILs, all
     # for the wrong reason) and made ledger_check crash in C1 -- caught by the second --status run.
+    # W1425c: W1323 taught this block the same lesson once (w1303 -> w1322); the three paths now
+    # come from deploy/CANDIDATE_POINTER.tsv + REBUILD_RECIPE.tsv, so an upgrade does not leave the
+    # gate checking the previous engine's tree.
     _src = os.environ.get("STRATA_REPO") or str(ROOT)
     _ledger_root = os.environ.get("STRATA_LEDGER_REPO", "")
+    _gb, _gh, _ge = ggml_probe_args()
     gh = run([PY, str(HERE / "ggml_home.py"), "--repo", _src,
-              "--build", os.environ.get("STRATA_GGML_BUILD", "/home/albus/w1322/build_13085"),
-              "--ggml-host", os.environ.get("STRATA_GGML_HOST", "/home/albus/w1322/ggml13085"),
-              "--engine", os.environ.get("STRATA_PROD_ENGINE",
-                                         "/home/albus/strata166/data/bin/strata-0.1.77-w1322-1eecfa29")])
+              "--build", _gb, "--ggml-host", _gh, "--engine", _ge])
     if gh.returncode != 0:
         fails.append("ggml_home: " + (gh.stdout + gh.stderr).strip().replace("\n", " | "))
     else:
