@@ -38,16 +38,16 @@ note = "INERT is a performance verdict, not \"unused\": K10 carries it (J_best /
 
 [[pin]]
 role = "build_pin"
-sha = "8f3abefc738d5bd2a69160ec861281716094ece5"
-alias = "b13516"
-where = "W1428 adoption (2026-12-19): host ggml checkout passed as -DSTRATA_GGML_DIR=/ggml. Exact b13516 tree at /home/albus/w1428/ggml13516 (tree a0ba9dc28007d7ae05ca96af70e64f96514e62ed, 5288 files; assembled from the verified b13467 tree + 242 GitHub-API blobs: 11 added, 231 changed, 4 deleted, every blob sha1 checked; git write-tree equals the b13516 commit tree). The image does not carry the tree: the image tag segment -b13516-101 is the record. /home/albus/w1425/ggml13467 (b13467) stays on disk for rollback."
+sha = "67c5ad3dd50d1d26d3bf642fe6389d1bf594704a"
+alias = "b13518"
+where = "W1428d adoption (2026-12-19): host ggml checkout passed as -DSTRATA_GGML_DIR=/ggml. Exact b13518 tree at /home/albus/w1428/ggml13518 (tree 1402a042a39f4597b108a2374db8bb653328aacf, 5288 files; assembled from the verified b13516 tree + 2 commits / 9 changed blobs, none under ggml/ (ggml subtree byte-identical), every blob sha1 checked; git write-tree equals the b13518 commit tree). The image does not carry the tree: the image tag segment -b13518-101 is the record."
 status = "ADOPTED"
 k10_production = true
-tree = "a0ba9dc28007d7ae05ca96af70e64f96514e62ed"
-tree_manifest_sha256 = "c6aadfe570ef385ba3b619e0f1a25f3bda913b13e4ab82fc2de227977261f4a4"
-tree_manifest = "W1428: the b13516 commit listing (5288 files, `<blob sha>\t<path>`) hashed with sha256; the tree OID a0ba9dc... was computed from the bytes of /home/albus/w1428/ggml13516 and equalled b13516's git tree (evidence albus/w1428/). Regenerate with `ci/ggml_identity.py --repo <llama.cpp clone> --commit 8f3abefc... --write <tsv>`."
+tree = "1402a042a39f4597b108a2374db8bb653328aacf"
+tree_manifest_sha256 = "612dd62eb0e6e685d06209980f91360ae1b867f46e8aa38e435d56f2052a0450"
+tree_manifest = "W1428d: the b13518 commit listing (5288 files, `<blob sha>\t<path>`) hashed with sha256; the tree OID 1402a042... was computed from the bytes of /home/albus/w1428/ggml13518 and equalled b13518's git tree (evidence albus/w1428/). Regenerate with `ci/ggml_identity.py --repo <llama.cpp clone> --commit 67c5ad3d... --write <tsv>`."
 tree_recipe = "git rev-parse HEAD^{tree}; W1319 retired the md5-of-md5s recipe. Verified on the reconstructed tree from bytes alone (blob=sha1(\"blob <n>\\0\"+data), git entry order)."
-note = "W1428 (2026-12-19): build_pin b13467 -> b13516 (sha 8f3abefc, tree a0ba9dc), the latest llama.cpp tag, adopted together with the v0.2.35 / engine 0.1.85 production upgrade. b13467..b13516 changes 246 paths (11 added / 4 deleted / 231 changed; ggml 72 changed + 4 added, 0 deleted), 5281 -> 5288 files. Numeric (D4) and speed (D3) evidence is recorded in the W1428 report and ENGINE_BUILD_EVIDENCE (see albus/w1428/). Rollback tree b13467 remains at /home/albus/w1425/ggml13467. | W1425: was adopted as build_pin (b13085 -> b13467) with v0.2.34 / engine 0.1.84."
+note = "W1428d (2026-12-19): build_pin b13516 -> b13518 (sha 67c5ad3d, tree 1402a042), the latest llama.cpp tag at 2026-12-19T15:50Z. b13516->b13518 is 2 commits / 9 files, none under ggml/ (src/llama-arch.cpp +1, src/llama-context.cpp +2/-1, src/llama-graph.cpp +2/-1, src/llama-graph.h +1, src/llama-memory-recurrent.cpp +12/-7, src/models/delta-net-base.cpp +10/-5, tests/test-llama-archs.cpp +2/-1, tools/server/server-models.cpp +5/-5, tools/server/server-service.cpp +2/-2; b13517 = server: drop u8path(), b13518 = models: enable NemoChonk recurrent rollback (#35206)). Exact tree /home/albus/w1428/ggml13518, manifest sha256 612dd62e...; candidate rebuild on b13518 tree byte-identical (65,699,600 B, md5 33bb5e1198430989e2401a31e49326a6); image rebuilt with tag ...-b13518-101. | W1428: was build_pin b13516 (8f3abefc, tree a0ba9dc), adopted with v0.2.35 / engine 0.1.85; b13467 remains build_pin_previous."
 
 [[pin]]
 role = "build_pin_previous"
@@ -62,9 +62,9 @@ note = "W1428: demoted from build_pin to build_pin_previous in the b13467 -> b13
 
 [[pin]]
 role = "upstream_latest_tag"
-sha = "8f3abefc738d5bd2a69160ec861281716094ece5"
-alias = "b13516"
-where = "tracking (2026-12-19 22:40 +0800 / 14:40Z). git ls-remote --tags lcpp refs/tags/b*: 8,540 lines, newest is b13516 = 8f3abefc738d5bd2a69160ec861281716094ece5 (tree a0ba9dc28007d7ae05ca96af70e64f96514e62ed; commit `llama: re-create the KV cache when flash attention resolves to disabled (performance and layout bug)`, 2026-12-19T11:24:07Z). Adopted as build_pin (see the build_pin block)."
+sha = "67c5ad3dd50d1d26d3bf642fe6389d1bf594704a"
+alias = "b13518"
+where = "tracking (2026-12-19 23:50 +0800 / 15:50Z). git ls-remote --tags lcpp refs/tags/b*: 8,542 lines / 8,518 numeric b-tags, newest is b13518 = 67c5ad3dd50d1d26d3bf642fe6389d1bf594704a (tree 1402a042a39f4597b108a2374db8bb653328aacf; commit `models : enable NemoChonk recurrent rollback (#35206)`, 2026-12-19T15:16:28Z). Adopted as build_pin (see the build_pin block)."
 status = "TRACKED"
 k10_production = false
-note = "W1428 (2026-12-19): refreshed b13468 -> b13516 (8f3abefc, tree a0ba9dc); b13467..b13516 = 246 paths (11 added, 4 deleted, 231 changed; ggml 72 changed + 4 added, 0 deleted; 5281 -> 5288 files). Exact tree reconstructed at /home/albus/w1428/ggml13516 from b13467 + 242 API blobs, git write-tree a0ba9dc == commit tree, manifest sha256 c6aadfe570ef385b...; candidate compile HEAD 1317fd79b + production flags + b13516 tree: CFG_RC=0 BUILD_RC=0 ERRORS=0, 65,699,600 B, md5 33bb5e1198430989e2401a31e49326a6 (engine 0.1.85). Adopted together with v0.2.35. | W1426: refreshed b13467 -> b13468 (87a9305f, tree 4598d066); not adopted then."
+note = "W1428d (2026-12-19): refreshed b13516 -> b13518 (67c5ad3d, tree 1402a042); b13516..b13518 = 2 commits / 9 files, none under ggml/ (ggml subtree identical); exact tree /home/albus/w1428/ggml13518, manifest sha256 612dd62e...; candidate rebuild byte-identical 33bb5e11; adopted together with v0.2.35. | W1428: refreshed b13468 -> b13516 (8f3abefc, tree a0ba9dc)."
