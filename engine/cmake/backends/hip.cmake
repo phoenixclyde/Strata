@@ -62,8 +62,15 @@ macro(strata_hip_pf_own)
     # not, which is why the HIP job stopped at `moe_mmq.cu:6: 'common.cuh' file not found` while the
     # CUDA jobs compiled the same file.  ${_strata_gg} is the same root strata_ggml_require_mmq_abi()
     # already validated above.
-    target_include_directories(strata_pf_own PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml" "${CMAKE_CURRENT_SOURCE_DIR}/third_party/strata-ggml/ggml/src"
-      "${_strata_gg}/include" "${_strata_gg}/src" "${_strata_gg}/src/ggml-cuda" "${STRATA_HIP_COMPAT_INCLUDE_DIR}" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    # W1429/P1694: the resolved pin comes FIRST.  llama.cpp b13516+ moved the TQ1_0/TQ2_0 block macros
+    # (QR_TQ1_0/QI_TQ1_0 ...) into ggml-common.h; the vendored third_party/strata-ggml (b11062) still
+    # has an older ggml-common.h, and listing it before ${_strata_gg}/src made quantize-types.cuh pick
+    # the old header and fail with "use of undeclared identifier 'QR_TQ1_0'".  The vendored path stays
+    # last as a fallback only.
+    target_include_directories(strata_pf_own PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml"
+      "${_strata_gg}/include" "${_strata_gg}/src" "${_strata_gg}/src/ggml-cuda"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/strata-ggml/ggml/src"
+      "${STRATA_HIP_COMPAT_INCLUDE_DIR}" PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
     # PP890: the fused prompt kernels' gfx1150 sections (moe_fused_iq.cu) were never compiled: the define reached strata_prefill through strata_hip_runtime but not this
     # library.  A build without gfx1150 in its list compiles the same translation units as before.
