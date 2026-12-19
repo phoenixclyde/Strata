@@ -31,8 +31,12 @@ env:
   # (W1425).  The runner now owns /home/ghrunner/llama-b13467 (b13467 tree, tree OID
   # 116860e7f8ace374af9b52b78da3dfc8d88d3a2b, 5281 files, copied without .git, verified by the same
   # "git add -A -f && git write-tree" recipe) and the new production image is present in its docker.
-  COMPILE_IMAGE: strata-gfx906:mi50-u0.2.34-f83e9030-b13467-101
-  COMPILE_GGML: /home/ghrunner/llama-b13467
+  # W1428: production moved to engine 0.1.85 / ggml b13516 / image mi50-u0.2.35-cc08d9c9-b13516-101;
+  # the runner owns /home/ghrunner/llama-b13516 (b13516 tree, tree OID
+  # a0ba9dc28007d7ae05ca96af70e64f96514e62ed, 5288 files, 213 MB, copied without .git, tree OID
+  # recomputed as ghrunner).
+  COMPILE_IMAGE: strata-gfx906:mi50-u0.2.35-cc08d9c9-b13516-101
+  COMPILE_GGML: /home/ghrunner/llama-b13516
 
 on:
   workflow_dispatch:

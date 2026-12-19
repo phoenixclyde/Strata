@@ -261,6 +261,10 @@ def main():
 
         if mode:
             os.chmod(bundle, 0o644)
+            # W1428: the local fetch runs as the mirror user (sudo -u ghrunner); mkdtemp gives 0700 to
+            # this user, so ghrunner could not even stat the bundle ("does not appear to be a git
+            # repository").  The file mode alone is not enough; the directory has to be traversable.
+            os.chmod(tmpdir, 0o755)
             try:
                 p = local_run(mode, a.mirror, a.user, "fetch", "--no-tags", bundle,
                               "+refs/heads/%s:refs/heads/%s" % (a.branch, a.branch))
