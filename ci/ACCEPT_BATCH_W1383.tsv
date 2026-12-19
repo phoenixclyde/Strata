@@ -9,8 +9,8 @@ P1017	CI与治理	grep:deploy/ARTIFACT_MANIFEST.tsv::strata_governance.git@2cfd0
 P1021	CI与治理	grep:deploy/W832_OPT_PLAN_V2.md::4032f06a	W832 doc references PERF_METRIC_SPEC sha 4032f06a
 P1443	CI与治理	minrows:deploy/RELEASE_TAGS.tsv::77	deploy/RELEASE_TAGS.tsv (ls-remote index) has at least the 77 rows it claims
 P1497	CI与治理	round:W1324::ci/mirror_refresh.py	round W1324 touched ci/mirror_refresh.py
-P1500	CI与治理	grep:.github/workflows/gpu-gate.yml::COMPILE_IMAGE: strata-gfx906:mi50-u0.2.35-20881fa3-b13518-101	gpu-gate.yml COMPILE_IMAGE is the production u0.2.35-20881fa3-b13518-101 image (W1428d refresh; was u0.2.35-cc08d9c9-b13516-101 at W1428c and u0.2.34-f83e9030-b13467-101 at W1426)
-P1501	CI与治理	grep:.github/workflows/gpu-gate.yml::COMPILE_GGML: /home/ghrunner/llama-b13518	gpu-gate.yml COMPILE_GGML is /home/ghrunner/llama-b13518 (W1428d refresh; was /home/ghrunner/llama-b13516 at W1428c and /home/ghrunner/llama-b13467 at W1426)
+P1500	CI与治理	grep:.github/workflows/gpu-gate.yml::COMPILE_IMAGE: strata-gfx906:mi50-u0.2.35-df162e6f-b13524-101	gpu-gate.yml COMPILE_IMAGE is the production u0.2.35-df162e6f-b13524-101 image (W1430 refresh; was u0.2.35-20881fa3-b13518-101 at W1428d)
+P1501	CI与治理	grep:.github/workflows/gpu-gate.yml::COMPILE_GGML: /home/ghrunner/llama-b13524	gpu-gate.yml COMPILE_GGML is /home/ghrunner/llama-b13524 (W1430 refresh; was /home/ghrunner/llama-b13518 at W1428d)
 P1506	CI与治理	grep:terminal/data/settings-register.json::STRATA_GFX906_ROUTE_DPP	settings-register.json carries the gfx906 knob STRATA_GFX906_ROUTE_DPP
 P1507	CI与治理	grep:engine/tests/core/nv8211_rule_test.cpp::#include <initializer_list>	nv8211_rule_test.cpp includes <initializer_list> for the range-for
 P1508	CI与治理	grep:app/host/tests/qwen4-card-controls.test.mjs::replace(/\r\n/g, '\n')	qwen4-card-controls.test.mjs normalises CRLF before locating the card block
