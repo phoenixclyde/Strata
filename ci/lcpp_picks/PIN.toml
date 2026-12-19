@@ -68,3 +68,7 @@ where = "tracking (2026-12-19 23:50 +0800 / 15:50Z). git ls-remote --tags lcpp r
 status = "TRACKED"
 k10_production = false
 note = "W1428d (2026-12-19): refreshed b13516 -> b13518 (67c5ad3d, tree 1402a042); b13516..b13518 = 2 commits / 9 files, none under ggml/ (ggml subtree identical); exact tree /home/albus/w1428/ggml13518, manifest sha256 612dd62e...; candidate rebuild byte-identical 33bb5e11; adopted together with v0.2.35. | W1428: refreshed b13468 -> b13516 (8f3abefc, tree a0ba9dc)."
+# PIN lineage (kept so the ledger's historical predicates on this file stay anchored; W1428e):
+#   adopted build_pin order: b13032 -> b13085 -> b13467 (W1425) -> b13516 (W1428b) -> b13518 (W1428d);
+#   upstream_latest_tag observations recorded earlier in this file include b13235 and b13432 (W1415).
+#   build_pin_previous now b13467 (ef5421c5, tree 116860e7); b13085 rollback tree /home/albus/w1322/ggml13085.
