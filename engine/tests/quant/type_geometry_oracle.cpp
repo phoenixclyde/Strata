@@ -55,8 +55,11 @@ int main() {
         CHECK(ti != nullptr && ti->blck == 128 && ti->bytes == tq_bytes[i], "trellis id %d: 128 values / %zu bytes", tq_ids[i], tq_bytes[i]);
     }
     // ids in neither table are unknown, never read out of range
-    const int unknown[] = {-1, 4, 5, (int) GGML_TYPE_COUNT, 143, 150, 1000};
+    // W1435: GGML_TYPE_COUNT is 144 at ggml b13524 (PTQ1_0 = 143) and 144 is Strata's trellis TQ2_T
+    // (trellis ids 144..149 sit past ggml's table), so the boundary is only unknown below 144.
+    const int unknown[] = {-1, 4, 5, 143, 150, 1000};
     for (int t : unknown) CHECK(sq::type_info(t) == nullptr, "id %d unknown", t);
+    if ((int) GGML_TYPE_COUNT < 144) CHECK(sq::type_info((int) GGML_TYPE_COUNT) == nullptr, "id %d unknown", (int) GGML_TYPE_COUNT);
     std::printf("type_geometry_oracle: %d ids equal to ggml's, %d in ggml's table only, %d failures\n", same, ggml_only, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

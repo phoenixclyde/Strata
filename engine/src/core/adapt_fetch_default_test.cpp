@@ -8,6 +8,14 @@
 #include <cstdlib>
 #include <string>
 
+// W1435: df_ple_default() is false on HIP builds (include/strata/core/sm120_series.hpp), so the sm_120
+// cudart>=13000 table holds no STRATA_DF_PLE row here (same condition as is_hip_build() in nv_defaults.cpp).
+#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+constexpr bool kHipBuild = true;
+#else
+constexpr bool kHipBuild = false;
+#endif
+
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++fails; } } while (0)
 
@@ -181,8 +189,11 @@ int main() {
         CHECK(!in(s128, "STRATA_DF_PLE") && s128.size() == kSm120Base + 1 && val("STRATA_DF_PLE") == nullptr);
         unset_sm120();
         const auto s130 = apply_nv_defaults(12, 0, 32 * GiB, 13000);
-        CHECK(in(s130, "STRATA_DF_PLE") && s130.size() == kSm120Base + 2 && val("STRATA_DF_PLE") != nullptr &&
-              std::string(val("STRATA_DF_PLE")) == "1");
+        if (kHipBuild)
+            CHECK(!in(s130, "STRATA_DF_PLE") && s130.size() == kSm120Base + 1 && val("STRATA_DF_PLE") == nullptr);
+        else
+            CHECK(in(s130, "STRATA_DF_PLE") && s130.size() == kSm120Base + 2 && val("STRATA_DF_PLE") != nullptr &&
+                  std::string(val("STRATA_DF_PLE")) == "1");
         unset_sm120();
         put("STRATA_DF_PLE", "0");
         const auto s_user = apply_nv_defaults(12, 0, 32 * GiB, 13000);
