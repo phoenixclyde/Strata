@@ -27,7 +27,10 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 MARKERS = ("__HIPCC__", "__AMDGCN__", "__gfx", "STRATA_HIP_GFX906", "STRATA_BUILD_HIP",
-           "GGML_USE_HIP", "__HIP_PLATFORM_AMD__", "STRATA_USE_HIP")
+           "GGML_USE_HIP", "__HIP_PLATFORM_AMD__", "STRATA_USE_HIP",
+           # W1440: canonical build_arch predicates (the sources no longer name the raw switches above)
+           "STRATA_BUILD_GFX906", "STRATA_BUILD_WAVE64", "STRATA_BUILD_WAVE32",
+           "STRATA_COMPILER_HIP", "STRATA_PASS_DEVICE_HIP")
 
 CONSTRUCTS = (
     (re.compile(r'"=v"\s*\('), 'asm constraint "=v" (an AMD VALU register)'),
