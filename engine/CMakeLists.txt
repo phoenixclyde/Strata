@@ -381,14 +381,47 @@ if(STRATA_BUILD_TESTS)
     set_tests_properties(hy4_slots_spill_test PROPERTIES PASS_REGULAR_EXPRESSION "ALL PASS" TIMEOUT 60)
   endif()
   # Hy4-Flash CPU expert engine accuracy (lives under sycl/ but is plain C++17 + OpenMP + AVX2: no SYCL, no GPU)
+  # W1434: strata_reader.cpp includes <zstd.h>.  The production image carries no zstd-dev headers (runtime
+  # library only), so a find_library-only check passed configure and the full tests build then failed at
+  # "fatal error: zstd.h: No such file or directory".  Same pattern as cpu.cmake and src/hy4flash/run:
+  # system zstd only when BOTH header and library are found, otherwise the vendored third_party/zstd-dec
+  # decompressor (strata_zstd_dec, created once and shared).
   if(UNIX AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i[3-6]86)$" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/hy4flash/sycl/hy4s_cpuexp_test.cpp")
-    add_executable(hy4s_cpuexp_test src/hy4flash/sycl/hy4s_cpuexp_test.cpp src/hy4flash/sycl/hy4s_cpuexp.cpp src/quant/sk_codecs.cpp src/artifact/strata_reader.cpp)
-    target_include_directories(hy4s_cpuexp_test PRIVATE include src/hy4flash/sycl)
-    target_compile_options(hy4s_cpuexp_test PRIVATE -mavx2 -mbmi2 -mf16c -mfma)
     find_package(OpenMP)
-    find_library(STRATA_TEST_ZSTD_LIBRARY NAMES zstd libzstd)
-    if(OpenMP_CXX_FOUND AND STRATA_TEST_ZSTD_LIBRARY)
-      target_link_libraries(hy4s_cpuexp_test PRIVATE OpenMP::OpenMP_CXX "${STRATA_TEST_ZSTD_LIBRARY}" Threads::Threads)
+    find_path(STRATA_TEST_ZSTD_INCLUDE_DIR zstd.h)
+    find_library(STRATA_TEST_ZSTD_LIBRARY NAMES zstd libzstd zstd_static)
+    set(_strata_hy4s_zstd_target "")
+    if(STRATA_TEST_ZSTD_INCLUDE_DIR AND STRATA_TEST_ZSTD_LIBRARY)
+      set(_strata_hy4s_zstd_target "${STRATA_TEST_ZSTD_LIBRARY}")
+    elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/zstd-dec/zstd.h")
+      enable_language(C)
+      set(_strata_hy4s_zstd_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/zstd-dec")
+      if(NOT TARGET strata_zstd_dec)
+        add_library(strata_zstd_dec STATIC
+          ${_strata_hy4s_zstd_dir}/common/debug.c
+          ${_strata_hy4s_zstd_dir}/common/entropy_common.c
+          ${_strata_hy4s_zstd_dir}/common/error_private.c
+          ${_strata_hy4s_zstd_dir}/common/fse_decompress.c
+          ${_strata_hy4s_zstd_dir}/common/xxhash.c
+          ${_strata_hy4s_zstd_dir}/common/zstd_common.c
+          ${_strata_hy4s_zstd_dir}/decompress/huf_decompress.c
+          ${_strata_hy4s_zstd_dir}/decompress/zstd_ddict.c
+          ${_strata_hy4s_zstd_dir}/decompress/zstd_decompress.c
+          ${_strata_hy4s_zstd_dir}/decompress/zstd_decompress_block.c
+        )
+        target_include_directories(strata_zstd_dec PUBLIC ${_strata_hy4s_zstd_dir} ${_strata_hy4s_zstd_dir}/common ${_strata_hy4s_zstd_dir}/decompress)
+        target_compile_definitions(strata_zstd_dec PRIVATE ZSTD_DISABLE_ASM=1)
+      endif()
+      set(_strata_hy4s_zstd_target strata_zstd_dec)
+    endif()
+    if(OpenMP_CXX_FOUND AND _strata_hy4s_zstd_target)
+      add_executable(hy4s_cpuexp_test src/hy4flash/sycl/hy4s_cpuexp_test.cpp src/hy4flash/sycl/hy4s_cpuexp.cpp src/quant/sk_codecs.cpp src/artifact/strata_reader.cpp)
+      target_include_directories(hy4s_cpuexp_test PRIVATE include src/hy4flash/sycl)
+      if(STRATA_TEST_ZSTD_INCLUDE_DIR AND STRATA_TEST_ZSTD_LIBRARY)
+        target_include_directories(hy4s_cpuexp_test PRIVATE ${STRATA_TEST_ZSTD_INCLUDE_DIR})
+      endif()
+      target_compile_options(hy4s_cpuexp_test PRIVATE -mavx2 -mbmi2 -mf16c -mfma)
+      target_link_libraries(hy4s_cpuexp_test PRIVATE OpenMP::OpenMP_CXX ${_strata_hy4s_zstd_target} Threads::Threads)
       add_test(NAME hy4s_cpuexp_test COMMAND hy4s_cpuexp_test acc)
       set_tests_properties(hy4s_cpuexp_test PROPERTIES PASS_REGULAR_EXPRESSION "ACC OK" TIMEOUT 120)
     endif()
