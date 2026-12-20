@@ -1392,7 +1392,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(kv_steps_parity PRIVATE ${_strata_gpu_include_directories})
   target_link_libraries(kv_steps_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
   add_test(NAME kv_steps_parity COMMAND kv_steps_parity)
-  if(STRATA_ENABLE_CUDA)
+  # W1434/P1339: qsa_append_groups_parity uses cudaMallocManaged / cudaHostAlloc and char** -> void** casts;
+  # it does not compile on the gfx906 HIP lane (cudaMallocManaged undeclared), so it stays CUDA-only there.
+  if(STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906)
     add_executable(qsa_append_groups_parity src/kernels/qsa_append_groups_parity.cpp)
     target_include_directories(qsa_append_groups_parity PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(qsa_append_groups_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
