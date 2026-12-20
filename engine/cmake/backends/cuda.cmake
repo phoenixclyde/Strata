@@ -27,6 +27,18 @@ macro(strata_cuda_toolchain)
   # `enable_language(CUDA)` gives the .cu compile rules but NOT the imported targets, so `CUDA::cudart` has to
   # be brought in explicitly for the host-side tests that call cudaMalloc themselves.
   find_package(CUDAToolkit REQUIRED)
+  # W1441: build_arch.hpp on every C++/CUDA compile line, the same contract the gfx906 backend has had since W1268.
+  # W1440 moved the source guards onto its predicates (STRATA_COMPILER_CUDA, STRATA_CUDA_ARCH, STRATA_PASS_CUDA_DEVICE,
+  # STRATA_BUILD_NVIDIA, ...); without the header on the CUDA compile command they were all undefined, so the
+  # device-only helpers lost their __host__ __device__ and the sm_80+ bodies stayed empty (Backend compile checks run
+  # 50651585936: CUDA 12.9 / 13.0 failed in quantize_act.cu, rope.cu, router_top10.cu and sampler.cu).  nvcc itself
+  # takes -include (<file>) for the host and the device pass; the C++ host compiler takes it too (or /FI with MSVC).
+  if(MSVC)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /FI${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp")
+  else()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -include ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp")
+  endif()
+  set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} -include ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp")
   option(STRATA_EXPERIMENTAL_SM60 "community build for GPUs below compute capability 7.5: Pascal sm_60, Volta sm_70 (#236)" OFF)
   option(STRATA_BW_Q4_BUILD "opt-in Blackwell sm_120a-real build additions for STRATA_BW_Q4=1 (default OFF)" OFF)
   if(_strata_cuda_arch_defaulted)

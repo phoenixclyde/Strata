@@ -745,6 +745,20 @@ an alias of `__HIP__`, defined for the whole HIP compile, `__HIP_DEVICE_COMPILE_
 device pass), ROCm `hip_common.h` (`__HIP_PLATFORM_AMD__` auto-set for clang HIP only, gcc needs
 explicit defines), ROCm GPU specs (gfx906 wavefront size 64).
 
+**The header is on every backend's compile line (W1441).** `build_arch.hpp` was force-included on
+all gfx906 compiles, but on the other two backends only the targets that linked the HIP runtime
+interface saw it: the CUDA preset (`cuda-compile`) never included it at all, and the wave32 preset's
+`strata_pf_own` (`cmake/backends/hip.cmake`) links `strata_quant` / `hip::host` directly. After
+W1440 the guards ask the header's predicates, so those TUs read `STRATA_COMPILER_HIP` /
+`STRATA_COMPILER_CUDA` / `STRATA_CUDA_ARCH` as undefined and compiled the wrong branch — Backend
+compile checks run 50651585936 failed on HIP ROCm 7.2 (`moe_fused.cu`: `cudaFuncAttributes`), CUDA
+12.9 and CUDA 13.0 (`quantize_act.cu`, `rope.cu`, `router_top10.cu`, `sampler.cu`: device helpers
+losing `__host__ __device__`). `cmake/backends/cuda.cmake` now puts `-include build_arch.hpp` on the
+C++ and CUDA compile flags, and `cmake/hip_backend.cmake` adds `STRATA_USE_HIP=1` /
+`STRATA_HIP_BUILD=1` plus the force-include at directory level (C++ and HIP languages), so every
+target — linked to the runtime interface or not — asks the same predicates. The gfx906 compile lines
+are unchanged (the two presets are not used by `STRATA_HIP_GFX906`).
+
 **Two cards: try `--pipeline-windows 2` (off by default on gfx906).** The first card starts the next verify window while the
 second still verifies this one ([MULTI_GPU.md](MULTI_GPU.md)). Add `--trim-stage-weights` with the explicit `--layer-split`.
 In the config: `"args": [ ..., "--pipeline-windows", "2", "--trim-stage-weights" ]`. `--pipeline-windows 0` is the plain loop.
