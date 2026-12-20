@@ -197,7 +197,10 @@ endmacro()
 
 # the prompt kernels' tests: the fused experts' (linked to ${_strata_pf_tests_lib})
 macro(strata_cuda_prompt_tests)
-    if(STRATA_BUILD_TESTS)
+    # W1438: these two symbol invariants are CUDA-lane facts; the gfx906 build sets STRATA_ENABLE_CUDA=ON
+    # but links ggml-cuda through HIP, so its binaries legitimately carry ggml_cuda_ / mul_mat_q names
+    # (the production binary too).  Guard them as the other gfx906 guards do (cf. W1298/P1339).
+    if(STRATA_BUILD_TESTS AND NOT STRATA_HIP_GFX906)
       # P4-SPLIT: the engine and Strata's prompt library hold none of llama.cpp's MMQ (names in the bytes, nm, cuobjdump; tools/check_no_mmq.py)
       # The cuobjdump look is named, so a device look that did not run fails the test (exit 3, "NOT RUN (<why>)" in its output).  Each tool
       # gets 600 s (--tool-timeout), under the test's own limit: a slow cuobjdump ends as a named NOT RUN, not as a test killed with no line.

@@ -226,7 +226,10 @@ int main(int argc, char** argv) {
     }
 #endif
 
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T >= 16)
+#if !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && (STRATA_VERIFY_MAX_T >= 16)
+// W1438: the gfx906 lane host-compiles this .cpp (no __HIPCC__) but has no CUDA BF16 tensor cores (bf16_tc_enabled()
+// is false under __HIPCC__), so the sm_90+ DSM-cluster split-K reference (bf16-rounded x) does not apply, and its
+// T=64 stress call exceeds this lane's STRATA_VERIFY_MAX_T=16 (std::invalid_argument).  CUDA-only, like the kernels.
     {
         auto set_env_var = [](const char* k, const char* v) {
 #if defined(_WIN32)
