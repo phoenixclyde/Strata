@@ -39,7 +39,7 @@ std::string base_arch(const char* gcn_arch_name) {
     return arch;
 }
 
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
 bool compiled_for(const std::string& arch) {
     const std::string list = STRATA_HIP_ARCHS;
     size_t a = 0;
@@ -81,7 +81,7 @@ std::string arch_problem(const cudaDeviceProp& p, int ordinal) {
 }  // namespace
 
 const char* compiled_gpu_archs() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     return STRATA_HIP_ARCHS;
 #elif defined(STRATA_HIP_GFX906)
     return "gfx906";
@@ -274,7 +274,7 @@ DeviceInfo device_info(int ordinal) {
     int count = 0;
     check(cudaGetDeviceCount(&count), "cudaGetDeviceCount");
     if (count == 0) {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
         throw CudaError(std::string("no HIP device is present; this engine was compiled for ") + STRATA_HIP_ARCHS, -1);
 #else
         throw CudaError("no CUDA device is present; Strata needs an NVIDIA GPU (RTX 20 series or newer)", -1);
@@ -322,7 +322,7 @@ DeviceInfo device_info(int ordinal) {
     // describing it and going on - this was the gap: only generate.cpp's main path checked (print + return 2).
     if (const std::string why = arch_problem(p, ordinal); !why.empty()) throw CudaError(why, -1);
     if (p.gcnArchName[0] != 0) d.name += std::string(" (") + p.gcnArchName + ")";
-#elif defined(STRATA_USE_HIP)
+#elif defined(STRATA_BUILD_WAVE32)
     d.arch = base_arch(p.gcnArchName);
     if (const std::string why = arch_problem(p, ordinal); !why.empty()) throw CudaError(why, -1);
 #else

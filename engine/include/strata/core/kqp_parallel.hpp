@@ -23,11 +23,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 #include "strata/core/kqp_amd.hpp"
 #endif
 
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && \
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && \
     (defined(__CUDACC__) || defined(STRATA_ENABLE_CUDA) || defined(CUDART_VERSION) || __has_include(<cuda_runtime.h>))
 #include <cuda_runtime.h>
 #define STRATA_KQP_PARALLEL_CUDA_BUILT 1
@@ -211,7 +211,7 @@ inline int kqp_parallel_moe_tc_min() {
 }
 
 inline bool kqp_parallel_or_amd_batch() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     return kqp_parallel_active() || kqp_amd_batch();
 #else
     return kqp_parallel_active();
@@ -247,7 +247,7 @@ inline bool kqp_parallel_coalesce_bgen_stacked() {
         if (v[0] == '2' || v[0] == 'f' || v[0] == 'F') return true;
         if (v[0] == 'e' || v[0] == 'E') return false;
     }
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     return kqp_parallel_fast() || kqp_r9700_fast() || kqp_strix_fast();
 #else
     return kqp_parallel_fast();

@@ -62,7 +62,7 @@ __device__ __forceinline__ float mmvf_warp_sum(float value) {
 // non-zero `fast` on CUDA, as before.  A HIP q4_lite build (-DSTRATA_HALO_Q4_BUILD=ON, or the RDNA23 cards' build) compiles them only for the cards that
 // switch them on: there they also need bit 2 (4), which mmvf_fast sets when q4_opt_enabled() (STRATA_HALO_Q4=1 on a Strix Halo), so every other AMD card
 // in that binary reads a 2048-wide row as a build without the macro did.
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 #define STRATA_MMVF_Q4W(fast) (((fast) & 4) != 0)
 #else
 #define STRATA_MMVF_Q4W(fast) ((fast) != 0)
@@ -435,7 +435,7 @@ int mmvf_fast() {
         if (on) std::atexit(mmvf_chk_report);
         return on;
     }();
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     // the q4_lite 2048-wide read (STRATA_MMVF_Q4W): only where q4_opt_enabled() (a constant false without STRATA_Q4_OPT)
     return (chk ? 2 : b) | (strata::core::q4_opt_enabled() ? 4 : 0);
 #else

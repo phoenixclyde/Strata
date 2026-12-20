@@ -19,7 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 #include <cuda_runtime.h>
 #endif
 
@@ -93,7 +93,7 @@ inline bool r9700_card_ok(int dev) {
     static std::atomic<int> cache[64]{};
     const int st = cache[dev].load(std::memory_order_acquire);
     if (st != 0) return st == 1;
-#if (defined(__HIPCC__) || defined(STRATA_USE_HIP)) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
     cudaDeviceProp p{};
     const bool got = (cudaGetDeviceProperties(&p, dev) == cudaSuccess);
     if (!got) (void) cudaGetLastError();
@@ -125,7 +125,7 @@ inline bool strix_card_ok(int dev) {
     static std::atomic<int> cache[64]{};
     const int st = cache[dev].load(std::memory_order_acquire);
     if (st != 0) return st == 1;
-#if (defined(__HIPCC__) || defined(STRATA_USE_HIP)) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
     cudaDeviceProp p{};
     const bool got = (cudaGetDeviceProperties(&p, dev) == cudaSuccess);
     if (!got) (void) cudaGetLastError();
@@ -151,7 +151,7 @@ inline bool strix_card_ok(int dev) {
 }
 
 inline int current_dev() {
-#if (defined(__HIPCC__) || defined(STRATA_USE_HIP)) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess) { (void) cudaGetLastError(); return -1; }
     return dev;

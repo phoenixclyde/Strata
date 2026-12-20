@@ -14,7 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#if (defined(STRATA_USE_HIP) || defined(__HIPCC__)) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
 #include <cuda_runtime.h>
 #endif
 
@@ -106,7 +106,7 @@ inline const char* rdna23_card_name(Rdna23Card c) noexcept {
     }
 }
 
-#if (defined(STRATA_USE_HIP) || defined(__HIPCC__)) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
 
 inline uint16_t rdna23_read_pci_id(int dev) noexcept {
 #if defined(__linux__)

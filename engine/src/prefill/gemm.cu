@@ -939,7 +939,7 @@ void Gemm::set_stream(void* stream, void* side_override) {
 #ifdef STRATA_RTX30_CUDA
     invalidate_x_cache();
 #endif  // STRATA_RTX30_CUDA
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
     if (handle_ != nullptr) {
         auto h = (cublasHandle_t) handle_;
         note(cublasSetStream(h, (cudaStream_t) stream), "cublasSetStream");
@@ -1742,7 +1742,7 @@ __global__ void f16_to_bf16_inplace_r9700_kernel(uint16_t* __restrict__ p, int64
 
 void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float* Y, int64_t T, int64_t N, int64_t K,
                   int64_t ldy, float beta, int64_t ldx, const uint16_t* X_bf16) {
-#ifdef STRATA_USE_HIP
+#if defined(STRATA_BUILD_WAVE32)
     // S23 (opt-in STRATA_PF_PAD=1, with STRATA_PF_GEMM=1 on chunks of STRATA_PF_SWITCH_MIN_T+ tokens): the weight
     // dequantized into the scratch with row stride K + 64 halves, so no 4 KB-multiple stride camps on the memory
     // channels (gemm_probe8: K 6144 19 -> 29 TFLOPS from W alone, 35 with X padded too).  Bitwise the same products.
@@ -1761,7 +1761,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
     }
 #endif
     if (ldx > 0 && ldx != K) {
-#ifdef STRATA_USE_HIP
+#if defined(STRATA_BUILD_WAVE32)
         // X arrived padded but the weight cannot be (an i-quant without a strided dequant, or the scratch is too
         // small for N x (K + 64)): the weight unpadded, X read at its stride - the same products, the same bits
         const int64_t rows = scratch_elems_ / K;
@@ -1942,9 +1942,9 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
     }
 #endif  // STRATA_RTX30_CUDA
 #endif
-#if !defined(STRATA_USE_HIP) || defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
     // R9700 (gfx1201, STRATA_R9700_Q4=1): unlock bit-exact FP16 dense weight cache (keeps >= 4 GiB free VRAM for 128K KV/verify!).
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     int r97_w16_dev = 0;
     const bool r97_w16_on = (cudaGetDevice(&r97_w16_dev) == cudaSuccess) &&
                             strata::core::r9700_pf_active(r97_w16_dev) &&

@@ -6622,7 +6622,7 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
 #if STRATA_VERIFY_MAX_T > 8
         // REVIEW-NV S9: asked per device (a process-wide answer from the first card left y unwritten on an sm_75 card beside an sm_86 one)
         const bool wide_sm80_ok = [] {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
             return false;   // the wide kernel's body is compiled out on HIP (and hip_compat maps no cudaFuncGetAttributes)
 #else
             static strata::core::PerDeviceFlag<> flag;

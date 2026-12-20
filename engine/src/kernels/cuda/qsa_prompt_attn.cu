@@ -39,7 +39,7 @@
 // HIP Qwen4-35B-A3B (q4_lite) build.  Measured on a Windows R9700, b1 tree, 3 rounds: Ultra 4K / 16K prompts 2,099 / 2,257 -> 2,501 / 3,039 tok/s,
 // Balanced 2,264 / 2,407 -> 2,681 / 3,190, decode unchanged; golden (36 probes, 5,760 tokens vs BF16) within the WMMA margins (R9700-DEC, 2026-12-16).
 // STRATA_HIP_WMMA=0 still turns it off.  Every other build reads kGfx12PromptDefaultsOn as before.
-#if defined(STRATA_Q4_OPT) && defined(STRATA_USE_HIP)
+#if defined(STRATA_Q4_OPT) && defined(STRATA_BUILD_WAVE32)
 #define STRATA_PA_GFX12_DEFAULT true
 #else
 #define STRATA_PA_GFX12_DEFAULT strata::core::kGfx12PromptDefaultsOn

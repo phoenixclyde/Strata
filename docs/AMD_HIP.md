@@ -687,6 +687,30 @@ ninja -C build-906 strata
 | IQ4 table lookup | llama.cpp's `v_perm_b32` sequence | none |
 | QSA prompt attention | The FP32 kernel | none |
 
+**Build contract (the three-answer macro rule, W1439).**  The gfx906 build is a hybrid: CMake
+sees `STRATA_ENABLE_CUDA=ON`, the source sees `STRATA_HIP_GFX906=1` and `STRATA_HIP_BUILD=1`,
+host `.cpp` units are compiled by the host C++ compiler (no `__HIPCC__`), and `STRATA_USE_HIP`
+belongs to the wave32 RDNA backend and is undefined here.  A guard that asks "is this a HIP
+build?" must therefore not spell `STRATA_USE_HIP` or `__HIPCC__`; ask the predicates in
+`include/strata/core/build_arch.hpp` (force-included into every TU), which answer uniformly in
+host and device units:
+
+| macro | gfx906 | wave32 HIP | NVIDIA CUDA |
+|---|---|---|---|
+| `STRATA_BUILD_GFX906` | yes | - | - |
+| `STRATA_BUILD_WAVE32` | - | yes | - |
+| `STRATA_BUILD_HIP` (any AMD) | yes | yes | - |
+| `STRATA_BUILD_NVIDIA` | - | - | yes |
+
+`STRATA_USE_HIP` / `STRATA_ENABLE_HIP` / `STRATA_ENABLE_CUDA` are not guard predicates in
+source; `__HIPCC__` only answers "compiled by the HIP compiler pass" (true in a `.cu`, never
+in a `.cpp`).  Two tests enforce this on the real build: `gfx906_arch_contract_test` (the
+predicates on the host pass macros) and `gfx906_guard_gate`, which reads the configure's own
+`build.ninja` and fails on a raw backend switch in a compiled source, on a certainly-false
+backend-guarded block, or on an `engine/src` file that is neither compiled nor listed with a
+reason in `ci/GFX906_GUARD_ALLOW.tsv`.  Run it by hand with
+`python3 ci/gfx906_guard_gate.py --build-ninja build/build.ninja --engine engine`.
+
 **Two cards: try `--pipeline-windows 2` (off by default on gfx906).** The first card starts the next verify window while the
 second still verifies this one ([MULTI_GPU.md](MULTI_GPU.md)). Add `--trim-stage-weights` with the explicit `--layer-split`.
 In the config: `"args": [ ..., "--pipeline-windows", "2", "--trim-stage-weights" ]`. `--pipeline-windows 0` is the plain loop.

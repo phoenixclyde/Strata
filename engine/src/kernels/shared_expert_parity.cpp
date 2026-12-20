@@ -521,7 +521,7 @@ int main(int argc, char** argv) {
         cudaFree(d_p); cudaFree(d_w); cudaFree(d_s); cudaFree(d_y);
     }
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && (STRATA_VERIFY_MAX_T > 8)
+#if !defined(STRATA_BUILD_HIP) && (STRATA_VERIFY_MAX_T > 8)
     // W1438: gfx906 host-compiles this .cpp (no __HIPCC__) but its .cu side compiles the wide-64 TC block out
     // under __HIPCC__ (shared_expert.cu `#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)`), so the block
     // must not run there (T 25..64 would exceed MAX_NCOLS = 16 and throw).

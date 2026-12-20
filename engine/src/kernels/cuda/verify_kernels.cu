@@ -134,7 +134,7 @@ __global__ void gdn_conv_commit_groups_kernel(GdnConvCommitGroups gg, const floa
 // `fast` of gdn_ab_body: bit 0 = STRATA_SMALL_UNR bit 1 (gdn_ab_fast).  The q4_lite 2048-wide read (STRATA_Q4_OPT) takes it on CUDA, as before.  A
 // HIP q4_lite build compiles it only for the STRATA_RDNA23 cards: there it also needs bit 1 (2), which gdn_ab_fast sets when q4_opt_enabled(), so
 // every other AMD card reads a 2048-wide row as a build without the macro did.
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 #define STRATA_GDN_AB_Q4W(fast) (((fast) & 2) != 0)
 #else
 #define STRATA_GDN_AB_Q4W(fast) ((fast) != 0)
@@ -611,7 +611,7 @@ __global__ void __launch_bounds__(S * RG) gdn_step_norm_multi_kernel(float* __re
     }
 }
 
-#if !defined(STRATA_USE_HIP)   // W1322c: was !__HIPCC__ -- a gfx906 build is hipcc but not STRATA_USE_HIP,
+#if !defined(STRATA_BUILD_WAVE32)   // W1322c: was !__HIPCC__ -- a gfx906 build is hipcc but not STRATA_USE_HIP,
                                 // so the guard deleted code whose callers (session.cpp, verify.cpp) stay
 // Deferred recurrence is an experimental rank-one expansion: it preserves FP32 storage but changes rounding.
 // Each CTA owns one (slot, head), including its counter. No host-side phase decision enters graph capture.
@@ -2348,7 +2348,7 @@ void gdn_ab_multi(const float* x, const uint16_t* w_alpha, const uint16_t* w_bet
     check("gdn_ab_multi");
 }
 
-#if !defined(STRATA_USE_HIP)   // W1322c: was !__HIPCC__ -- a gfx906 build is hipcc but not STRATA_USE_HIP,
+#if !defined(STRATA_BUILD_WAVE32)   // W1322c: was !__HIPCC__ -- a gfx906 build is hipcc but not STRATA_USE_HIP,
                                 // so the guard deleted code whose callers (session.cpp, verify.cpp) stay
 void gdn_step_norm_groups_deferred(const GdnDeferredGroups& groups, const float* h, int C, const float* gate,
         const float* beta, const float* z, const float* gamma, float eps, float* y, int hk, int hv, void* stream) {

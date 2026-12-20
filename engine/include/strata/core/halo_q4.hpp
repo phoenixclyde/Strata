@@ -17,7 +17,7 @@
 
 #include "strata/core/halo_env.hpp"
 
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
 #include <cuda_runtime.h>   // the HIP build's compat header (include/strata/hip_compat)
 #include "strata/kernels/gfx_arch.hpp"
 #endif
@@ -33,7 +33,7 @@ inline bool halo_q4_requested() {
     return r;
 }
 
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
 /// Is HIP device `dev` a Strix Halo (gfx1151 + 40 CUs + integrated)?  Pure query, no message.
 inline bool halo_q4_card(int dev) {
     cudaDeviceProp p{};
@@ -52,7 +52,7 @@ inline bool halo_q4_card(int dev) {
 inline bool halo_q4_active() {
     static const bool on = [] {
         if (!halo_q4_requested()) return false;
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
         int n = 0;
         if (cudaGetDeviceCount(&n) != cudaSuccess || n < 1) {
             (void) cudaGetLastError();

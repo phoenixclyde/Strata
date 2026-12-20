@@ -174,7 +174,7 @@ public:
     /// Captures the eight round graphs (n_new = 1..8) on `taps` now, so no round pays for a capture.
     bool prepare(const float* taps_dev, std::string& err);
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     /// Opt-in (STRATA_DF2_OVERLAP_CTX=1): pre-capture context-only CUDA graphs ctx_exec_[1..kRows] on cs2_
     /// so speculative context updates can overlap the target's lm_head via an external taps_ready event.
     bool prepare_spec_ctx(const float* taps_dev, std::string& err);
@@ -232,7 +232,7 @@ private:
                         const int32_t* pos_dev = nullptr, const int32_t* epoch_dev = nullptr);
     bool record_block(cudaStream_t cs, std::string& err, bool rope = true);
     bool capture(int n, const float* taps, std::string& err);
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     bool capture_spec_ctx(int n, const float* taps, std::string& err);
     cudaError_t clear_ring_tags_gpu(int64_t pos0, int count, cudaStream_t cs);
     void spec_ctx_cancel_impl(int timeout_ms, cudaStream_t extra_drain);
@@ -392,7 +392,7 @@ private:
     kernels::Df2KvLayerDesc* d_kv_desc_ = nullptr;
     float* kc_all_ = nullptr;
     float* vc_all_ = nullptr;
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     // Opt-in STRATA_DF2_OVERLAP_CTX=1 speculative context overlap state
     cudaGraphExec_t ctx_exec_[kRows + 1] = {};
     int32_t* d_ctx_meta_ = nullptr;

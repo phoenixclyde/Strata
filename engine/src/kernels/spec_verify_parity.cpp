@@ -407,7 +407,7 @@ int main(int argc, char** argv) {
         if (fast_bad != 0) return 1;
     }
 
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
     // ---- Greedy fused select+prob+cond parity (mtp_greedy_select_prob_cond vs CPU exact reference)
     {
         constexpr int64_t kRStride = 8192;
@@ -503,7 +503,7 @@ int main(int argc, char** argv) {
     }
 #endif
 
-#if !defined(STRATA_USE_HIP) && defined(CUDART_VERSION) && CUDART_VERSION >= 12040
+#if !defined(STRATA_BUILD_WAVE32) && defined(CUDART_VERSION) && CUDART_VERSION >= 12040
     // ---- CUDA 12.4+ direct-capture conditional graph + fused step-end + multi-slot isolation + T=0<->T>0 test
     {
         auto make_logits = [](int nv, int best_idx, float target_p) {

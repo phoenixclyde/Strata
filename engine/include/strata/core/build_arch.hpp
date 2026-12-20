@@ -43,6 +43,14 @@
 #define STRATA_BUILD_HIP 1
 #endif
 
+// W1439: the third answer, explicit.  NVIDIA CUDA is neither AMD backend (nor Metal/SYCL):
+// a guard that means "NVIDIA-only code" says !defined(STRATA_BUILD_HIP) or defined(STRATA_BUILD_NVIDIA),
+// never a raw compiler macro such as __HIPCC__ (undefined in both the CUDA build and the host pass
+// of a HIP build) or STRATA_USE_HIP (undefined on gfx906 by design).
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL)
+#define STRATA_BUILD_NVIDIA 1
+#endif
+
 // CMake passes STRATA_HIP_BUILD from the backend files as well, so a translation unit that includes nothing still sees
 // the family answer.  If the two ever disagree the header is right (it derives from the per-backend macros), so this is
 // only a compile-time tripwire for a half-updated build directory.

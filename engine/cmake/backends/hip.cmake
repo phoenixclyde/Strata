@@ -199,4 +199,23 @@ if(STRATA_HIP_GFX906)
   add_executable(gfx906_qsa_query_swizzle_probe bench/gfx906_qsa_query_swizzle_probe.cpp)
   target_link_libraries(gfx906_qsa_query_swizzle_probe PRIVATE strata_kernels ${_strata_gpu_runtime_target})
 endif()
+
+# W1439: the gfx906 build contract is tested, not assumed.
+#   gfx906_arch_contract_test  the canonical predicates on the real host-pass macros (build_arch.hpp)
+#   gfx906_guard_gate          the source/CMake guard audit against this configure's own build.ninja:
+#                              macro contract, no raw backend switches in compiled sources, every
+#                              engine/src file either compiled or allow-listed with a reason.
+if(STRATA_HIP_GFX906 AND STRATA_BUILD_TESTS)
+  add_executable(gfx906_arch_contract_test tests/core/gfx906_arch_contract_test.cpp)
+  target_include_directories(gfx906_arch_contract_test PRIVATE include)
+  target_link_libraries(gfx906_arch_contract_test PRIVATE ${_strata_gpu_runtime_target})
+  add_test(NAME gfx906_arch_contract_test COMMAND gfx906_arch_contract_test)
+  find_package(Python3 QUIET COMPONENTS Interpreter)
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME gfx906_guard_gate
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../ci/gfx906_guard_gate.py
+                     --build-ninja ${CMAKE_BINARY_DIR}/build.ninja --engine ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(gfx906_guard_gate PROPERTIES TIMEOUT 120)
+  endif()
+endif()
 endmacro()

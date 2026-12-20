@@ -467,6 +467,13 @@ def ci():
         fails.append("backend_guard_audit: " + (bg.stdout + bg.stderr).strip().replace("\n", " | ")[-400:])
     else:
         print("  " + bg.stdout.strip().splitlines()[-1])
+    # W1439: the gfx906 build-contract gate's fixtures (the full check runs against a gfx906 build.ninja;
+    # its self-test runs everywhere, like the one above).
+    gg = run([PY, str(HERE / "gfx906_guard_gate.py"), "--self-test"])
+    if gg.returncode != 0:
+        fails.append("gfx906_guard_gate --self-test: " + (gg.stdout + gg.stderr).strip().replace("\n", " | ")[-300:])
+    else:
+        print("  " + gg.stdout.strip().splitlines()[-1])
     # W1355: a test source that no build file names is a test nobody runs.  The W1352 audit counted 56 of them
     # with a plain filename grep, which was wrong both ways (a CMake macro that spells `${_tests_dir}/${name}.cpp`
     # looks unreferenced; an unquoted file(GLOB) hides its own directory).  The tool answers with build files only,

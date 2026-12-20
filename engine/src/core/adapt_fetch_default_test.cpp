@@ -10,7 +10,7 @@
 
 // W1435: df_ple_default() is false on HIP builds (include/strata/core/sm120_series.hpp), so the sm_120
 // cudart>=13000 table holds no STRATA_DF_PLE row here (same condition as is_hip_build() in nv_defaults.cpp).
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
 constexpr bool kHipBuild = true;
 #else
 constexpr bool kHipBuild = false;
