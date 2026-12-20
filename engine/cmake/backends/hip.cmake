@@ -80,6 +80,28 @@ macro(strata_hip_pf_own)
       target_compile_definitions(strata_pf_own PRIVATE STRATA_HIP_GFX1150=1)
     endif()
     target_link_libraries(strata_pf_own PUBLIC strata_quant hip::host roc::hipblas)
+    # W1441: strata_pf_own was the one GPU target that did not see build_arch.hpp, so after W1440 moved the source
+    # guards onto the header's predicates (STRATA_COMPILER_HIP, STRATA_BUILD_HIP, STRATA_PASS_DEVICE_HIP, ...) its TUs
+    # read them as undefined and compiled the CUDA fallback of src/prefill/moe_fused.cu (Backend compile checks run
+    # 50651585936: HIP ROCm 7.2 failed there with cudaFuncAttributes / hipFuncAttributes).  Give it what its guards ask
+    # for: the header on the C++/HIP compile line and the CMake-side family switch.  Deliberately not the whole
+    # strata_hip_runtime interface: its force-included hip_compat/cuda_runtime.h shim defines the __shfl_*_sync
+    # intrinsics macros, which collide with ROCm's hip_bf16.h when a ggml-cuda header pulls that in (moe_mmq.cu:
+    # "out-of-line definition of 'shfl_down_sync' ... namespace strata::hip_compat").  pf_own never had the shim
+    # force-included; its sources include the shim themselves where they need the CUDA names.  The gfx906 backend has
+    # no strata_hip_runtime target (its flags come from CMAKE_*_FLAGS, W1268), so this block is wave32 only.
+    if(TARGET strata_hip_runtime)
+      target_compile_definitions(strata_pf_own PRIVATE STRATA_USE_HIP=1 STRATA_HIP_BUILD=1)
+      if(MSVC)
+        target_compile_options(strata_pf_own PRIVATE
+          "$<$<COMPILE_LANGUAGE:CXX>:/FI${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp>"
+          "$<$<COMPILE_LANGUAGE:HIP>:SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp\">")
+      else()
+        target_compile_options(strata_pf_own PRIVATE
+          "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp\">"
+          "$<$<COMPILE_LANGUAGE:HIP>:SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp\">")
+      endif()
+    endif()
     # W1329/P1509: the A1b MMQ bridge (r63, c15345ce1) was wired into cuda.cmake only -- the 13
     # a1b_inst TUs that instantiate mul_mat_q_case, a1b_quantize.cu's quantize_mmq_q8_1_cuda, and
     # ggml-base for ggml_blck_size/type_size/type_name.  This macro is the other door to the same

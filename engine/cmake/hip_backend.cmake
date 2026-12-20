@@ -167,25 +167,6 @@ endif()
 target_compile_options(strata_hip_runtime INTERFACE
   "$<$<COMPILE_LANGUAGE:HIP>:-include>" "$<$<COMPILE_LANGUAGE:HIP>:${_strata_hip_force}>")
 
-# W1441: W1440 replaced the raw vendor macros (__HIPCC__, __HIP_PLATFORM_AMD__, GGML_USE_HIP, ...) in the source
-# guards with the predicates of build_arch.hpp (STRATA_BUILD_HIP / STRATA_BUILD_WAVE32 / STRATA_COMPILER_HIP /
-# STRATA_PASS_DEVICE_HIP ...).  Those predicates are only defined when the header is on the compile command, and
-# until now only the targets that link strata_hip_runtime saw it (and STRATA_USE_HIP).  strata_pf_own
-# (cmake/backends/hip.cmake) links strata_quant / hip::host directly, so its TUs read STRATA_COMPILER_HIP as
-# undefined and compiled the CUDA fallback of src/prefill/moe_fused.cu (Backend compile checks run 50651585936:
-# HIP ROCm 7.2 failed there with cudaFuncAttributes / hipFuncAttributes).  Like the gfx906 backend (W1268, the
-# CMAKE_*_FLAGS block), the wave32 backend now puts the header and the two CMake-side switches on every C++ and
-# HIP compile of this directory, whether or not the target links strata_hip_runtime.  C sources are left alone
-# (the header is C++).
-add_compile_definitions(STRATA_USE_HIP=1 STRATA_HIP_BUILD=1)
-if(MSVC)
-  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/FI${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp>")
-else()
-  add_compile_options(
-    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp\">"
-    "$<$<COMPILE_LANGUAGE:HIP>:SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/include/strata/core/build_arch.hpp\">")
-endif()
-
 # CMake does not infer HIP from Strata's existing CUDA-shaped .cu suffixes.
 file(GLOB_RECURSE _strata_hip_sources CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cu"

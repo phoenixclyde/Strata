@@ -754,10 +754,15 @@ W1440 the guards ask the header's predicates, so those TUs read `STRATA_COMPILER
 compile checks run 50651585936 failed on HIP ROCm 7.2 (`moe_fused.cu`: `cudaFuncAttributes`), CUDA
 12.9 and CUDA 13.0 (`quantize_act.cu`, `rope.cu`, `router_top10.cu`, `sampler.cu`: device helpers
 losing `__host__ __device__`). `cmake/backends/cuda.cmake` now puts `-include build_arch.hpp` on the
-C++ and CUDA compile flags, and `cmake/hip_backend.cmake` adds `STRATA_USE_HIP=1` /
-`STRATA_HIP_BUILD=1` plus the force-include at directory level (C++ and HIP languages), so every
-target — linked to the runtime interface or not — asks the same predicates. The gfx906 compile lines
-are unchanged (the two presets are not used by `STRATA_HIP_GFX906`).
+C++ and CUDA compile flags, and `cmake/backends/hip.cmake` gives `strata_pf_own` the same
+force-include plus `STRATA_USE_HIP=1` / `STRATA_HIP_BUILD=1` when the wave32 backend provides
+`strata_hip_runtime`, so this one GPU target sees the predicates like every other GPU target. (It
+deliberately does not link the whole runtime interface: the interface's force-included
+`hip_compat/cuda_runtime.h` shim defines the `__shfl_*_sync` macros and collides with ROCm's
+`hip_bf16.h` inside the ggml-cuda headers of `moe_mmq.cu`. A directory-wide `STRATA_USE_HIP` was
+tried first and rejected too: it turned `STRATA_BUILD_WAVE32` on inside `strata_kernels_cpu`, where
+`rdna23_opt.hpp` then asked for `<cuda_runtime.h>` — run 50656084081.) The gfx906 compile lines are
+unchanged (the two presets are not used by `STRATA_HIP_GFX906`).
 
 **Two cards: try `--pipeline-windows 2` (off by default on gfx906).** The first card starts the next verify window while the
 second still verifies this one ([MULTI_GPU.md](MULTI_GPU.md)). Add `--trim-stage-weights` with the explicit `--layer-split`.
