@@ -939,6 +939,18 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       add_test(NAME hip_gemm_bf16_parity COMMAND hip_gemm_bf16_parity)
       set_tests_properties(hip_gemm_bf16_parity PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
     endif()
+    # W1431/P1532: gfx906 prompt attention (qsa_decode_attn_batch, the wave64 kernel prefill calls) against an FP64
+    # host reference on every output element plus the two passes' per-phase time.  qsa_prompt_attn_parity skips (77)
+    # off gfx11/gfx12 and qsa_prompt_attn_batch declines on gfx906, so this is the kernel-level check + timing for
+    # the card (negative control: PATTN_WAVE64_NEG=1 must fail).  Guarded by STRATA_BUILD_TESTS so production flags
+    # keep the same link inputs.
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/hip/prompt_attn_wave64_parity.cpp")
+      add_executable(hip_prompt_attn_wave64_parity tests/hip/prompt_attn_wave64_parity.cpp)
+      target_include_directories(hip_prompt_attn_wave64_parity PRIVATE ${_strata_gpu_include_directories})
+      target_link_libraries(hip_prompt_attn_wave64_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+      add_test(NAME hip_prompt_attn_wave64_parity COMMAND hip_prompt_attn_wave64_parity)
+      set_tests_properties(hip_prompt_attn_wave64_parity PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+    endif()
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/flag_order_test.cu")
       add_executable(hip_flag_order_test tests/core/flag_order_test.cu)
       target_include_directories(hip_flag_order_test PRIVATE ${_strata_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/include)
