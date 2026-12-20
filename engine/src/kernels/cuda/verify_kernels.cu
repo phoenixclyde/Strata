@@ -1792,7 +1792,9 @@ void row_top_prob(const float* logits, int n_rows, int n_vocab, const int32_t* i
     check("row_top_prob");
 }
 
-#if !defined(STRATA_HIP_GFX906) || defined(STRATA_GFX906_HEAD_KERNELS_TEST)   // wave32 kernels (CUDA and RDNA HIP; wave64 gfx906 builds them only in the test lane, W1432/P1346; production keeps the one-block kernels)
+// W1433/P1699: the multi-block head kernels below (argmax_rows / argmax_rows_val_idx / argmax_merge_halves /
+// row_top_prob_split) are compiled on every backend, gfx906 included.  Its wave64 arg_block (W1432) is bitwise
+// equal to the one-block kernels (verify_parity on MI50); the predicates at the bottom enable them on gfx906.
 namespace {
 
 #if defined(STRATA_HIP_GFX906)
@@ -1995,26 +1997,6 @@ void row_top_prob_split(const float* logits, int n_rows, int n_vocab, const int3
         logits, n_vocab, ids, probs, (TopRow*) scratch);
     check("row_top_prob_split");
 }
-#else
-uint64_t argmax_rows_scratch_bytes(int) { return 0; }
-void argmax_rows(const float*, int, int, void*, int32_t*, void*) {
-    std::fprintf(stderr, "argmax_rows: not built for this backend\n");
-    std::exit(1);
-}
-void argmax_rows_val_idx(const float*, int, int, int, void*, float*, int32_t*, void*) {
-    std::fprintf(stderr, "argmax_rows_val_idx: not built for this backend\n");
-    std::exit(1);
-}
-void argmax_merge_halves(const float*, const int32_t*, const float*, const int32_t*, int, int32_t*, void*) {
-    std::fprintf(stderr, "argmax_merge_halves: not built for this backend\n");
-    std::exit(1);
-}
-uint64_t row_top_prob_scratch_bytes(int) { return 0; }
-void row_top_prob_split(const float* logits, int n_rows, int n_vocab, const int32_t* ids, float* probs, void*,
-                        void* stream) {
-    row_top_prob(logits, n_rows, n_vocab, ids, probs, stream);
-}
-#endif
 
 namespace {
 // grid (kNonfiniteBlocks, rows): block b of row t scans [b * per_block, +per_block) and writes its own word.  The
@@ -2055,7 +2037,13 @@ void or_u32_rows(uint32_t* dst, const uint32_t* src, int n, void* stream) {
 
 bool multi_block_head_ops() {
 #if defined(STRATA_HIP_GFX906)
-    return false;
+    // W1433/P1699: gfx906 builds the wave64 multi-block head kernels (W1432 test lane, bitwise equal to the
+    // one-block kernels).  On by default; STRATA_MULTI_BLOCK_ARGMAX=0 keeps the one-block kernels.
+    static const int env = [] {
+        const char* v = std::getenv("STRATA_MULTI_BLOCK_ARGMAX");
+        return v != nullptr ? (std::atoi(v) != 0 ? 1 : 0) : -1;
+    }();
+    return env != 0;
 #else
     static const int env = [] {
         const char* v = std::getenv("STRATA_MULTI_BLOCK_ARGMAX");
@@ -2079,7 +2067,7 @@ bool multi_block_head_ops() {
 
 bool argmax_rows_wanted() {
 #if defined(STRATA_HIP_GFX906)
-    return false;
+    return multi_block_head_ops();   // W1433/P1699: gfx906 wave64 argmax_rows is bitwise sample_tokens' greedy pick
 #else
     static const int env = [] {
         const char* v = std::getenv("STRATA_ARGMAX_ROWS");

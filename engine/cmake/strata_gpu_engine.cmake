@@ -958,12 +958,8 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       add_test(NAME hip_flag_order_test COMMAND hip_flag_order_test)
       set_tests_properties(hip_flag_order_test PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
     endif()
-    # W1432/P1346: the gfx906 wave64 multi-block head kernels (argmax_rows / row_top_prob_split) are built in
-    # the test lane only; production (STRATA_BUILD_TESTS=OFF) keeps the one-block kernels and its binary is
-    # unchanged.  verify_parity runs them on gfx906 and --bench times them against the one-block kernels.
-    if(TARGET strata_kernels)
-      target_compile_definitions(strata_kernels PRIVATE STRATA_GFX906_HEAD_KERNELS_TEST=1)
-    endif()
+    # W1433/P1699: the gfx906 wave64 multi-block head kernels are compiled in every build (the guard in
+    # verify_kernels.cu is gone), so no test-lane-only macro is needed here.
   endif()
 
   add_executable(dequant_s2_parity src/kernels/dequant_s2_parity.cpp)
