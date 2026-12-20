@@ -1792,10 +1792,12 @@ void row_top_prob(const float* logits, int n_rows, int n_vocab, const int32_t* i
     check("row_top_prob");
 }
 
-#if !defined(STRATA_HIP_GFX906)   // wave32 kernels (CUDA and RDNA HIP; wave64 gfx906 keeps the one-block kernels)
+#if !defined(STRATA_HIP_GFX906) || defined(STRATA_GFX906_HEAD_KERNELS_TEST)   // wave32 kernels (CUDA and RDNA HIP; wave64 gfx906 builds them only in the test lane, W1432/P1346; production keeps the one-block kernels)
 namespace {
 
-#if defined(__HIPCC__)
+#if defined(STRATA_HIP_GFX906)
+constexpr int kArgMaxBlocks = 128, kArgThreads = 256, kTopBlocks = 8;   // gfx906 wave64: 256-thread blocks (4 waves), 8 x 128-thread splits (2 waves a block)
+#elif defined(__HIPCC__)
 constexpr int kArgMaxBlocks = 128, kArgThreads = 256, kTopBlocks = 32;   // RDNA HIP (#3264): single-warp blocks, no block barrier
 #else
 constexpr int kArgMaxBlocks = 128, kArgThreads = 256, kTopBlocks = 8;
@@ -1807,6 +1809,34 @@ __device__ __forceinline__ void arg_take(float ov, int oi, float& bv, int& bi) {
 }
 
 // a block's (value, index) pick, in thread 0; `none` is the index of no candidate
+#if defined(STRATA_HIP_GFX906)
+// W1432/P1346: gfx906 is wave64 -- a warp is 64 lanes (offsets 32..1, width 64: strata_hip.h defaults every
+// shuffle to a LOGICAL 32-lane half-wave, so a 64-lane reduction must pass the width), a 256-thread
+// block is four waves and a 128-thread split block two.  Same rule as the wave32 form below (larger value, ties
+// to the lower index), so the pick is bitwise sample_tokens' greedy pick.
+__device__ __forceinline__ void arg_block(float& bv, int& bi, int none) {
+    __shared__ float sv[64];
+    __shared__ int si[64];
+    for (int off = 32; off > 0; off >>= 1) {
+        const float ov = __shfl_down_sync(0xffffffffffffffffull, bv, off, 64);
+        const int oi = __shfl_down_sync(0xffffffffffffffffull, bi, off, 64);
+        arg_take(ov, oi, bv, bi);
+    }
+    const int warp = (int) (threadIdx.x >> 6), lane = (int) (threadIdx.x & 63);
+    if (lane == 0) { sv[warp] = bv; si[warp] = bi; }
+    __syncthreads();
+    if (warp == 0) {
+        const int nw = (int) (blockDim.x >> 6);
+        bv = lane < nw ? sv[lane] : __int_as_float(0xff800000);
+        bi = lane < nw ? si[lane] : none;
+        for (int off = 32; off > 0; off >>= 1) {
+            const float ov = __shfl_down_sync(0xffffffffffffffffull, bv, off, 64);
+            const int oi = __shfl_down_sync(0xffffffffffffffffull, bi, off, 64);
+            arg_take(ov, oi, bv, bi);
+        }
+    }
+}
+#else
 __device__ __forceinline__ void arg_block(float& bv, int& bi, int none) {
     __shared__ float sv[32];
     __shared__ int si[32];
@@ -1829,6 +1859,7 @@ __device__ __forceinline__ void arg_block(float& bv, int& bi, int none) {
         }
     }
 }
+#endif
 
 // A row's scratch, whatever the launch's row count (one scratch serves windows of every size): its counter, then
 // the blocks' values and indices.
