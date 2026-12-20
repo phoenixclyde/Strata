@@ -108,7 +108,7 @@ bool ggml_cuda_kernel_can_use_pdl(const void * kernel) {
 }
 #endif  // defined(GGML_CUDA_USE_PDL)
 
-#if defined(GGML_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 namespace {
 
 unsigned parse_hex(const std::string& value) {
@@ -159,7 +159,7 @@ const ggml_cuda_device_info & ggml_cuda_info() {
             cudaDeviceProp prop;
             CUDA_CHECK(cudaGetDeviceProperties(&prop, id));
             auto & d = in.devices[id];
-#if defined(GGML_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
             d.cc = ggml_cuda_parse_amd_id(prop.gcnArchName);
             if ((d.cc & 0xff00) == 0) {
                 // Fall back to HIP's device version fields if its architecture name is unavailable.

@@ -24,7 +24,7 @@
 
 #include <cstdlib>
 #include "strata/kernels/gfx_arch.hpp"
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 #include "strata/kernels/hip_unsloth_wmma.hpp"
 #endif
 
@@ -61,7 +61,7 @@ static bool strata_wmma_gfx11_device() {
 
 // The same answer for host code that decides whether to pad an activation's row stride (prefill.cpp, STRATA_PF_PAD).
 bool strata_pf_padded_gemm_available() {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     return strata_wmma_gfx11_device() || strata::kernels::hip_unsloth::hip_wmma_device_available();
 #else
     return strata_wmma_gfx11_device();
@@ -304,7 +304,7 @@ static inline bool strata_wmma_gemm_dispatch(const uint16_t* X, const uint16_t* 
 bool strata_wmma_gemm_f16(const uint16_t* X, const uint16_t* W, float* Y,
                           int64_t T, int64_t N, int64_t K, int64_t ldy, float beta,
                           void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (!strata_wmma_gfx11_device()) {
         return strata::kernels::hip_unsloth::hip_unsloth_wmma_gemm_f16(X, K, W, K, Y, T, N, K, ldy, beta, stream);
     }
@@ -315,7 +315,7 @@ bool strata_wmma_gemm_f16(const uint16_t* X, const uint16_t* W, float* Y,
 bool strata_wmma_gemm_bf16(const uint16_t* X, const uint16_t* W, float* Y,
                            int64_t T, int64_t N, int64_t K, int64_t ldy, float beta,
                            void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (!strata_wmma_gfx11_device()) {
         return strata::kernels::hip_unsloth::hip_unsloth_wmma_gemm_bf16(X, K, W, K, Y, T, N, K, ldy, beta, stream);
     }
@@ -708,7 +708,7 @@ bool strata_pf_gemm_f16_ld(const uint16_t* X, int64_t ldx, const uint16_t* W, in
     if (ldx < K || ldw < K || ldx % 8 != 0 || ldw % 8 != 0 || ldx > (1LL << 30) || ldw > (1LL << 30)) return false;
     if (ldy < N || T > (1LL << 30) || N > (1LL << 30) || K > (1LL << 30)) return false;
     if (!strata_wmma_gfx11_device()) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
         return strata::kernels::hip_unsloth::hip_unsloth_wmma_gemm_f16(X, ldx, W, ldw, Y, T, N, K, ldy, beta, stream);
 #else
         return false;
@@ -739,7 +739,7 @@ bool strata_pf_gemm_f16_ld(const uint16_t* X, int64_t ldx, const uint16_t* W, in
 // Non-GFX11 compilation fallback (forwards to RDNA4 gfx12 Wave32 WMMA when built with HIP)
 bool strata_pf_gemm_f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy,
                         float beta, void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     return strata::kernels::hip_unsloth::hip_unsloth_wmma_gemm_f16(X, K, W, K, Y, T, N, K, ldy, beta, stream);
 #else
     (void) X; (void) W; (void) Y; (void) T; (void) N; (void) K; (void) ldy; (void) beta; (void) stream;
@@ -748,7 +748,7 @@ bool strata_pf_gemm_f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t 
 }
 bool strata_pf_gemm_f16_ld(const uint16_t* X, int64_t ldx, const uint16_t* W, int64_t ldw, float* Y, int64_t T,
                            int64_t N, int64_t K, int64_t ldy, float beta, void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     return strata::kernels::hip_unsloth::hip_unsloth_wmma_gemm_f16(X, ldx, W, ldw, Y, T, N, K, ldy, beta, stream);
 #else
     (void) X; (void) ldx; (void) W; (void) ldw; (void) Y; (void) T; (void) N; (void) K; (void) ldy; (void) beta; (void) stream;
@@ -757,7 +757,7 @@ bool strata_pf_gemm_f16_ld(const uint16_t* X, int64_t ldx, const uint16_t* W, in
 }
 // Padded activation row stride is supported whenever gfx11 or gfx12 Wave32 WMMA is available.
 bool strata_pf_padded_gemm_available() {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     return strata::kernels::hip_unsloth::hip_wmma_device_available();
 #else
     return false;
@@ -773,7 +773,7 @@ bool strata_pf_hcdown_exact_bf16(const uint16_t*, int64_t, const uint16_t*, floa
 bool strata_wmma_gemm_f16(const uint16_t* X, const uint16_t* W, float* Y,
                           int64_t T, int64_t N, int64_t K, int64_t ldy, float beta,
                           void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     return strata::kernels::hip_unsloth::hip_unsloth_wmma_gemm_f16(X, K, W, K, Y, T, N, K, ldy, beta, stream);
 #else
     (void) X; (void) W; (void) Y; (void) T; (void) N; (void) K; (void) ldy; (void) beta; (void) stream;
@@ -784,7 +784,7 @@ bool strata_wmma_gemm_f16(const uint16_t* X, const uint16_t* W, float* Y,
 bool strata_wmma_gemm_bf16(const uint16_t* X, const uint16_t* W, float* Y,
                            int64_t T, int64_t N, int64_t K, int64_t ldy, float beta,
                            void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     return strata::kernels::hip_unsloth::hip_unsloth_wmma_gemm_bf16(X, K, W, K, Y, T, N, K, ldy, beta, stream);
 #else
     (void) X; (void) W; (void) Y; (void) T; (void) N; (void) K; (void) ldy; (void) beta; (void) stream;

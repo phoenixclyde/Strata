@@ -41,7 +41,7 @@ struct Nvfp4Block {
 };
 static_assert(sizeof(Nvfp4Block) == 36);
 
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
 #define STRATA_NVFP4_DEC_DEV 1
 #endif
 

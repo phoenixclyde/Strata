@@ -23,7 +23,7 @@
 #include <cuda_runtime.h>
 #include "strata/kernels/gfx_arch.hpp"
 #elif !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && \
-    (defined(__CUDACC__) || defined(STRATA_ENABLE_CUDA) || defined(CUDART_VERSION) || __has_include(<cuda_runtime.h>))
+    (defined(STRATA_COMPILER_CUDA) || defined(STRATA_BUILD_NVIDIA) || defined(CUDART_VERSION) || __has_include(<cuda_runtime.h>))
 #include <cuda_runtime.h>
 #include "strata/core/kqp_cuda.hpp"
 #define STRATA_R9700_DRAFT_CUDA_BUILT 1

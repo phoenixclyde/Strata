@@ -67,7 +67,7 @@ __device__ __forceinline__ uint16_t hf(float f) { return __half_as_ushort(__floa
 // images converted (hf_sat is their one funnel) and how many were beyond 65504 or NaN; W and Y are counted in gemm.cu.
 // Off, the cost is one flag read per value.  The max is kept as float bits (positive floats order as unsigned ints),
 // and a thread takes the atomic only when it beats the value it read, so the atomics stop once the max has settled.
-#if defined(__HIPCC__)   // HIP only: the CUDA kernels stay exactly as they were (no flag read in hf_sat)
+#if defined(STRATA_COMPILER_HIP)   // HIP only: the CUDA kernels stay exactly as they were (no flag read in hf_sat)
 __device__ int g_f16_range_on = 0;
 __device__ unsigned g_f16_range_max = 0;
 __device__ unsigned long long g_f16_range_over = 0;
@@ -79,7 +79,7 @@ __device__ __forceinline__ void f16_range_note(float f) {
 }
 #endif
 __device__ __forceinline__ uint16_t hf_sat(float f) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (g_f16_range_on) f16_range_note(f);
 #endif
     return hf(isnan(f) ? f : fminf(fmaxf(f, -65504.0f), 65504.0f));
@@ -95,7 +95,7 @@ __device__ __forceinline__ uint16_t bf_to_hf_conv(uint16_t b) {
 }
 // The prompt path's 16-bit activation image for the BF16-weight GEMMs: BF16, or FP16 where the GEMM library is fast
 // only in FP16 (prompt_f16() in gemm.cu: rocBLAS on gfx103x).  Set once per device before the first prompt.
-#if defined(__HIPCC__)   // HIP only (#835): the CUDA kernels stay exactly as they were, they never read the flag
+#if defined(STRATA_COMPILER_HIP)   // HIP only (#835): the CUDA kernels stay exactly as they were, they never read the flag
 __device__ int g_act_f16 = 0;
 __device__ __forceinline__ uint16_t act16(float f) { return g_act_f16 ? hf_sat(f) : bf(f); }
 #else
@@ -134,7 +134,7 @@ void check(const char* what) {
     }
 }
 unsigned blocks_for(int64_t n, int t = 256) { return (unsigned) ((n + t - 1) / t); }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 bool is_desktop_sm120() {
     static strata::core::PerDeviceFlag<> sm120_dev;
     int dev = 0;
@@ -472,7 +472,7 @@ __global__ void __launch_bounds__(256) gr_write_norm_rs_kernel(float* __restrict
 // Reloads xv from xs[N] (already in SMEM for exact scalar ss order) after block_sum to keep regs <= 48 and STACK:0.
 // Built on CUDA and on HIP; the HIP launches are R9700-only (STRATA_R9700_Q4=1 on gfx1201), with DM16 and BF16 R16 support.
 template <bool FUSE_INJ, bool FUSE_COMBINE, bool DM16 = false, bool R16 = false>
-#if defined(__HIPCC__) || (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 700))
+#if defined(STRATA_COMPILER_HIP) || (defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 700))
 __global__ void __launch_bounds__(256) gr_write_norm_rs_tok_kernel(
 #else
 __global__ void __launch_bounds__(256, 4) gr_write_norm_rs_tok_kernel(
@@ -496,7 +496,7 @@ __global__ void __launch_bounds__(256, 4) gr_write_norm_rs_tok_kernel(
     static_assert((N & 3) == 0, "gr_write_norm_rs_tok_kernel requires N % 4 == 0");
     constexpr int N4 = N / 4;
     __shared__ float sh[32];
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     __shared__ __align__(16) float xs[N];   // CUDA: the v0.2.31 exact scalar ss order (gr_write_norm_rs_kernel's), unchanged
 #endif
     __shared__ float s_sc[HC];
@@ -659,7 +659,7 @@ __global__ void __launch_bounds__(256, 4) gr_write_norm_rs_tok_kernel(
                         r4[d4] = xv;
                     }
                     xv_reg[k] = xv;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
                     ss = fmaf(xv.x, xv.x, ss);
                     ss = fmaf(xv.y, xv.y, ss);
                     ss = fmaf(xv.z, xv.z, ss);
@@ -670,7 +670,7 @@ __global__ void __launch_bounds__(256, 4) gr_write_norm_rs_tok_kernel(
                 }
             }
         }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         __syncthreads();
 #pragma unroll
         for (int d = tid; d < N; d += 256) ss += xs[d] * xs[d];
@@ -702,7 +702,7 @@ __global__ void __launch_bounds__(256, 4) gr_write_norm_rs_tok_kernel(
                     (uint32_t) bf_lo(y6, h6) | ((uint32_t) bf_lo(y7, h7) << 16));
             }
             if constexpr (FUSE_INJ) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
                 const bool is_h16 = (g_act_f16 != 0) || (f16img != 0);
                 const float fx0 = is_h16 ? __half2float(__ushort_as_half(o0)) : __uint_as_float((uint32_t) o0 << 16);
                 const float fx1 = is_h16 ? __half2float(__ushort_as_half(o1)) : __uint_as_float((uint32_t) o1 << 16);
@@ -751,7 +751,7 @@ __global__ void __launch_bounds__(256, 4) gr_write_norm_rs_tok_kernel(
                         xlo4[d4] = make_uint2((uint32_t) l0 | ((uint32_t) l1 << 16), (uint32_t) l2 | ((uint32_t) l3 << 16));
                     }
                     if constexpr (FUSE_INJ) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
                         const bool is_h16 = (g_act_f16 != 0) || (f16img != 0);
                         const float fx0 = is_h16 ? __half2float(__ushort_as_half(o0)) : __uint_as_float((uint32_t) o0 << 16);
                         const float fx1 = is_h16 ? __half2float(__ushort_as_half(o1)) : __uint_as_float((uint32_t) o1 << 16);
@@ -793,14 +793,14 @@ __global__ void __launch_bounds__(256, 4) gr_write_norm_rs_tok_kernel(
         }
     }
 }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 
 // ---- Scaled-FP16 Hyper-Connection Residual (STRATA_PF_R16=1, clean-room MIT)
 // Stores R16 = fp16(R * 0.25f) (10-bit mantissa, range +-262,016), halving all 78 HC read + write DRAM hops.
 // Schedule tuned on RTX 5090 sm_120 (1,200 NVRTC trials): L2 prefetch next stream, L2::256B loads, .wt R stores,
 // zero SMEM xs staging (register-only ss), STACK:0.
 __device__ __forceinline__ uint2 r16_ld_u2_nc256(const uint2* p) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     uint2 r;
     asm volatile("ld.global.L2::256B.v2.u32 {%0, %1}, [%2];" : "=r"(r.x), "=r"(r.y) : "l"(p) : "memory");
     return r;
@@ -809,7 +809,7 @@ __device__ __forceinline__ uint2 r16_ld_u2_nc256(const uint2* p) {
 #endif
 }
 __device__ __forceinline__ void r16_st_u2_wt(uint2* p, uint2 v) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     asm volatile("st.global.wt.v2.u32 [%0], {%1, %2};" :: "l"(p), "r"(v.x), "r"(v.y) : "memory");
 #else
     *p = v;
@@ -924,7 +924,7 @@ __device__ __forceinline__ void gr_mxfp8_amax_ue8m0(float amax, uint8_t& ue8m0, 
     }
 }
 template <bool FUSE_INJ, bool FUSE_COMBINE, bool DM16, bool XN_FP8 = false>
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 700)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 700)
 __global__ void __launch_bounds__(256) gr_write_norm_rs_r16_tok_kernel(
 #else
 __global__ void __launch_bounds__(256, GRW_PER4 <= 2 ? 3 : 2) gr_write_norm_rs_r16_tok_kernel(
@@ -1047,7 +1047,7 @@ __global__ void __launch_bounds__(256, GRW_PER4 <= 2 ? 3 : 2) gr_write_norm_rs_r
 
 #pragma unroll 1
     for (int c = 0; c < HC; ++c) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
         if (c + 1 < HC) {
             const uint2* rn = reinterpret_cast<const uint2*>(R16 + (t * HC + c + 1) * N);
 #pragma unroll
@@ -1101,7 +1101,7 @@ __global__ void __launch_bounds__(256, GRW_PER4 <= 2 ? 3 : 2) gr_write_norm_rs_r
                 }
             }
             if constexpr (XN_FP8) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 890
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 890
                 float amax = (d4 < N4) ? fmaxf(fmaxf(fabsf(y0), fabsf(y1)), fmaxf(fabsf(y2), fabsf(y3))) : 0.0f;
                 amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, 1));
                 amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, 2));
@@ -1409,7 +1409,7 @@ __global__ void gdn_conv_tiled_kernel(const float* __restrict__ hist, const floa
         v0 = v1; v1 = v2; v2 = x;
     }
 }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 // Aurora (S23, opt-in STRATA_GDN_CONVL2=1): gdn_conv_tiled_kernel with gdn_l2_kernel folded in.  A block's 128 threads
 // are the 128 channels of one head, so for the q / k heads (block < 2 HK) the norm's sum of squares is the block's:
 // the same warp_sum, the same four partials added in the same order, the same v * rsqrtf(ss + eps) on the same
@@ -1912,7 +1912,7 @@ __global__ void __launch_bounds__(CB * RG) gdn_rec_cols_pipe_fast_kernel(float* 
 }
 #endif
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // The recurrence with one thread for the three value heads that share a key head (head % HK): column c of heads
 // qh, qh + 16 and qh + 32, row group rg.  gdn_rec_cols_pipe_kernel spends its time in shared memory, not in
 // arithmetic: every thread of a warp needs the same 32 q and k values per token (the k twice), and a warp receives one
@@ -1924,7 +1924,7 @@ __global__ void __launch_bounds__(CB * RG) gdn_rec_cols_pipe_fast_kernel(float* 
 // before the writes after it.  64 blocks instead of 192.  Per value head and column the same arithmetic in the same
 // order: the same bits (src/prefill/gdn_rec_parity.cu checks them and times the variants: 1.41x on a 4080 Super).
 // sm_80+ cards that hold its 64 blocks at once (gdn_keyhead_ok); STRATA_GDN_KEYHEAD=0: gdn_rec_cols_pipe_kernel.
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
 #define STRATA_GDN_CP_ASYNC 0   // Turing builds: plain copies (never launched there, see gdn_keyhead_ok)
 #else
 #define STRATA_GDN_CP_ASYNC 1
@@ -2627,7 +2627,7 @@ const char* gdn_chunk_why(bool tc, cudaError_t e, bool any_sms, bool split = fal
     return buf;
 }
 #endif
-#if defined(__HIPCC__)   // the Aurora (gfx11) recurrence kernels: AMD builds only
+#if defined(STRATA_COMPILER_HIP)   // the Aurora (gfx11) recurrence kernels: AMD builds only
 // Aurora (S23): the recurrence with the column-split grid of gdn_rec_cols_pipe_kernel (four 32-column blocks per value
 // head) but FOUR LANES per column, lane g holding the column's state rows 32g .. 32g + 31 in registers - exactly the
 // row group the old kernel's thread (col, rg = g) held - so a token needs no __syncthreads: the four kv / o partials
@@ -3507,7 +3507,7 @@ __global__ void __launch_bounds__(S) gdn_out_norm_kernel(const float* __restrict
     const float v = oc * rsqrtf(ss / (float) S + eps) * gamma[col] * sigm(z[t * HV * S + head * S + col]);
     y16[(size_t) t * ld16 + (size_t) head * S + col] = hf(v);   // (the FP32 normalized value is not stored: nothing reads it)
 }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // 1 warp per (token, head) row, 4 warps (4 consecutive heads) per 128-thread block: zero __syncthreads(), zero SMEM,
 // 4x fewer blocks, 4x ILP, identical 32-lane warp_sum quarters + left-to-right sum order (bitwise parity with gdn_out_norm_kernel).
 __global__ void __launch_bounds__(S) gdn_out_norm_warp4_kernel(const float* __restrict__ z, const float* __restrict__ gamma,
@@ -3877,7 +3877,7 @@ __global__ void __launch_bounds__(256) rms_rope_rows_kernel(const float* in, int
     // square) is another rounding than the sum of two rounded squares; hip_qsa_nr_parity found it on gfx1151, and __fmul_rn
     // does not stop it: it compiles to the same v_fmac).
     float ss = x * x;
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     asm volatile("" : "+v"(ss));
 #endif
     const float sc = rsqrtf(block_sum(ss, sh) / (float) dim + eps);
@@ -3965,7 +3965,7 @@ __global__ void kv_append_kernel(const float* __restrict__ K, const float* __res
 }
 __global__ void to_f16_kernel(const float* __restrict__ x, uint16_t* __restrict__ y, int64_t n) {
     for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (int64_t) gridDim.x * blockDim.x)
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         y[i] = hf_sat(x[i]);   // saturated and counted like every other FP16 image (the hc / embedding image on gfx103x)
 #else
         y[i] = hf(x[i]);       // CUDA: as it was
@@ -3990,7 +3990,7 @@ __global__ void to_bf16_kernel(const float* __restrict__ x, uint16_t* __restrict
 // lo16 and w_up tiles staged in LDS), and each lane already holds the 4 streams' values of its (token, column) - the
 // mix (x_c = R * rs * w, sum of x_c * sigmoid(gated_c), / 4) runs in registers, in gr_mix_r_kernel's order.  The
 // GEMM sums K in another order than hipBLASLt: rounding-level, hence opt-in and quality-gated.
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 typedef __bf16 um_b16 __attribute__((ext_vector_type(16)));
 typedef float um_f8 __attribute__((ext_vector_type(8)));
 __device__ __forceinline__ um_f8 um_wmma(um_b16 a, um_b16 b, um_f8 c) {
@@ -4609,7 +4609,7 @@ bool gr_norm_down_silu_r16_gfx12_launch(const uint16_t* R16, const float* rs, co
     return true;
 }
 #endif
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // S23 on CUDA (sm_80+; opt-in STRATA_HC_UPMIX=1, see hc_upmix in prefill.cpp): the hyper-connection read's up
 // projection (lo16 x w_up^T, BF16 in, FP32 accumulate over K = 320) with gr_mix_r as its epilogue, so `gated`
 // (T x 10240 FP32, 336 MB for an 8,192-token chunk) is neither written by the GEMM nor read back by the mix - gr_mix_r
@@ -4621,7 +4621,7 @@ bool gr_norm_down_silu_r16_gfx12_launch(const uint16_t* R16, const float* rs, co
 // summing K in the same order (CUDA 13.3 on an RTX 5090 from 33 tokens: gr_upmix_parity) `mixed` is the default pair's
 // bits.
 constexpr int UC_BM = 128, UC_BD = 32;   // tokens, columns a stream
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800   // cp.async, bf16 mma: the kernel is empty before sm_80
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800   // cp.async, bf16 mma: the kernel is empty before sm_80
 constexpr int UC_KC = 32, UC_LD = UC_KC + 8;   // k a slice, a staged row
 __device__ __forceinline__ void uc_pf_l2(const float* p) { asm volatile("prefetch.global.L2 [%0];" ::"l"(p)); }
 __device__ __forceinline__ void uc_cp16(void* s, const void* g) {
@@ -4647,7 +4647,7 @@ __global__ void __launch_bounds__(256, 2) gr_upmix_cuda_kernel(const uint16_t* _
                                                               uint16_t* __restrict__ mixed16,
                                                               uint16_t* __restrict__ mixed_h,
                                                               int64_t T) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     static_assert(HC == 4 && (N % UC_BD) == 0 && (LR % UC_KC) == 0, "gr_upmix_cuda_kernel geometry");
     union UpSmem {
         struct {
@@ -4919,7 +4919,7 @@ void kv_append(const float* K, const float* V, int64_t T, int64_t pos0, const in
     check("kv_append");
 }
 void set_act_f16(bool on) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     (void) on;   // CUDA: the activation image is always BF16
     return;
 #else
@@ -4931,7 +4931,7 @@ void set_act_f16(bool on) {
 #endif
 }
 void set_f16_range(bool on) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     const int v = on ? 1 : 0;
     if (cudaMemcpyToSymbol(g_f16_range_on, &v, sizeof v) != cudaSuccess) {
         std::fprintf(stderr, "prefill: setting the FP16 range check failed: %s\n", cudaGetErrorString(cudaGetLastError()));
@@ -4942,7 +4942,7 @@ void set_f16_range(bool on) {
 #endif
 }
 bool f16_range_read(float& max_abs, unsigned long long& over, bool reset) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     (void) max_abs; (void) over; (void) reset;
     return false;
 #else
@@ -4990,7 +4990,7 @@ void gr_norm_rs(const float* R, const float* w_norm, float eps, float* rs, uint1
 }
 void gr_mix_r(const float* R, const float* rs, const float* w_norm, const float* gated, float* mixed, uint16_t* mixed16,
               int64_t T, void* stream, uint16_t* mixed_h, uint16_t* mixed16_lo) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if constexpr ((N & 3) == 0) {
         if (T > 0 && strata::core::r9700_pf_exact() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_EXACT_MIX4", false) &&
             (((uintptr_t) R | (uintptr_t) w_norm | (uintptr_t) gated) & 15u) == 0 &&
@@ -5011,7 +5011,7 @@ void gr_mix_r(const float* R, const float* rs, const float* w_norm, const float*
 }
 bool gr_norm_down_silu_r16(const uint16_t* R16, const float* rs, const float* w_norm, const uint16_t* wd,
                            uint16_t* lo16, int64_t T, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (!R16 || !rs || !w_norm || !wd || !lo16 || T <= 0 || LR != 256) return false;
     if ((((uintptr_t) R16 | (uintptr_t) wd | (uintptr_t) w_norm) & 15u) != 0) return false;
     if (!strata::core::r9700_pf_fast()) return false;
@@ -5022,7 +5022,7 @@ bool gr_norm_down_silu_r16(const uint16_t* R16, const float* rs, const float* w_
 #endif
 }
 bool gr_down_silu(const uint16_t* xn16, int64_t ldx, const uint16_t* wd, uint16_t* lo16, int64_t T, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (strata::core::r9700_pf_fast() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_HC_DOWN", false)) {
         return gr_down_silu_gfx12_launch(xn16, ldx, wd, lo16, T, stream);
     }
@@ -5033,7 +5033,7 @@ bool gr_down_silu(const uint16_t* xn16, int64_t ldx, const uint16_t* wd, uint16_
 }
 bool gr_upmix(const uint16_t* lo16, const uint16_t* w_up, const float* R, const float* rs, const float* w_norm,
               float* mixed, uint16_t* mixed16, uint16_t* mixed_h, int64_t T, void* stream, bool r16) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     // per card (#4431): a gfx11 + gfx12 layer split asks this from both; a process-wide answer made by the first card launched the gfx11 kernel on the other
     static strata::core::PerDeviceFlag<> gfx11_dev;
     int dev = 0;
@@ -5101,7 +5101,7 @@ bool gr_upmix(const uint16_t* lo16, const uint16_t* w_up, const float* R, const 
 }
 bool gr_upmix_r16(const uint16_t* lo16, const uint16_t* w_up, const uint16_t* R16, const float* rs, const float* w_norm,
                   float* mixed, uint16_t* mixed16, uint16_t* mixed_h, int64_t T, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) lo16; (void) w_up; (void) R16; (void) rs; (void) w_norm; (void) mixed; (void) mixed16; (void) mixed_h;
     (void) T; (void) stream;
     return false;
@@ -5137,7 +5137,7 @@ bool pf_fuse_combine_write_on() {
         const char* v = std::getenv("STRATA_PF_FUSE_COMBINE_WRITE");
         return v && v[0] ? (v[0] != '0' ? 1 : 0) : -1;
     }();
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (env >= 0) return env != 0;
     return (strata::core::r9700_pf_fast() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_COMB_WR", true)) || (strata::core::r9700_pf_exact() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_EXACT_HC4", true));
 #else
@@ -5159,7 +5159,7 @@ void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_l
         check("gr_write_norm_rs_r16");
         return;
     }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if constexpr ((N & 3) == 0) {
         if (pf_fuse_combine_write_on() && T >= 64 && (eff_ldx & 3) == 0 &&
             (((uintptr_t) R | (uintptr_t) bo | (uintptr_t) w_norm_next) & 15u) == 0 &&
@@ -5173,7 +5173,7 @@ void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_l
         }
     }
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if constexpr ((N & 3) == 0) {
         if (strata::core::r9700_pf_exact() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_EXACT_HC4", true) &&
             (eff_ldx & 3) == 0 && (((uintptr_t) R | (uintptr_t) bo | (uintptr_t) w_norm_next) & 15u) == 0 &&
@@ -5195,7 +5195,7 @@ void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_l
 bool gr_write_norm_rs_inject(float* R, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next,
                              const uint16_t* w_inj_next, float eps, float* rs, uint16_t* xn16, float* inj_next_out,
                              int64_t T, void* stream, uint16_t* xn16_lo, int64_t ldx, bool f16img, bool r16) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (f16img) return false;
 #endif
     if (T <= 0 || w_inj_next == nullptr || inj_next_out == nullptr || xn16_lo != nullptr) return false;
@@ -5242,7 +5242,7 @@ bool gr_combine_f32_write_norm_rs(float* R, const float* Dm, const int32_t* slot
             R, nullptr, Dm, slot, w, shared, sg, inj, inj_ld, w_norm_next, nullptr,
             eps, rs, xn16, xn16_lo, nullptr, eff_ldx, f16img ? 1 : 0);
     } else {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         if (strata::core::r9700_pf_exact()) {
             gr_write_norm_rs_exact_tok_kernel<true><<<(unsigned) T, 256, 0, (cudaStream_t) stream>>>(
                 R, nullptr, Dm, slot, w, shared, sg, inj, inj_ld, w_norm_next,
@@ -5261,7 +5261,7 @@ bool gr_combine_f32_write_norm_rs_inject(float* R, const float* Dm, const int32_
                                          const float* w_norm_next, const uint16_t* w_inj_next, float eps, float* rs,
                                          uint16_t* xn16, float* inj_next_out, int64_t T, void* stream,
                                          uint16_t* xn16_lo, int64_t ldx, bool f16img, bool dm16, bool r16) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (f16img) return false;
 #endif
     if (T <= 0 || w_inj_next == nullptr || inj_next_out == nullptr || xn16_lo != nullptr) return false;
@@ -5297,7 +5297,7 @@ bool gr_combine_f16_write_norm_rs(float* R, const uint16_t* Dm16, const int32_t*
                                   const float* sg, const float* inj, int64_t inj_ld, const float* w_norm_next,
                                   float eps, float* rs, uint16_t* xn16, int64_t T, void* stream,
                                   uint16_t* xn16_lo, int64_t ldx, bool f16img) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R; (void) Dm16; (void) slot; (void) w; (void) shared; (void) sg; (void) inj; (void) inj_ld;
     (void) w_norm_next; (void) eps; (void) rs; (void) xn16; (void) T; (void) stream; (void) xn16_lo; (void) ldx; (void) f16img;
     return false;
@@ -5319,7 +5319,7 @@ bool gr_combine_f16_write_norm_rs_inject(float* R, const uint16_t* Dm16, const i
                                          const float* w_norm_next, const uint16_t* w_inj_next, float eps, float* rs,
                                          uint16_t* xn16, float* inj_next_out, int64_t T, void* stream,
                                          uint16_t* xn16_lo, int64_t ldx, bool f16img) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R; (void) Dm16; (void) slot; (void) w; (void) shared; (void) sg; (void) inj; (void) inj_ld;
     (void) w_norm_next; (void) w_inj_next; (void) eps; (void) rs; (void) xn16; (void) inj_next_out; (void) T;
     (void) stream; (void) xn16_lo; (void) ldx; (void) f16img;
@@ -5338,7 +5338,7 @@ bool gr_combine_f16_write_norm_rs_inject(float* R, const uint16_t* Dm16, const i
 #endif
 }
 void gr_f32_to_r16(const float* R, uint16_t* R16, int64_t n, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R; (void) R16; (void) n; (void) stream;
 #else
     if (n <= 0) return;
@@ -5348,7 +5348,7 @@ void gr_f32_to_r16(const float* R, uint16_t* R16, int64_t n, void* stream) {
 #endif
 }
 void gr_r16_to_f32(const uint16_t* R16, float* R, int64_t n, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) R; (void) n; (void) stream;
 #else
     if (n <= 0) return;
@@ -5358,7 +5358,7 @@ void gr_r16_to_f32(const uint16_t* R16, float* R, int64_t n, void* stream) {
 #endif
 }
 void gr_r16_tap_rows(const uint16_t* R16, float* out, int64_t out_stride, int64_t n_embd, int hc, int rows, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) out; (void) out_stride; (void) n_embd; (void) hc; (void) rows; (void) stream;
 #else
     if (rows <= 0) return;
@@ -5369,7 +5369,7 @@ void gr_r16_tap_rows(const uint16_t* R16, float* out, int64_t out_stride, int64_
 }
 void gr_norm_rs_r16(const uint16_t* R16, const float* w_norm, float eps, float* rs, uint16_t* xn16, int64_t T,
                     void* stream, int64_t ldx, bool f16img) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) w_norm; (void) eps; (void) rs; (void) xn16; (void) T; (void) stream; (void) ldx; (void) f16img;
 #else
     if (T <= 0) return;
@@ -5380,7 +5380,7 @@ void gr_norm_rs_r16(const uint16_t* R16, const float* w_norm, float eps, float* 
 }
 void gr_mix_r_r16(const uint16_t* R16, const float* rs, const float* w_norm, const float* gated, float* mixed,
                   uint16_t* mixed16, int64_t T, void* stream, uint16_t* mixed_h) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) rs; (void) w_norm; (void) gated; (void) mixed; (void) mixed16; (void) T; (void) stream; (void) mixed_h;
 #else
     if (T <= 0) return;
@@ -5390,7 +5390,7 @@ void gr_mix_r_r16(const uint16_t* R16, const float* rs, const float* w_norm, con
 #endif
 }
 void gr_write_r16(uint16_t* R16, const float* bo, const float* inj, int64_t inj_ld, int64_t T, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) bo; (void) inj; (void) inj_ld; (void) T; (void) stream;
 #else
     if (T <= 0) return;
@@ -5400,7 +5400,7 @@ void gr_write_r16(uint16_t* R16, const float* bo, const float* inj, int64_t inj_
 }
 bool gr_write_norm_rs_r16(uint16_t* R16, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next,
                           float eps, float* rs, uint16_t* xn16, int64_t T, void* stream, int64_t ldx) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) bo; (void) inj; (void) inj_ld; (void) w_norm_next; (void) eps; (void) rs; (void) xn16; (void) T; (void) stream; (void) ldx;
     return false;
 #else
@@ -5417,7 +5417,7 @@ bool gr_write_norm_rs_r16(uint16_t* R16, const float* bo, const float* inj, int6
 bool gr_write_norm_rs_r16_inject(uint16_t* R16, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next,
                                  const uint16_t* w_inj_next, float eps, float* rs, uint16_t* xn16, float* inj_next_out,
                                  int64_t T, void* stream, int64_t ldx) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) bo; (void) inj; (void) inj_ld; (void) w_norm_next; (void) w_inj_next; (void) eps; (void) rs; (void) xn16; (void) inj_next_out; (void) T; (void) stream; (void) ldx;
     return false;
 #else
@@ -5435,7 +5435,7 @@ bool gr_write_norm_rs_r16_inject(uint16_t* R16, const float* bo, const float* in
 bool gr_combine_f32_write_norm_rs_r16(uint16_t* R16, const float* Dm, const int32_t* slot, const float* w, const float* shared,
                                       const float* sg, const float* inj, int64_t inj_ld, const float* w_norm_next,
                                       float eps, float* rs, uint16_t* xn16, int64_t T, void* stream, int64_t ldx) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) Dm; (void) slot; (void) w; (void) shared; (void) sg; (void) inj; (void) inj_ld; (void) w_norm_next; (void) eps; (void) rs; (void) xn16; (void) T; (void) stream; (void) ldx;
     return false;
 #else
@@ -5454,7 +5454,7 @@ bool gr_combine_f32_write_norm_rs_r16_inject(uint16_t* R16, const float* Dm, con
                                              const float* shared, const float* sg, const float* inj, int64_t inj_ld,
                                              const float* w_norm_next, const uint16_t* w_inj_next, float eps, float* rs,
                                              uint16_t* xn16, float* inj_next_out, int64_t T, void* stream, int64_t ldx) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) Dm; (void) slot; (void) w; (void) shared; (void) sg; (void) inj; (void) inj_ld; (void) w_norm_next; (void) w_inj_next; (void) eps; (void) rs; (void) xn16; (void) inj_next_out; (void) T; (void) stream; (void) ldx;
     return false;
 #else
@@ -5472,7 +5472,7 @@ bool gr_combine_f32_write_norm_rs_r16_inject(uint16_t* R16, const float* Dm, con
 bool gr_combine_f16_write_norm_rs_r16(uint16_t* R16, const uint16_t* Dm16, const int32_t* slot, const float* w, const float* shared,
                                       const float* sg, const float* inj, int64_t inj_ld, const float* w_norm_next,
                                       float eps, float* rs, uint16_t* xn16, int64_t T, void* stream, int64_t ldx) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) Dm16; (void) slot; (void) w; (void) shared; (void) sg; (void) inj; (void) inj_ld; (void) w_norm_next; (void) eps; (void) rs; (void) xn16; (void) T; (void) stream; (void) ldx;
     return false;
 #else
@@ -5491,7 +5491,7 @@ bool gr_combine_f16_write_norm_rs_r16_inject(uint16_t* R16, const uint16_t* Dm16
                                              const float* shared, const float* sg, const float* inj, int64_t inj_ld,
                                              const float* w_norm_next, const uint16_t* w_inj_next, float eps, float* rs,
                                              uint16_t* xn16, float* inj_next_out, int64_t T, void* stream, int64_t ldx) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) Dm16; (void) slot; (void) w; (void) shared; (void) sg; (void) inj; (void) inj_ld; (void) w_norm_next; (void) w_inj_next; (void) eps; (void) rs; (void) xn16; (void) inj_next_out; (void) T; (void) stream; (void) ldx;
     return false;
 #else
@@ -5506,7 +5506,7 @@ bool gr_combine_f16_write_norm_rs_r16_inject(uint16_t* R16, const uint16_t* Dm16
     return true;
 #endif
 }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 static bool gr_xnfp8_dev_ok() {
     static strata::core::PerDeviceFlag<> ok_dev;
     int dev = 0;
@@ -5527,7 +5527,7 @@ static bool gr_xnfp8_dev_ok() {
 bool gr_write_norm_rs_r16_inject_xnfp8(uint16_t* R16, const float* bo, const float* inj, int64_t inj_ld,
                                        const float* w_norm_next, const uint16_t* w_inj_next, float eps, float* rs,
                                        uint8_t* xn_fp8, uint8_t* xn_sf, float* inj_next_out, int64_t T, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) bo; (void) inj; (void) inj_ld; (void) w_norm_next; (void) w_inj_next; (void) eps; (void) rs;
     (void) xn_fp8; (void) xn_sf; (void) inj_next_out; (void) T; (void) stream;
     return false;
@@ -5551,7 +5551,7 @@ bool gr_combine_f16_write_norm_rs_r16_inject_xnfp8(uint16_t* R16, const uint16_t
                                                    const float* inj, int64_t inj_ld, const float* w_norm_next,
                                                    const uint16_t* w_inj_next, float eps, float* rs, uint8_t* xn_fp8,
                                                    uint8_t* xn_sf, float* inj_next_out, int64_t T, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) Dm16; (void) slot; (void) w; (void) shared; (void) sg; (void) inj; (void) inj_ld;
     (void) w_norm_next; (void) w_inj_next; (void) eps; (void) rs; (void) xn_fp8; (void) xn_sf; (void) inj_next_out;
     (void) T; (void) stream;
@@ -5576,7 +5576,7 @@ bool gr_combine_f32_write_norm_rs_r16_inject_xnfp8(uint16_t* R16, const float* D
                                                    const float* inj, int64_t inj_ld, const float* w_norm_next,
                                                    const uint16_t* w_inj_next, float eps, float* rs, uint8_t* xn_fp8,
                                                    uint8_t* xn_sf, float* inj_next_out, int64_t T, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) R16; (void) Dm; (void) slot; (void) w; (void) shared; (void) sg; (void) inj; (void) inj_ld;
     (void) w_norm_next; (void) w_inj_next; (void) eps; (void) rs; (void) xn_fp8; (void) xn_sf; (void) inj_next_out;
     (void) T; (void) stream;
@@ -5682,14 +5682,14 @@ void gdn_conv(float* history, const float* qkv, const float* conv_w, float* h, i
         }();
         int fused_mode = env_mode;
         if (fused_mode < 0) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
             // Desktop sm_120 (excluding sm_121 Spark): bit-exact register-fused conv+L2 default ON (=0 opts out).
             fused_mode = is_desktop_sm120() ? 1 : 0;
 #else
             fused_mode = 0;
 #endif
         }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         if (env_mode != 0 && strata::core::r9700_pf_active() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_CONVW", true)) {
             fused_mode = 2;
         }
@@ -5703,7 +5703,7 @@ void gdn_conv(float* history, const float* qkv, const float* conv_w, float* h, i
             return;
         }
         if (fused) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
             gdn_conv_l2_reg_kernel<<<dim3(C / 128, (unsigned) ((T + CONV_L2_TILE - 1) / CONV_L2_TILE)), 128, 0,
                                      (cudaStream_t) stream>>>(history, qkv, conv_w, h, T, eps);
 #else
@@ -5728,7 +5728,7 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
                                 void* stream, int64_t ld16, bool with_out) {
     if (ld16 <= 0) ld16 = (int64_t) HV * S;
     static const bool serial = std::getenv("STRATA_GDN_REC_HEADS") != nullptr;   // the one-block-per-head kernel (A/B)
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (variant == 0 || variant == 1) {
         // STRATA_GDN_CHUNKED=1 (opt-in): the chunked recurrence on the gfx11 matrix cores, FP16 operands (other bits;
         // a shorter chunk or another part takes the kernels below)
@@ -5830,7 +5830,7 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     } else {
         static const bool pipe = [] { const char* v = std::getenv("STRATA_GDN_PIPELINE"); return v == nullptr || std::atoi(v) != 0; }();
         bool normed_any = false;   // the tensor-core scan wrote y16 (the norm kernel below is skipped)
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         // STRATA_GDN_CHUNKED=1 (opt-in): the recurrence in chunks for prompt chunks of kGdnChunkedMin+ tokens (other
         // bits; a shorter chunk, a card it does not fit or a failed scratch allocation takes the kernels below)
         static const bool chunked = [] { const char* v = std::getenv("STRATA_GDN_CHUNKED"); return v != nullptr && std::atoi(v) != 0; }();
@@ -5923,7 +5923,7 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
             gdn_rec_cols_kernel<<<HV * NCB, dim3(CB, RG), 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
 #endif
         if (with_out && !normed_any) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
             if (gdn_norm_warp_ok())
                 gdn_out_norm_warp4_kernel<<<dim3((unsigned) T, HV / 4), S, 0, (cudaStream_t) stream>>>(z, gamma, eps, y, y16, ld16);
             else
@@ -5953,7 +5953,7 @@ void gdn_recurrence(float* state, const float* h, const float* gate, const float
 bool gdn_conv_recurrence_fused(float* history, const float* qkv, const float* conv_w, float* hbuf, float* state, const float* gate,
                                const float* beta, const float* z, const float* gamma, float eps, float l2eps, float* y,
                                uint16_t* y16, int64_t T, void* stream, int64_t ld16, bool* out_bf16, int64_t qkv_ld, int64_t z_ld, bool qkv_bf16, bool z_bf16) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return gdn_fused_impl(history, qkv, conv_w, hbuf, state, gate, beta, z, gamma, eps, l2eps, y, y16, T, stream, ld16, out_bf16, qkv_ld, z_ld, qkv_bf16, z_bf16);
 #else
     (void) out_bf16; (void) qkv_ld; (void) z_ld; (void) qkv_bf16; (void) z_bf16;
@@ -6018,7 +6018,7 @@ void swiglu_pair(const float* g, const float* u, uint16_t* h16, int64_t n, void*
     if constexpr ((FFC & 3) == 0) {
         if ((((uintptr_t) g | (uintptr_t) u) & 15u) == 0 && (((uintptr_t) h16) & 7u) == 0) {
             const int64_t n4 = n * (FFC / 4);
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
             static const bool r97_sw_bf16 = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_W16_BF16", true);
             if (out_bf16 != nullptr && r97_sw_bf16 && strata::core::r9700_pf_fast()) {
                 swiglu_pair4_kernel<true><<<blocks_for(n4), 256, 0, (cudaStream_t) stream>>>(
@@ -6047,7 +6047,7 @@ void swiglu_pair_interleaved(const float* gu, uint16_t* h16, int64_t n, void* st
     const int64_t n4 = n * (FFC / 4);
     const int64_t ld4 = (ld > 0 ? ld : 2 * FFC) / 4;
     const int64_t off4 = off / 4;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool r97_sw_bf16 = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_W16_BF16", true);
     if (out_bf16 != nullptr && r97_sw_bf16 && strata::core::r9700_pf_fast()) {
         swiglu_pair4_interleaved_kernel<true><<<blocks_for(n4), 256, 0, (cudaStream_t) stream>>>(
@@ -6064,7 +6064,7 @@ void swiglu_pair_interleaved(const float* gu, uint16_t* h16, int64_t n, void* st
     check("swiglu_pair_interleaved");
 }
 bool bf16_dot_rows(const uint16_t* x16, const uint16_t* w16, float* y, int64_t T, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) x16; (void) w16; (void) y; (void) T; (void) stream;
     return false;
 #else

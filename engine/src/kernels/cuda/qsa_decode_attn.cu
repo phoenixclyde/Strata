@@ -15,22 +15,22 @@
 // ggml pin.  A merge that succeeds is not a merge that builds.
 #include "strata/kernels/pdl.hpp"
 
-#if defined(__HIPCC__) || (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 900))
+#if defined(STRATA_COMPILER_HIP) || (defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 900))
 #define STRATA_PDL_RESTRICT_SM90 __restrict__
 #else
 #define STRATA_PDL_RESTRICT_SM90
 #endif
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #include <hip/hip_fp16.h>   // W1039: __half2 for the v_dot2_f32_f16 score path (an AMD header: nvcc has no hip/)
 #endif
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
 #include "strata/kernels/gfx_arch.hpp"
 #endif
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 #include "strata/kernels/q8_1_finite.hpp"   // W1408b: the non-gfx906 HIP build links the fused gate+q8 epilogue
 #endif
 
@@ -44,7 +44,7 @@
 // undefined`.  CUDA gets the same arithmetic (acc + a.x*b.x + a.y*b.y, fp32) as one fma pair; the HIP
 // path keeps the instruction it had.
 __device__ __forceinline__ float fdot2(__half2 a, __half2 b, float c) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return __builtin_amdgcn_fdot2(a, b, c, false);
 #else
     const float2 af = __half22float2(a), bf = __half22float2(b);
@@ -613,7 +613,7 @@ __global__ void __launch_bounds__(THREADS) attn_chunk_rows_kernel(const float* _
                                                   part_acc, part_m, part_l, n_chunks, cap, scratch_stride);
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // Turing (INT8 pools): attn_chunk_kernel<1> bit for bit, rearranged for the SM's shared-memory pipe, which the
 // default kernel saturates (its time grew with the queries even with the SMs half empty).  Three changes, none to an
 // operand or the order of an operation:
@@ -744,7 +744,7 @@ bool attn_v3_on() {
 // no DPP it is the Daily's (be4cf1c) attn_chunk_kernel line for line - the same reduce12 scores, the same cell-major
 // probabilities and the same four-cell value fold - except that `spt` shares `sq`'s storage here (no arithmetic
 // change).  Without the variable nothing selects it on a card at or above sm_75.
-#if defined(STRATA_EXPERIMENTAL_SM60) || !defined(__HIPCC__) || !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_EXPERIMENTAL_SM60) || !defined(STRATA_COMPILER_HIP) || !defined(STRATA_BUILD_GFX906)
 #define STRATA_ATTN_PRE75_BUILT 1
 #endif
 #if defined(STRATA_ATTN_PRE75_BUILT)
@@ -752,7 +752,7 @@ bool attn_v3_on() {
 // 16-lane row, v_permlanex16 across the two rows - instead of ds_bpermute; the same value moves, so every sum is
 // unchanged bit for bit.
 template <bool DPP, int M> __device__ __forceinline__ float shfl_x(float v) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if constexpr (DPP) {
         const int x = __float_as_int(v);
         if constexpr (M == 16) return __int_as_float(__builtin_amdgcn_permlanex16(x, x, 0x76543210, 0xfedcba98, false, false));
@@ -1109,7 +1109,7 @@ __global__ void __launch_bounds__(HD) attn_merge_v2_kernel(const float* __restri
     attn[(size_t) h * HD + d] = L > 0.0f ? acc / L : 0.0f;
 }
 
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
 // The compat backend can target other architectures. Check the calling thread's current device,
 // caching only its last ordinal so a layer split or another thread cannot reuse the wrong answer.
 bool query_swizzle_gfx906_device() {
@@ -1144,7 +1144,7 @@ bool query_swizzle_gfx906_device() {
 // 147-verify: unset, it is on for a compute capability 12.0 card (sm120_series.hpp; RTX PRO 5000, a 4-token verify round
 // -2.6%, bitwise); STRATA_ATTN_DAILY=0 (anything but "1") keeps upstream's kernels there too.
 [[maybe_unused]] bool daily_attn() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static const int env = [] {
@@ -1177,16 +1177,16 @@ bool pre75_attn() {
         return e == nullptr ? -1 : e[0] == '0' ? 0 : e[0] == '1' ? 1 : -1;
     }();
     if (env == 0) return false;
-#if !defined(__HIPCC__) && !defined(STRATA_EXPERIMENTAL_SM60)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_EXPERIMENTAL_SM60)
     return daily_attn();   // the ready-made engine: upstream's attn_chunk_kernel unless STRATA_ATTN_DAILY=1
 #else
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (daily_attn()) return true;
 #endif
     static int cc[64] = {};
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { cudaGetLastError(); return false; }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (cc[dev] == 0) {   // 2: gfx103x, 1: another card
         hipDeviceProp_t prop{};
         if (hipGetDeviceProperties(&prop, dev) != hipSuccess) { (void) hipGetLastError(); return false; }
@@ -1208,7 +1208,7 @@ bool pre75_attn() {
 #endif  // ready-made CUDA engine
 }
 // `PRE` picks PR #540's kernel; the environment's choice is STRATA_ATTN_CHUNK.
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #define STRATA_ATTN_CHUNK_SEL(M, PRE) ((PRE) ? attn_chunk_kernel_pre75<M, 8, true> : attn_chunk_kernel<M>)
 #else
 #define STRATA_ATTN_CHUNK_SEL(M, PRE) ((PRE) ? attn_chunk_kernel_pre75<M> : attn_chunk_kernel<M>)
@@ -1272,7 +1272,7 @@ namespace {
 // Any bit selects attn_chunk_kernel<M, false, false, false, OPT> (no query swizzle, no reduce12), i.e. the plain
 // baseline is STRATA_GFX906_ATTN_{QUERY_SWIZZLE,REDUCE12}=0 with every OPT switch off.
 int gfx906_attn_opt() {
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     static const int v = [] {
         int o = 0;
         const char* a = std::getenv("STRATA_GFX906_ATTN_DPP");
@@ -1378,7 +1378,7 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
 #endif
     // S25: STRATA_ATTN_LANECELL=1 - the score phase one cell per thread (bit-identical scores, no shuffle reductions)
     const bool lane_cell = kernel < 0 && lane_cell_attn();
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     static const bool query_swizzle = [] {
         const char* v = std::getenv("STRATA_GFX906_ATTN_QUERY_SWIZZLE"); return v && v[0] == '1';
     }();
@@ -1395,12 +1395,12 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
     }
 #endif
 #define STRATA_ATTN_LC(M) attn_chunk_kernel<M, true><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     // W1037: the gfx906 OPT switches (DPP / DP4A / LDS pad) were wired into qsa_decode_attn_batch_rows and
     // qsa_decode_attn_slots only.  Prefill attention calls qsa_decode_attn_batch -> launch_chunks_batch ->
     // attn_chunk_kernel<M> (the plain instantiation), so on the production path they were dead code: with all
     // four switches on, the measured `qsa attn` phase did not move (578.3 -> 577.3 ms at 2.5K).
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     if ((gfx906_attn_opt() & 48) != 0 && !use_query_swizzle) {   // P457: bits 16/32 live on the swizzle path
         static thread_local bool said = false;
         if (!said) { said = true;
@@ -1421,7 +1421,7 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
         else STRATA_ATTN_LC(0);
     } else
 #undef STRATA_ATTN_LC
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     // Opt-in INT8 batched attention: prefill, verification and MTP (including n_q=1).
     // Other pool formats and lane-cell scoring keep their paths; qsa_decode_attn_step is unchanged.
     // A k8v4 model's MTP drafter uses INT8 pools and can therefore take this path.
@@ -1486,7 +1486,7 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
         }
     } else
 #endif
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (kernel < 0 && kv_mode == 1 && attn_v3_on())   // (the parity harness names its kernel: never the environment)
         attn_chunk_q8_v3_kernel<<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size,
                                                           scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride);
@@ -1582,7 +1582,7 @@ bool qsa_decode_attn_slots(const float* q, const QsaAttnSlotPools& pools, const 
         use_pre75 = true;
     }
 #endif
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     static const bool query_swizzle = [] {
         const char* v = std::getenv("STRATA_GFX906_ATTN_QUERY_SWIZZLE"); return v && v[0] == '1';
     }();
@@ -1598,7 +1598,7 @@ bool qsa_decode_attn_slots(const float* q, const QsaAttnSlotPools& pools, const 
     cudaStream_t st = (cudaStream_t) stream;
 #if defined(STRATA_ATTN_PRE75_BUILT)
     if (use_pre75) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #define STRATA_ATTN_SLOTS_PRE75(M) attn_chunk_slots_pre75_kernel<M, 8, true><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
 #else
 #define STRATA_ATTN_SLOTS_PRE75(M) attn_chunk_slots_pre75_kernel<M, 2, false><<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
@@ -1668,7 +1668,7 @@ void qsa_decode_attn_batch_rows(const float* q, const QsaAttnPoolsRows& rows, co
         else per_row = true;
     }
 #endif
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     per_row = true;
 #if defined(STRATA_ATTN_PRE75_BUILT)
     use_pre75 = false;
@@ -1683,7 +1683,7 @@ void qsa_decode_attn_batch_rows(const float* q, const QsaAttnPoolsRows& rows, co
     }
 #if defined(STRATA_ATTN_PRE75_BUILT)
     if (use_pre75) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #define STRATA_ATTN_ROWS_PRE75(M) attn_chunk_rows_pre75_kernel<M, 8, true><<<grid, THREADS, 0, st>>>(q, rows, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
 #else
 #define STRATA_ATTN_ROWS_PRE75(M) attn_chunk_rows_pre75_kernel<M, 2, false><<<grid, THREADS, 0, st>>>(q, rows, ids, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride)
@@ -1740,7 +1740,7 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
     const float scale = 1.0f / sqrtf((float) HD);
     const dim3 grid((unsigned) n_chunks, (unsigned) s.n_head_kv);
     cudaStream_t st = (cudaStream_t) stream;
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (kv_mode == 1 && attn_v3_on())
         attn_chunk_q8_v3_kernel<<<grid, THREADS, 0, st>>>(q, pools, ids, step, (int) s.n_head_kv, (int) s.page_size,
                                                           scale, part_acc, part_m, part_l, n_chunks, 0, 0);
@@ -2140,7 +2140,7 @@ bool qsa_decode_attn_verify_shared(const float* q, const QsaAttnPools& pools, co
 // generic-path implementation: launch_chunks_batch partials + the upstream merge kernel that fuses the QSA gate
 // and the Q8_1 quantisation (the same arithmetic as attn_merge_v2_kernel + native_qsa_gate_apply + the q8_1
 // quantizer, which is what the gated contract promises).
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 namespace {
 struct alignas(4) QsaQ81Block {
     __half2 ds;

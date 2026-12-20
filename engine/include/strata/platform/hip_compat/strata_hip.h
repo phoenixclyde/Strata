@@ -219,7 +219,7 @@ inline hipError_t cudaInitDevice(int device, unsigned int device_flags, unsigned
 }
 
 // ---- device side -----------------------------------------------------------------------------------------
-#if defined(__HIP_DEVICE_COMPILE__) || defined(__HIPCC__)
+#if defined(STRATA_PASS_DEVICE_HIP) || defined(STRATA_COMPILER_HIP)
 
 // Logical 32-lane warps (see the header comment).  The width argument, when given, wins.
 #define __shfl_sync(mask, var, lane, ...) __shfl(var, lane, STRATA_SHFL_W(__VA_ARGS__))

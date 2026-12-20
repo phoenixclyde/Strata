@@ -6,7 +6,7 @@
 // One function for the device kernel and for the host test.
 #pragma once
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 #define STRATA_WINDOW_START_HD __host__ __device__
 #else
 #define STRATA_WINDOW_START_HD

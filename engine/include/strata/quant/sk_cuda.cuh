@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 #include <cuda_fp16.h>
 
 namespace strata::quant::sk_gpu {
@@ -30,7 +30,7 @@ struct BlockQ8_1_G64_Dev {
 };
 
 __device__ __forceinline__ int dp4a_i8(int a, int b, int c) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 610)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 610)
     return __dp4a(a, b, c);
 #else
     int res = c;

@@ -28,7 +28,7 @@
 #include "strata/core/rtx30_q4.hpp"
 #endif  // STRATA_RTX30_CUDA
 #include "strata/core/emulate.hpp"
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #include "strata/cuda/blackwell_sm120_common.cuh"
 #endif
 #include "strata/kernels/dp4a.hpp"
@@ -51,7 +51,7 @@ struct BitplaneHeadHandle {
     int n_out = 0;
     int n_tiles = 0;         // (n_out + 15) / 16
     int nb32 = 0;            // n_in / 32
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     static constexpr int kMaxT = 64;
 #else
     static constexpr int kMaxT = 16;
@@ -88,7 +88,7 @@ struct Q81Block {
 };
 static_assert(sizeof(Q81Block) == 36);
 
-#if !defined(__HIPCC__) && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && (!defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800)
 #define STRATA_VHEAD_SM80 1
 #else
 #define STRATA_VHEAD_SM80 0
@@ -714,7 +714,7 @@ __global__ void __launch_bounds__(128) vhead_stage1_tc_kernel(
     (void) n_in; (void) n_out; (void) T; (void) d_max_lo; (void) d_tile_hi; (void) d_seed_best;
 #endif
 }
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 #include "vhead_bitplane_r9700.cuh"
 #endif
 
@@ -780,13 +780,13 @@ __device__ __forceinline__ float exact_dot_q6_k_warp(const uint8_t* __restrict__
             const float d8 = __low2float(xb[bq8_offset + 2 * i].ds);
             sumf += d8 * (float) (STRATA_DP4A((int) vi, u, 0) * sc);
         }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         ps[sb & 3] += d_all * sumf;
 #else
         ps[0] += d_all * sumf;   // CUDA: the v0.2.31 single running sum (ps[1..3] stay 0, so the sum below is ps[0])
 #endif
     }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     float sum = ((ps[0] + ps[1]) + ps[2]) + ps[3];
 #else
     float sum = ps[0];
@@ -926,7 +926,7 @@ __global__ void vhead_extract_tokens_kernel(const unsigned long long* __restrict
 }
 
 int current_cc() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return 0;
 #else
     int dev = 0;
@@ -945,7 +945,7 @@ int current_cc() {
 // STRATA_KQP_R9700 / STRATA_KQP_STRIX switch's; with both off a window above 32 rows is split into 32-row passes over 32-row
 // scratch, as in 0.2.33, so the default R9700 head runs the kernels and launch shapes it ran before.
 int vhead_rows_cap() {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     return (strata::core::kqp_r9700_active() || strata::core::kqp_strix_active()) ? BitplaneHeadHandle::kMaxT : 32;
 #else
     return BitplaneHeadHandle::kMaxT;
@@ -955,7 +955,7 @@ int vhead_rows_cap() {
 }  // namespace
 
 bool vhead_bitplane_supported() {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     return strata::core::r9700_q4_active() || strata::core::kqp_r9700_active() || strata::core::kqp_strix_active();
 #else
     return current_cc() >= 80;
@@ -1048,7 +1048,7 @@ BitplaneHeadHandle* vhead_bitplane_create(int ggml_type, const void* d_weights, 
                      scratch_xsum + scratch_maxlo + scratch_tilehi + scratch_seed + scratch_best;
 
     const unsigned grid = (unsigned) ((h->n_tiles + 7) / 8);
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (ggml_type == kTypeQ8_0) {
         repack_q8_0_r97_kernel<<<grid, 256>>>(reinterpret_cast<const uint8_t*>(d_weights),
                                               h->hi_tiled, h->d_tiled, h->rho_sb, n_in, n_out);
@@ -1062,7 +1062,7 @@ BitplaneHeadHandle* vhead_bitplane_create(int ggml_type, const void* d_weights, 
         repack_q6_k_r97_kernel<<<grid, 256>>>(reinterpret_cast<const uint8_t*>(d_weights),
                                               h->hi_tiled, h->d_tiled, h->rho_sb, n_in, n_out);
     }
-#elif !defined(__HIPCC__)
+#elif !defined(STRATA_COMPILER_HIP)
     if (ggml_type == kTypeQ8_0) {
         repack_q8_0_tiled_kernel<<<grid, 256>>>(reinterpret_cast<const uint8_t*>(d_weights),
                                                 h->hi_tiled, h->d_tiled, h->rho_sb, n_in, n_out);
@@ -1131,7 +1131,7 @@ bool vhead_bitplane_argmax(BitplaneHeadHandle* h, const void* x_q8_1, int T, int
                                                    h->d_x_sum, h->d_max_lo, h->d_seed_best, h->d_best);
 
     const unsigned grid_s1 = (unsigned) ((h->n_tiles + 3) / 4);
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (T <= 16) {
         if (is_q6k) {
             vhead_stage1_r97_kernel<1, 1><<<grid_s1, 128, 0, s>>>(h->hi_tiled, h->d_tiled, nullptr, h->rho_sb, xq,
@@ -1175,7 +1175,7 @@ bool vhead_bitplane_argmax(BitplaneHeadHandle* h, const void* x_q8_1, int T, int
                                                                   h->d_max_lo, h->d_tile_hi, h->d_seed_best);
         }
     }
-#elif !defined(__HIPCC__)
+#elif !defined(STRATA_COMPILER_HIP)
     const int ntiles = T <= 8 ? 1 : 2;
     if (is_q6k) {
         if (ntiles == 1)

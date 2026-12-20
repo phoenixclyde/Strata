@@ -13,7 +13,7 @@
 
 #include "strata/platform/vram_guard.hpp"
 
-#if (defined(__CUDACC__) || defined(__CUDA_RUNTIME_H__) || defined(CUDART_VERSION)) && !defined(__HIP_PLATFORM_AMD__) && !defined(__HIPCC__)
+#if (defined(STRATA_COMPILER_CUDA) || defined(__CUDA_RUNTIME_H__) || defined(CUDART_VERSION)) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_COMPILER_HIP)
 namespace strata::platform {
 
 struct VramCudaDev { int dev; };
@@ -48,7 +48,7 @@ inline VramGuardConfig make_cuda_config(int dev) {
 }  // namespace strata::platform
 #endif
 
-#if defined(__HIP_PLATFORM_AMD__) || defined(__HIPCC__) || defined(HIP_VERSION)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_COMPILER_HIP) || defined(HIP_VERSION)
 namespace strata::platform {
 
 struct VramHipDev { int dev; };

@@ -25,7 +25,7 @@
 #include "strata/kernels/fused_gr.hpp"
 #include "strata/kernels/dense_i8_tc.hpp"
 #include "strata/kernels/native_mmvq.hpp"
-#if !defined(STRATA_BUILD_WAVE32) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_BUILD_HIP)
 #include "strata/kernels/pdl.hpp"
 #endif
 
@@ -622,7 +622,7 @@ int fused_multi_lds_parity(const float* d_norm, const uint16_t* d_down, const ui
                 }
             }
             set_fast(prev_fast ? saved_fast.c_str() : nullptr);
-#if !defined(STRATA_BUILD_WAVE32) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_BUILD_HIP)
             const bool prev_pdl = strata::kernels::pdl_scope();
             strata::kernels::pdl_scope() = true;
 #endif
@@ -685,13 +685,13 @@ int fused_multi_lds_parity(const float* d_norm, const uint16_t* d_down, const ui
                 check(cudaGraphExecDestroy(qx), "q8g xdest");
                 check(cudaGraphDestroy(qg), "q8g gdest");
             }
-#if !defined(STRATA_BUILD_WAVE32) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_BUILD_HIP)
             strata::kernels::pdl_scope() = prev_pdl;
 #endif
             std::printf("  fused GR Q8_0 multi PDL+graph replay+DSM q8_1, T 1..8: %s\n", q8g_bad ? "FAIL" : "pass");
             bad += q8g_bad;
         }
-#if !defined(STRATA_BUILD_WAVE32) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_BUILD_HIP)
         // Default AoS path (STRATA_HC_SOA128=0, STRATA_HC_Q8_FAST=0): the T=1 serial read must be bit-identical to
         // token 0 of every T=2..8 window. Each token of a window is computed independently, so any per-field diff
         // here is contraction drift between gr_down_q8_fast_kernel<1, 1, true> and the <T, 4, true> instantiations
@@ -777,7 +777,7 @@ int fused_multi_lds_parity(const float* d_norm, const uint16_t* d_down, const ui
             bad += t1_bad;
         }
 #endif
-#if defined(STRATA_Q4_OPT) && !defined(STRATA_BUILD_WAVE32) && !defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_BUILD_HIP)
         // Opt-in STRATA_HC_SOA128=1 parity:
         //   1. fused_gr_dequant_q8_0 bijection (0-ULP vs AoS for both q8_down and q8_up)
         //   2. T=1..8 decode/verify 0-ULP parity (r_out, rs, inject, mixed, q8_mixed) vs AoS
@@ -1218,7 +1218,7 @@ int fused_multi_lds_parity(const float* d_norm, const uint16_t* d_down, const ui
     return bad;
 }
 
-#if !defined(STRATA_BUILD_WAVE32) && !defined(__HIP_PLATFORM_AMD__) && (STRATA_VERIFY_MAX_T >= 16)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_BUILD_HIP) && (STRATA_VERIFY_MAX_T >= 16)
 int fused_wide_hc_parity(const float* d_norm, const uint16_t* d_down, const uint16_t* d_up,
                          const uint16_t* d_inject, float eps) {
     using namespace strata::kernels;
@@ -1892,7 +1892,7 @@ int main(int argc, char** argv) {
             if (!ok) ++bad;
         }
         bad += fused_multi_lds_parity(dN, dD, dU, dJ, eps);
-#if !defined(STRATA_BUILD_WAVE32) && !defined(__HIP_PLATFORM_AMD__) && (STRATA_VERIFY_MAX_T >= 16)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_BUILD_HIP) && (STRATA_VERIFY_MAX_T >= 16)
         bad += fused_wide_hc_parity(dN, dD, dU, dJ, eps);
 #endif
         select_activation_mode(0);

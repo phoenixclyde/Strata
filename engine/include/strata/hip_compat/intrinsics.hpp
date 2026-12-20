@@ -2,7 +2,7 @@
 
 // CUDA device intrinsics used by Strata kernels on supported wave32 HIP targets.
 // This header is included only from the HIP cuda_runtime compatibility shim.
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #include <hip/hip_version.h>
 
 #include <cstdint>

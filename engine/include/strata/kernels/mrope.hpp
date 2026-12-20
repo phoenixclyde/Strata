@@ -15,7 +15,7 @@
 #pragma once
 
 #include <cstdint>
-#if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)   // PR #638: the gfx906 compat build only
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_BUILD_GFX906)   // PR #638: the gfx906 compat build only
 #include <hip/hip_runtime.h>
 #endif
 
@@ -47,7 +47,7 @@ RopeTab rope_table_for(const RopeScaling& scaling);
 /// True when STRATA_ROPE_TABLE=1: the native rope kernels read the registered table.
 bool rope_table_opted_in();
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 /// ggml rope_multi, is_imrope, sections {11, 11, 10, 0}: sector = pair % 32; sector % 3 == 1 -> h (sector < 33),
 /// == 2 -> w (sector < 30), == 0 -> t (sector < 33).  For pairs 0..31 all three bounds hold, so it is pair % 3.
 __device__ __forceinline__ int mrope_pos(const int32_t* tab, int pos, int pair) {

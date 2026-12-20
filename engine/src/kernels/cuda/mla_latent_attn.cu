@@ -57,7 +57,7 @@ struct DevArgs {
 
 // ---------------------------------------------------------------------------------------------------------------- shared device helpers
 __device__ __forceinline__ void pdl_wait() {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 900
     asm volatile("griddepcontrol.wait;" ::: "memory");
 #endif
 }
@@ -705,7 +705,7 @@ DevInfo& dev_info() {
     return d;
 }
 
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
 constexpr bool kTcCompiled = false;   // the mma.sync kernels are PTX: not built for AMD, the scalar fp32 kernels serve every precision
 #else
 constexpr bool kTcCompiled = true;
@@ -741,7 +741,7 @@ cudaError_t validate(const MlaLatentArgs& a) {
     if (!a.q_abs || !a.q_rope || !a.lat) return cudaErrorInvalidValue;
     if (a.type == MlaCacheType::kQ8_0 && (!a.pe || !a.lat_scales || a.R % 32)) return cudaErrorInvalidValue;
     if (a.type == MlaCacheType::kF16x2) {   // the WMMA kernel: AMD only, R = 512, P = 64, interleaved k_pe, dense visibility, 16 B aligned rows
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
         return cudaErrorInvalidValue;
 #endif
         if (a.R != 512 || a.P != 64 || a.pe || a.kv_pos || a.sel || a.sel_mask || a.page_table || a.lat_stride != 1152 || (reinterpret_cast<uintptr_t>(a.lat) & 15u)) return cudaErrorInvalidValue;
@@ -827,7 +827,7 @@ Chosen choose(const MlaLatentArgs& a) {
 
 template <typename Kern, typename... Args>
 cudaError_t launch_k(Kern k, dim3 g, dim3 b, size_t smem, cudaStream_t st, bool pdl, Args... args) {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     (void)pdl;   // no programmatic dependent launch on AMD
     hipLaunchKernelGGL(k, g, b, smem, st, args...);
     return hipGetLastError();
@@ -854,7 +854,7 @@ void set_smem(K kernel, size_t bytes) {
     std::lock_guard<std::mutex> lk(mu);
     for (auto& p : done) if (p.first == key && p.second == dev) return;
     cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, static_cast<int>(bytes));
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     (void)hipGetLastError();   // a refused attribute must not become the error of the next launch
 #endif
     done.emplace_back(key, dev);

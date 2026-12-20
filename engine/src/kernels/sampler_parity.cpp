@@ -1424,7 +1424,7 @@ int main(int argc, char** argv) {
         bad += flag_bad;
     }
 
-#if !defined(STRATA_BUILD_WAVE32) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_BUILD_HIP)
     // Distinct per-slot seeds, counters, filters, histories, bias and scatter destinations. Compare the
     // real single-row sampler, not a CPU approximation; the 4096 boundary also tests multiple split lists.
     {

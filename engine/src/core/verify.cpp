@@ -1,7 +1,7 @@
 // src/core/verify.cpp - see include/strata/core/verify.hpp.
 // HostGraphLaunch (the graph launched by the calling thread, or by a helper thread so this one can serve the doorbells):
 // CUDA builds and non-gfx906 HIP builds (STRATA_VERIFY_ASYNC_LAUNCH=1 launches from a helper thread; STRATA_LAUNCH_PROBE=1 logs the launch timing).
-#if !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_BUILD_GFX906)
 #define STRATA_VERIFY_HGL 1
 #endif
 #include "strata/core/batch_rows.hpp"
@@ -79,7 +79,7 @@ namespace {
 bool nv8211_batch_wide() {
 #if defined(STRATA_BUILD_WAVE32)
     return strata::core::r9700_q4_active() || strata::core::kqp_amd_batch();
-#elif defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL)
+#elif defined(STRATA_BUILD_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL)
     return false;
 #else
     return strata::nv8211_current() || strata::core::kqp_parallel_active();
@@ -386,7 +386,7 @@ inline float g_route_prior() {
 // had it on for every HIP card; we have not repeated that measurement, so it is opt-in).  STRATA_ROUTE_WIN=0 turns it off on gfx906.
 inline bool route_window_on() {
     const char* v = std::getenv("STRATA_ROUTE_WIN");
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     return v == nullptr || v[0] != '0';
 #elif defined(STRATA_BUILD_HIP)
     // HIP (AMD-ONE): on by default as on gfx906.  The batched routing is bitwise the per-token calls (route_window_parity),

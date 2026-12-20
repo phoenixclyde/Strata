@@ -6,7 +6,7 @@
 #include "common.cuh"
 #include "mmq.cuh"
 #include "quantize.cuh"
-#if defined(STRATA_MMQ_TAB) && !defined(__HIPCC__)
+#if defined(STRATA_MMQ_TAB) && !defined(STRATA_COMPILER_HIP)
 #include "moe_mmq_tab.hpp"   // declarations only: the tab kernels live in the per-type mmq-tab-*.cu TUs
 #endif
 #include "strata/prefill/moe_fused.hpp"   // kMoeEmbd, kMoeFF: the compiled geometry's widths
@@ -45,7 +45,7 @@ inline const char* type_label(int t) {
 // (mmq.cuh:234-253 host side, :272-288 device side: GCN/CDNA/RDNA* configs take three arguments), so on
 // gfx906 this is a signature fix with no numerical effect; on CUDA the value below is upstream's own rule.
 inline ggml_prec prec_of(int t) {
-#if !defined(GGML_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
     if ((ggml_type) t == GGML_TYPE_NVFP4 && fp4_activations((ggml_type) t)) return GGML_PREC_Q4;
 #endif
     (void) t;
@@ -83,7 +83,7 @@ void ck(cudaError_t e, const char* what) {
 
 int64_t pad512(int64_t n) { return (n + 511) / 512 * 512; }
 
-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_EXPERIMENTAL_SM60)
 // swiglu_kernel (n_ff 640), then quantize_mmq_q8_1<D4>'s rows of its output, in one pass: a block per row (128
 // threads, 4 values each, blockIdx.y the row's 512-value half), H never stored.  Each value is swiglu_kernel's
 // expression and each 32-value block quantize_mmq_q8_1's (the same unit and flags: the same bits).
@@ -131,7 +131,7 @@ __global__ void __launch_bounds__(128) swiglu_quant_kernel(const float* __restri
 }
 #endif
 
-#if defined(__HIPCC__)   // #820: only the HIP dense-MMQ path (Gemm::native_mmq) uses these two
+#if defined(STRATA_COMPILER_HIP)   // #820: only the HIP dense-MMQ path (Gemm::native_mmq) uses these two
 __global__ void f16_to_f32_kernel(const uint16_t* __restrict__ x, float* __restrict__ y, int64_t n) {
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
     if (i < n) y[i] = __half2float(__ushort_as_half(x[i]));
@@ -146,7 +146,7 @@ __global__ void set_bounds_kernel(int32_t* d, int32_t rows) {
 
 unsigned blocks(int64_t n) { return (unsigned) ((n + 255) / 256); }
 
-#if defined(STRATA_MMQ_TAB) && !defined(__HIPCC__)
+#if defined(STRATA_MMQ_TAB) && !defined(STRATA_COMPILER_HIP)
 // STRATA_MMQ_DIRECT: a group's guards (y < g.n, byte stores) and its two zero tails (y == g.n: gate/up, y == g.n + 1:
 // down; uint4 stores when `tail16`, which the host checked: both pointers and the size 16-byte aligned).  Only in a
 // STRATA_MMQ_TAB build: the engine loads every kernel at start (EAGER), so a build without it keeps today's image.
@@ -247,7 +247,7 @@ bool supported(int t) {
         case GGML_TYPE_Q4_K: case GGML_TYPE_Q5_K: case GGML_TYPE_Q5_1: case GGML_TYPE_Q6_K:
             return kq_ok();
 #endif
-#if !defined(GGML_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
         case GGML_TYPE_NVFP4:
             return nvfp4_mode() != Nvfp4Mode::FP16;
 #endif
@@ -333,7 +333,7 @@ __global__ void scale_down_rows_kernel(float* __restrict__ d, int64_t ld, const 
 }  // namespace
 
 bool fp4_activations(int t) {
-#if defined(GGML_USE_HIP)   // no NVFP4 MMQ on HIP (and no W4A4 unit)
+#if defined(STRATA_BUILD_HIP)   // no NVFP4 MMQ on HIP (and no W4A4 unit)
     (void) t;
     return false;
 #else
@@ -363,7 +363,7 @@ void scale_down_rows(float* d, int64_t ld, const int32_t* bounds, int n, const f
 void quantize(const float* x, const int32_t* ids, void* xq, int t, int64_t cols, int64_t ld, int64_t rows, void* stream,
               float* yscale) {
     if (rows <= 0) return;
-#if !defined(GGML_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
     if (fp4_activations(t)) {
         if (yscale == nullptr) { std::fprintf(stderr, "prefill mmq: NVFP4 activations need a scale buffer\n"); std::exit(1); }
         const bool aligned = ((uintptr_t) x % 32 == 0) && ((size_t) ld * sizeof(float)) % 32 == 0;
@@ -600,7 +600,7 @@ Context::~Context() { delete (ggml_backend_cuda_context*) ctx_; }
 
 void Context::run(const Product& p, void* stream) {
     if (p.n <= 0 || p.max_rows <= 0) return;
-#if !defined(GGML_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
     // STRATA_IQ4_W4A8=1 (opt-in; =2: the IQ4_NL down products only): IQ4_XS / IQ4_NL products through the pipelined int8
     // kernel of moe_iq4_w4a8.cu where it gives MMQ's tiling-mode bits (sm_80..sm_88, no stream-k split); it declines
     // every other product, and unset this function is unchanged
@@ -655,7 +655,7 @@ void Context::run(const Product& p, void* stream) {
             std::fprintf(stderr, "prefill mmq: a pointer table holds at most %d experts (got %d)\n", kGatherGroupMax, p.n);
             std::exit(1);
         }
-#if defined(STRATA_MMQ_TAB) && !defined(__HIPCC__)
+#if defined(STRATA_MMQ_TAB) && !defined(STRATA_COMPILER_HIP)
         mmq_x_tab tab{};
         for (int z = 0; z < p.n; ++z) tab.p[z] = (const char*) p.tab->p[z];
         if (!run_tab(&ctx, &a, &tab, s)) {
@@ -707,7 +707,7 @@ void Context::run(const Product& p, void* stream) {
         case GGML_TYPE_Q6_K: mul_mat_q_case<GGML_TYPE_Q6_K, GGML_PREC_Q8>(ctx, a, s); break;
         case GGML_TYPE_Q5_1: mul_mat_q_case<GGML_TYPE_Q5_1, GGML_PREC_Q8>(ctx, a, s); break;
 #endif
-#if !defined(GGML_USE_HIP)   // NVFP4: CUDA only (no HIP instance, no W4A8 unit)
+#if !defined(STRATA_BUILD_HIP)   // NVFP4: CUDA only (no HIP instance, no W4A8 unit)
         case GGML_TYPE_NVFP4:
             if (fp4_activations(t)) run_nvfp4_w4a4(ctx, a, s);
             else run_nvfp4_w4a8(ctx, a, s);
@@ -722,7 +722,7 @@ void Context::run(const Product& p, void* stream) {
 
 // ---- STRATA_MMQ_DIRECT ----
 bool tab_built() {
-#if defined(STRATA_MMQ_TAB) && !defined(__HIPCC__)
+#if defined(STRATA_MMQ_TAB) && !defined(STRATA_COMPILER_HIP)
     return true;
 #else
     return false;
@@ -832,7 +832,7 @@ int direct_mode() {
 size_t direct_slot_guard() { return direct_mode() != 0 ? kSlotGuard : 0; }
 
 void prep_group(const GuardTab& g, size_t guard_bytes, void* tail_gu, void* tail_d, size_t tail_bytes, void* stream) {
-#if !defined(STRATA_MMQ_TAB) || defined(__HIPCC__)
+#if !defined(STRATA_MMQ_TAB) || defined(STRATA_COMPILER_HIP)
     // never reached: only a direct group calls it, and direct_mode() is 0 without the pointer-table MMQ
     (void) g; (void) guard_bytes; (void) tail_gu; (void) tail_d; (void) tail_bytes; (void) stream;
     std::fprintf(stderr, "prefill mmq: this build has no pointer-table MMQ (STRATA_MMQ_TAB)\n");
@@ -852,7 +852,7 @@ void prep_group(const GuardTab& g, size_t guard_bytes, void* tail_gu, void* tail
 #endif
 }
 
-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_EXPERIMENTAL_SM60)
 // W1429/P1694: llama.cpp b13379+ made mmq_get_q8_1_ds_layout static inside quantize.cu, so the SM60
 // swiglu check cannot call it; same mapping as src/prefill/a1b_quantize.cu (W1411) and llama.cpp quantize.cu.
 static mmq_q8_1_ds_layout strata_swiglu_q8_1_ds_layout(const ggml_type type_x) {
@@ -899,7 +899,7 @@ static mmq_q8_1_ds_layout strata_swiglu_q8_1_ds_layout(const ggml_type type_x) {
 #endif
 
 bool swiglu_quant_ok(int t) {
-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_EXPERIMENTAL_SM60)
     // the q8_1 D4 rows quantize() writes for a down product's H (K 640)
     return supported(t) && !fp4_activations(t) && strata_swiglu_q8_1_ds_layout((ggml_type) t) == MMQ_Q8_1_DS_LAYOUT_D4;
 #else
@@ -909,7 +909,7 @@ bool swiglu_quant_ok(int t) {
 }
 
 void swiglu_quant(const float* gu, void* hq, int64_t rows, bool interleaved, void* stream) {
-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_EXPERIMENTAL_SM60)
     if (rows <= 0) return;
     const dim3 grid((unsigned) rows, 2);
     if (interleaved) swiglu_quant_kernel<true><<<grid, 128, 0, (cudaStream_t) stream>>>(gu, (block_q8_1_mmq*) hq, rows);
@@ -920,7 +920,7 @@ void swiglu_quant(const float* gu, void* hq, int64_t rows, bool interleaved, voi
 #endif
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 void f16_to_f32(const uint16_t* x, float* y, int64_t n, void* stream) {
     if (n <= 0) return;
     f16_to_f32_kernel<<<blocks(n), 256, 0, (cudaStream_t) stream>>>(x, y, n);

@@ -16,7 +16,7 @@ constexpr std::size_t gdn_kkt_smem_bytes(int state_size, GdnKktLayout layout) {
     return 2u * 64u * (std::size_t) (state_size + (layout == GdnKktLayout::Padded ? 1 : 0)) * sizeof(float);
 }
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 #define STRATA_GDN_CHUNK_HD __host__ __device__
 #else
 #define STRATA_GDN_CHUNK_HD

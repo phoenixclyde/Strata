@@ -24,7 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #include <cmath>
@@ -82,7 +82,7 @@ inline HipExpertLayout hip_make_expert_layout(int gu_type, int d_type, int64_t n
     return L;
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 
 // ===========================================================================
 // RDNA2 / RDNA3 / RDNA3.5 / RDNA4 Wave32 device primitives

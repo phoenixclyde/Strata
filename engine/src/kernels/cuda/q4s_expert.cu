@@ -25,7 +25,7 @@
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP)
 #include <mma.h>
 #else
 #include "strata/kernels/gfx_arch.hpp"
@@ -678,10 +678,10 @@ k_q4s_scalar_tile(const unsigned long long* __restrict__ grp_ptr,
 // -----------------------------------------------------------------------------
 // CUDA sm_70+ Exact-Integer FP16 Tensor-Core Prefill Kernels (hi + lo split)
 // -----------------------------------------------------------------------------
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP)
 
 __device__ __forceinline__ void cp_async4(void* smem_dst, const void* gsrc) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     *static_cast<uint32_t*>(smem_dst) = *static_cast<const uint32_t*>(gsrc);
 #else
     const unsigned d = static_cast<unsigned>(__cvta_generic_to_shared(smem_dst));
@@ -690,20 +690,20 @@ __device__ __forceinline__ void cp_async4(void* smem_dst, const void* gsrc) {
 }
 
 __device__ __forceinline__ void cp_async_commit() {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800
     asm volatile("cp.async.commit_group;\n" ::);
 #endif
 }
 
 template <int N>
 __device__ __forceinline__ void cp_async_wait() {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800
     asm volatile("cp.async.wait_group %0;\n" ::"n"(N));
 #endif
 }
 
 __device__ __forceinline__ void ldsm_x4(uint32_t& r0, uint32_t& r1, uint32_t& r2, uint32_t& r3, const void* p) {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 750
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 750
     const unsigned a = static_cast<unsigned>(__cvta_generic_to_shared(p));
     asm volatile("ldmatrix.sync.aligned.m8n8.x4.shared.b16 {%0,%1,%2,%3}, [%4];\n"
                  : "=r"(r0), "=r"(r1), "=r"(r2), "=r"(r3)
@@ -716,11 +716,11 @@ __device__ __forceinline__ void ldsm_x4(uint32_t& r0, uint32_t& r1, uint32_t& r2
 __device__ __forceinline__ void mma16816(float& c0, float& c1, float& c2, float& c3,
                                          uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
                                          uint32_t b0, uint32_t b1) {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800
     asm volatile("mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};\n"
                  : "+f"(c0), "+f"(c1), "+f"(c2), "+f"(c3)
                  : "r"(a0), "r"(a1), "r"(a2), "r"(a3), "r"(b0), "r"(b1));
-#elif __CUDA_ARCH__ >= 750
+#elif STRATA_CUDA_ARCH >= 750
     asm volatile("mma.sync.aligned.m16n8k8.row.col.f32.f16.f16.f32 {%0,%1,%2,%3}, {%4,%5}, {%6}, {%0,%1,%2,%3};\n"
                  : "+f"(c0), "+f"(c1), "+f"(c2), "+f"(c3)
                  : "r"(a0), "r"(a1), "r"(b0));
@@ -866,7 +866,7 @@ k_q4s_tc(const unsigned long long* __restrict__ grp_ptr,
          int K,
          const uint32_t* __restrict__ e8p,
          const uint32_t* __restrict__ trit) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 700
     return;
 #else
     extern __shared__ __align__(128) uint8_t smem[];
@@ -998,7 +998,7 @@ k_q4s_tc(const unsigned long long* __restrict__ grp_ptr,
             float c20 = 0.0f, c21 = 0.0f, c22 = 0.0f, c23 = 0.0f;
             float c30 = 0.0f, c31 = 0.0f, c32 = 0.0f, c33 = 0.0f;
 
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700 && __CUDA_ARCH__ < 750
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700 && STRATA_CUDA_ARCH < 750
             // Volta (sm_70): WMMA 16x16x16 fp16 -> fp32 with two scalar fragments
             using namespace nvcuda;
             wmma::fragment<wmma::accumulator, 16, 16, 16, float> acc0, acc1;
@@ -1145,7 +1145,7 @@ constexpr int kTcI8Ld = 80;  // 64 int8 values + 16B bank-conflict padding (16B 
 __device__ __forceinline__ void mma16832_s8(int32_t& d0, int32_t& d1, int32_t& d2, int32_t& d3,
                                             uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
                                             uint32_t b0, uint32_t b1) {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800
     asm volatile("mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};\n"
                  : "+r"(d0), "+r"(d1), "+r"(d2), "+r"(d3)
                  : "r"(a0), "r"(a1), "r"(a2), "r"(a3), "r"(b0), "r"(b1));
@@ -1213,7 +1213,7 @@ k_q4s_tc_i8(const unsigned long long* __restrict__ grp_ptr,
             int rows, int K,
             const uint32_t* __restrict__ e8p,
             const uint32_t* __restrict__ trit) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     (void) grp_ptr; (void) grp_start; (void) tile_g; (void) tile_j; (void) ntiles;
     (void) ent_dst; (void) ent_tok; (void) xq; (void) xs; (void) out; (void) rows; (void) K;
     (void) e8p; (void) trit;
@@ -1501,7 +1501,7 @@ struct Q4sPrefillWork {
     // Cached cudaFuncSetAttribute max dynamic SMEM set per (code 1..8, dn 0..1)
     std::atomic<int> smem_set[9][2]{};
 #ifdef STRATA_RTX30_CUDA
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP)
     // INT8 TC prefill activation buffers (STRATA_RTX30_Q4=1 fast, 4x smaller than xh+xl)
     int8_t* xq_gu = nullptr;
     float* xqs_gu = nullptr;
@@ -1633,7 +1633,7 @@ struct Q4sPrefillWork {
         return true;
     }
 #ifdef STRATA_RTX30_CUDA
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP)
 
     bool ensure_i8_gu(size_t elems) {
         if (elems <= gu_i8_cap && xq_gu && xqs_gu) return true;
@@ -1670,7 +1670,7 @@ struct Q4sPrefillWork {
 
 Q4sPrefillWork g_pf_work[kMaxDevices];
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP)
 #ifdef STRATA_RTX30_CUDA
 inline bool q4s_prefill_i8_tc_enabled(int dev) {
     if (!strata::core::rtx30_q4_fast(dev)) return false;
@@ -1783,7 +1783,7 @@ bool q4s_init(int device) {
 
     if (ok) {
         int maj = 0, mnr = 0, max_sm = 49152;
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP)
         cudaDeviceGetAttribute(&maj, cudaDevAttrComputeCapabilityMajor, dev);
         cudaDeviceGetAttribute(&mnr, cudaDevAttrComputeCapabilityMinor, dev);
         int optin = 0;
@@ -1812,7 +1812,7 @@ bool q4s_init(int device) {
 }
 
 bool q4s_prefill_tc_available(int device) {
-#if defined(STRATA_USE_HIP) || defined(__HIPCC__)
+#if defined(STRATA_BUILD_WAVE32) || defined(STRATA_COMPILER_HIP)
     // HIP: the gfx11 / gfx12 WMMA tile (q4s_expert_hip_wmma.inc); STRATA_Q4S_EXACT=1 or STRATA_Q4S_WMMA=0 keep the scalar tile
     if (q4s_force_exact_env() || q4s_hw_env_off()) return false;
     int dev = device;
@@ -1906,7 +1906,7 @@ void q4s_expert_grouped(const unsigned long long* grp_ptr, const int32_t* grp_st
 }
 
 void q4s_prefill_prep_x(const float* xr_f32, int n_tok, int n_embd, void* stream) {
-#if defined(STRATA_USE_HIP) || defined(__HIPCC__)
+#if defined(STRATA_BUILD_WAVE32) || defined(STRATA_COMPILER_HIP)
     if (n_tok <= 0 || n_embd <= 0) return;
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess) return;
@@ -1983,7 +1983,7 @@ void q4s_prefill_grouped(const unsigned long long* grp_ptr, const int32_t* grp_s
 #ifdef STRATA_RTX30_CUDA
     bool use_i8_tc = false;
 #endif  // STRATA_RTX30_CUDA
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP)
     const int cc = g_dev[slot].cc.load(std::memory_order_acquire);
     if (!force_exact && !q4s_force_exact_env() && n_entries >= 32 && q4s_prefill_tc_available(dev)) {
         const size_t gu_elems = static_cast<size_t>(n_tok) * static_cast<size_t>(n_embd);
@@ -2038,7 +2038,7 @@ void q4s_prefill_grouped(const unsigned long long* grp_ptr, const int32_t* grp_s
             grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles,
             ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit);
     } else {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP)
         k_q4s_build_tiles<<<1, 256, 0, s>>>(
             grp_ptr, grp_start, n_groups, n_entries, /*is_dn=*/0, /*by_code=*/1,
             max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, w.ent_grp);
@@ -2108,7 +2108,7 @@ void q4s_prefill_grouped(const unsigned long long* grp_ptr, const int32_t* grp_s
             grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles,
             ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit);
     } else {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP)
         const size_t dn_elems = static_cast<size_t>(n_entries) * static_cast<size_t>(n_ff);
         const size_t ng = dn_elems / 64;
 #ifdef STRATA_RTX30_CUDA

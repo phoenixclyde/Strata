@@ -28,7 +28,7 @@
 #endif
 
 #if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && \
-    (defined(__CUDACC__) || defined(STRATA_ENABLE_CUDA) || defined(CUDART_VERSION) || __has_include(<cuda_runtime.h>))
+    (defined(STRATA_COMPILER_CUDA) || defined(STRATA_BUILD_NVIDIA) || defined(CUDART_VERSION) || __has_include(<cuda_runtime.h>))
 #include <cuda_runtime.h>
 #define STRATA_KQP_PARALLEL_CUDA_BUILT 1
 #else

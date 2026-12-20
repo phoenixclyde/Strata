@@ -225,7 +225,7 @@ bool fused_swiglu_q81_enabled() {
 }
 }  // namespace
 
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
 namespace sh_w64_tc {
 
 constexpr int kBN = 8;
@@ -243,7 +243,7 @@ __device__ __forceinline__ float sh_q8_half(uint32_t bits) {
     return __half2float(__ushort_as_half((uint16_t) bits));
 }
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
 __device__ __forceinline__ void sh_mma_m16n8k32(int32_t (&d)[4], uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
                                                 uint32_t b0, uint32_t b1) {
     asm volatile(
@@ -325,7 +325,7 @@ __global__ void __launch_bounds__(128, 4) sh_gu_swiglu_q8_tc_w64_kernel(
     int n_embd,
     int n_ff,
     int n_tok) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     pdl_wait();
     const uint8_t* STRATA_PDL_RESTRICT w_gate = w_gate_;
     const uint8_t* STRATA_PDL_RESTRICT w_up = w_up_;
@@ -499,7 +499,7 @@ __global__ void __launch_bounds__(128, 4) sh_down_q8_tc_w64_kernel(
     int n_ff,
     int n_embd,
     int n_tok) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     pdl_wait();
     const uint8_t* STRATA_PDL_RESTRICT w_down = w_down_;
     const ShQ81Block* STRATA_PDL_RESTRICT hq = hq_;
@@ -691,17 +691,17 @@ static bool launch(int n_tok, const float* x_f32, const NativeSharedWeights& nw,
 #endif
 
 bool shared_expert_w64_tc_enabled() {
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
     return sh_w64_tc::enabled();
 #else
     return false;
 #endif
 }
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 namespace sh_r97_wmma {
 
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
 #define R97_SH_HAS_WMMA 1
 using i8x8_t  = int __attribute__((ext_vector_type(2)));
 using i32x8_t = int __attribute__((ext_vector_type(8)));
@@ -1791,7 +1791,7 @@ __global__ void __launch_bounds__(256, 1) router_shared_coop_r97_kernel(
 #endif
 
 void shared_expert_coop_init_r97() {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (!strata::core::r9700_q4_active()) return;
     int dev = 0;
     if (cudaGetDevice(&dev) == cudaSuccess) sh_r97_wmma::rsh_coop_ensure_scratch(dev);
@@ -1799,7 +1799,7 @@ void shared_expert_coop_init_r97() {
 }
 
 bool router_shared_coop_r97(const RouterSharedCoopArgsR97& a, int n_tok, void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (!strata::core::r9700_q4_router_wmma() || !strata::core::r9700_q4_sh_wmma()) return false;
     static const bool on = strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_COOP_RSH", true);
     if (!on) return false;
@@ -1853,7 +1853,7 @@ void shared_expert_multi(int n_tok, const float* x, const uint16_t* x_bf16, cons
         x_q8_1 = nw.q8_1;
     }
     static const bool batch = [] { const char* v = std::getenv("STRATA_DEC_BATCH"); return v == nullptr || std::atoi(v) != 0; }();
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
     bool w64_tc_gate_done = false;
     const bool want_w64_gate = !gate_deferred && native_bf16 && batch && n_tok > 1;
 #ifdef STRATA_WITH_LOOP
@@ -1874,7 +1874,7 @@ void shared_expert_multi(int n_tok, const float* x, const uint16_t* x_bf16, cons
     // S26 STRATA_LFUSE (gate_deferred): gate and up in one launch where the pair applies (bitwise the two calls).
     // When interleaved MMVQ covers gate/up (e.g. IQ4_XS / Q4_K / Q5_K / Q6_K) and q8_1_il scratch is provided,
     // use bit-exact native_mmvq_il instead of plain native_mmvq for much higher memory bandwidth.
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 #ifdef STRATA_WITH_LOOP
     const bool r97_sh_ran = !has_sh_lora && sh_r97_wmma::launch(n_tok, nw, x_q8_1, gate, up, out, n_embd, n_ff, cs);
 #else
@@ -1890,7 +1890,7 @@ void shared_expert_multi(int n_tok, const float* x, const uint16_t* x_bf16, cons
         native_mmvq_il(nw.gate_type, nw.gate_data, x_q8_1, nw.q8_1_il, gate, (int) n_embd, (int) n_ff, n_tok, stream);
         native_mmvq_il(nw.up_type, nw.up_data, x_q8_1, nw.q8_1_il, up, (int) n_embd, (int) n_ff, n_tok, stream);
     } else if (!((pair
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
                   || ((strata::core::r9700_q4_mmvq_lds() || strata::core::kqp_amd_dec()) && n_tok <= 16)
                   || (strata::core::kqp_amd_wmma_dense() && n_tok >= 4 && n_tok <= 128)
 #endif
@@ -1930,10 +1930,10 @@ void shared_expert_multi(int n_tok, const float* x, const uint16_t* x_bf16, cons
         loop_lora_add(gate, (int) n_ff, out, (int) n_embd, loop_pass, loop_layer, LoopTarget::kShDown, n_tok, stream);
     }
 #endif
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
     }
 #endif
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     }
 #endif
     if (gate_deferred) {   // the caller computed g (raw) with the router and scales `out` in the combine

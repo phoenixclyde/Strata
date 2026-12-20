@@ -188,7 +188,7 @@ __global__ void sampler_greedy_kernel(const float* __restrict__ logits, int n_vo
     }
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 /// **THE SAME ARGMAX ON A THREAD-BLOCK CLUSTER (sm_90+, S19), FOR THE CALLS WITHOUT PENALTIES.**  One block per
 /// token reads its 1 MB row (248,320 logits) on one SM with one load in flight per thread: latency-bound, 40 us per
 /// call on an RTX 5070, for every verify window and every draft step.  Here a cluster of `kAmCtas` CTAs shares the
@@ -205,7 +205,7 @@ __global__ void sampler_greedy_kernel(const float* __restrict__ logits, int n_vo
 /// threads that have not exited) and CTA 0 waits, reads its own slots, and writes the token.
 constexpr int kAmCtas = 8;      // CTAs per token (the portable cluster size)
 constexpr int kAmThreads = 1024;
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 900
 #define STRATA_AM_CLUSTER 1
 #else
 #define STRATA_AM_CLUSTER 0     // older targets: a trap, never launched (sample_greedy_cluster checks)
@@ -1320,7 +1320,7 @@ int2* split_scratch(void* stream, size_t entries) {
 }  // namespace
 
 bool sample_greedy_cluster(const float* logits, int n_tokens, int n_vocab, int* out, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) logits; (void) n_tokens; (void) n_vocab; (void) out; (void) stream;
     return false;
 #else
@@ -1369,7 +1369,7 @@ bool sample_greedy_cluster(const float* logits, int n_tokens, int n_vocab, int* 
 }
 
 bool sample_tokens_slots(const float* logits, int n_vocab, const SamplerSlotRow* rows, int n_rows, int* out, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (!strata::core::kqp_amd_sampler()) return false;
 #endif
     if (!logits || !rows || !out || n_vocab <= 0 || n_rows < 1 || n_rows > kSplitMaxRows ||
@@ -1573,7 +1573,7 @@ void spec_draft_sample(float* logits, int nv, const int32_t* sub_to_id, const in
     coupled_check("spec_draft merge");
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 namespace {
 
 constexpr int kDraftPartWarps = 8;
@@ -1821,7 +1821,7 @@ constexpr int kMtpCondPickBlocks = 32;
 constexpr int kMtpCondPickThreads = 256;
 constexpr int kMtpCondPickCtas = 8;
 constexpr int kMtpCondPickClusterThreads = 1024;
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 900
 #define STRATA_MTP_COND_PICK_CLUSTER 1
 #else
 #define STRATA_MTP_COND_PICK_CLUSTER 0
@@ -2133,7 +2133,7 @@ bool spec_draft_sample_select(const float* logits, int nv, const int32_t* sub_to
                               const int32_t* row_dev, float* R_dst, int32_t* tok_dst, int32_t* out_id,
                               float* out_prob, int32_t* qrows, int32_t* m_out, float* m_prob, int gate_pick,
                               float tscale, void* stream, const MtpCondTail* cond) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     const cudaStream_t s = (cudaStream_t) stream;
     if (nv <= 0 || coupled_blocks(nv) > kSplitMaxBlocks || scratch == nullptr) return false;
     int n_blocks = 0;
@@ -2177,7 +2177,7 @@ bool mtp_greedy_select_prob_cond(const float* logits, int n_vocab, const int32_t
                                  float* R_dst, int32_t* out_ids, float* out_probs,
                                  int32_t* tok_dst, int32_t* m_out, int j, float* m_prob,
                                  void* scratch, const MtpCondTail* cond, void* stream) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (n_vocab <= 0 || logits == nullptr || scratch == nullptr) return false;
     const cudaStream_t s = (cudaStream_t) stream;
     const float* cond_m_gate = cond != nullptr ? cond->m_gate : nullptr;
@@ -2214,7 +2214,7 @@ bool mtp_greedy_select_prob_cond(const float* logits, int n_vocab, const int32_t
 int mtp_cond_add_gate_node(void* graph, void* dep_node, void** out_node, const float* probs_dev, float* cum_dev,
                            const float* m_gate, int32_t* m_out, int next_j, int is_init,
                            unsigned long long handle_bits) {
-#if !defined(__HIPCC__) && defined(CUDART_VERSION) && CUDART_VERSION >= 12040
+#if !defined(STRATA_COMPILER_HIP) && defined(CUDART_VERSION) && CUDART_VERSION >= 12040
     static_assert(sizeof(cudaGraphConditionalHandle) == sizeof(unsigned long long),
                   "cudaGraphConditionalHandle must fit in unsigned long long");
     cudaGraphConditionalHandle handle = static_cast<cudaGraphConditionalHandle>(handle_bits);
@@ -2250,7 +2250,7 @@ int mtp_cond_add_gate_node(void* graph, void* dep_node, void** out_node, const f
 
 void mtp_cond_launch_gate(const float* probs_dev, float* cum_dev, const float* m_gate, int32_t* m_out,
                           int next_j, int is_init, unsigned long long handle_bits, void* stream) {
-#if !defined(__HIPCC__) && defined(CUDART_VERSION) && CUDART_VERSION >= 12040
+#if !defined(STRATA_COMPILER_HIP) && defined(CUDART_VERSION) && CUDART_VERSION >= 12040
     cudaGraphConditionalHandle handle = static_cast<cudaGraphConditionalHandle>(handle_bits);
     mtp_cond_gate_kernel<<<1, 1, 0, (cudaStream_t) stream>>>(
         probs_dev, cum_dev, m_gate, m_out, next_j, is_init, handle);

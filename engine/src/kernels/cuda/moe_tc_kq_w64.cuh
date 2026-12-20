@@ -16,7 +16,7 @@
 //      union-SMEM epilogue (lock-free, 0 atomicAdd, <=19 KiB SMEM, 0-ULP bitwise exact to base spec).
 #pragma once
 
-#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
 
 #include "strata/core/sm120_series.hpp"
 #include "strata/core/nv8211.hpp"
@@ -83,7 +83,7 @@ __device__ __forceinline__ void w64_tc_decode_k4_sc(const uint8_t* scales, int s
     mn = (float) m;
 }
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
 __device__ __forceinline__ void w64_tc_mma_m16n8k32(int32_t (&d)[4], uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
                                                     uint32_t b0, uint32_t b1) {
     asm volatile(
@@ -152,7 +152,7 @@ __global__ void __launch_bounds__(512) moe_tc_kq_build_tiles_kernel(
     int max_tiles,
     int min_cnt,
     int tile_n) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     pdl_wait();
     pdl_trigger();   // wait before trigger (REVIEW-NV S4)
     const int32_t* STRATA_PDL_RESTRICT grp_start = grp_start_;
@@ -358,7 +358,7 @@ __device__ __forceinline__ void w64_tc_mma_sb(
     const int32_t* s_xhalf,
     int g, int tig, int r_cnt,
     float (&acc)[2][4]) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     const bool has_nt1 = (r_cnt > 8);
     if constexpr (GTYPE == kW64TcQ2K) {
         const float d0_all = w64_tc_smem_fp16_b2(blk0 + 80);
@@ -777,7 +777,7 @@ template <int GTYPE, bool SPLIT_HALF>
 __device__ __forceinline__ void w64_tc_cpasync_w64(
     uint8_t* s_w, const uint8_t* w_base0, const uint8_t* w_base1, size_t row_bytes, int kb, int tid,
     uintptr_t blob_lo, uintptr_t blob_hi) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int SB_B = w64_tc_sb_bytes<GTYPE>();
     constexpr int SB_S = w64_tc_sb_stride<GTYPE>();
     constexpr int SEGS = SB_S / 16;
@@ -856,7 +856,7 @@ __global__ void __launch_bounds__(128, (TG == kW64TcQ6K) ? 4 : 3) moe_tc_kq_gu_k
     const block_q8_1* X_,
     NativeExpertLayout L,
     block_q8_1* hq_) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     pdl_wait();
     pdl_trigger();   // wait before trigger (REVIEW-NV S4)
     const unsigned long long* STRATA_PDL_RESTRICT grp_ptr = grp_ptr_;
@@ -1056,7 +1056,7 @@ __global__ void __launch_bounds__(128, 4) moe_tc_kq_down_kernel(
     const block_q8_1* hq_,
     NativeExpertLayout L,
     float* out_) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     pdl_wait();
     pdl_trigger();   // wait before trigger (REVIEW-NV S4)
     const unsigned long long* STRATA_PDL_RESTRICT grp_ptr = grp_ptr_;
@@ -1239,7 +1239,7 @@ template <int GTYPE>
 __device__ __forceinline__ void w64_tc_cpasync_w16_8sb(
     uint8_t* s_w, const uint8_t* w_base, size_t row_bytes, int tid,
     uintptr_t blob_lo, uintptr_t blob_hi) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int SB_B = w64_tc_sb_bytes<GTYPE>();
     constexpr int SB_S = w64_tc_sb_stride<GTYPE>();
     constexpr int SEGS = SB_S / 16;
@@ -1306,7 +1306,7 @@ __device__ __forceinline__ void w64_tc_mma_sb_exact_g8(
     const uint8_t* blk0, const uint8_t* blk1,
     const uint32_t* s_xq32, const __half (&s_dx)[8][kW64TcExactBN], const int16_t* s_xhalf,
     int g, int tig, float (&dst)[8][4]) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     const int t0 = 2 * tig;
     if constexpr (GTYPE == kW64TcIQ4XS) {
         const float d0_all = w64_tc_smem_fp16_b2(blk0);
@@ -1508,7 +1508,7 @@ __global__ void __launch_bounds__(128, 4) moe_tc_kq_gu_exact_g8_kernel(
     const block_q8_1* X_,
     NativeExpertLayout L,
     block_q8_1* hq_) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     pdl_wait();
     pdl_trigger();
     const unsigned long long* STRATA_PDL_RESTRICT grp_ptr = grp_ptr_;
@@ -1720,7 +1720,7 @@ __global__ void __launch_bounds__(128, 4) moe_tc_kq_down_exact_g8_kernel(
     const block_q8_1* hq_,
     NativeExpertLayout L,
     float* out_) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     pdl_wait();
     pdl_trigger();
     const unsigned long long* STRATA_PDL_RESTRICT grp_ptr = grp_ptr_;
@@ -1891,7 +1891,7 @@ __device__ __forceinline__ void w64_tc_exact_q45k_accum(
     const int16_t* xs0_p, const int16_t* xs1_p,
     int g, int tig,
     float (&dst)[4]) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     const float2 dm0 = __half22float2(*reinterpret_cast<const half2*>(blk0));
     const float2 dm1 = __half22float2(*reinterpret_cast<const half2*>(blk1));
     uint8_t s0a, m0a, s0b, m0b, s1a, m1a, s1b, m1b;
@@ -1978,7 +1978,7 @@ __device__ __forceinline__ void w64_tc_exact_q6k_accum(
     const __half* dx0_p, const __half* dx1_p,
     int g, int tig,
     float (&dst)[4]) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     const int n = iqs >> 4;
     const int rem = iqs & 15;
     const int qhalf = rem >> 3;
@@ -2059,7 +2059,7 @@ __global__ void __launch_bounds__(128, 3) moe_tc_kq_gu_exact_kernel(
     const block_q8_1* X_,
     NativeExpertLayout L,
     block_q8_1* hq_) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     pdl_wait();
     pdl_trigger();
     const unsigned long long* STRATA_PDL_RESTRICT grp_ptr = grp_ptr_;
@@ -2322,7 +2322,7 @@ __global__ void __launch_bounds__(128, (TD == kW64TcQ6K) ? 3 : 4) moe_tc_kq_down
     const block_q8_1* hq_,
     NativeExpertLayout L,
     float* out_) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     pdl_wait();
     pdl_trigger();
     const unsigned long long* STRATA_PDL_RESTRICT grp_ptr = grp_ptr_;

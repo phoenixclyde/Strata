@@ -1,7 +1,7 @@
 // Visibility of a key in the speculative block (context masking is separate).
 #pragma once
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 #define STRATA_DF2_MASK_HD __host__ __device__
 #else
 #define STRATA_DF2_MASK_HD

@@ -83,7 +83,7 @@ std::string arch_problem(const cudaDeviceProp& p, int ordinal) {
 const char* compiled_gpu_archs() {
 #if defined(STRATA_BUILD_WAVE32)
     return STRATA_HIP_ARCHS;
-#elif defined(STRATA_HIP_GFX906)
+#elif defined(STRATA_BUILD_GFX906)
     return "gfx906";
 #else
     return "";
@@ -309,7 +309,7 @@ DeviceInfo device_info(int ordinal) {
     // supported arch is enforced by CMake; RUNNING on an older card is caught here, because a binary can be carried
     // to a machine with an older card and would otherwise silently take whatever path the driver chose.  The HIP
     // backend checks the card against the architectures the binary was compiled for (and wave32).
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     // AMD gfx906 (the STRATA_HIP_GFX906 compat build, not STRATA_USE_HIP): the build targets one gfx arch
     // (CMAKE_HIP_ARCHITECTURES, wave64); a card of another arch fails at the first kernel launch with
     // hipErrorInvalidDeviceFunction.  gcnArchName says which it is.

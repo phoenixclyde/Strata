@@ -16,15 +16,15 @@
 #include <cstdint>
 #include <cstring>
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #define STRATA_KVF8_MEMCPY __builtin_memcpy   // clang HIP with the MSVC STL (Windows): std::memcpy is host-only inside a __host__ __device__ function
 #else
 #define STRATA_KVF8_MEMCPY std::memcpy
 #endif
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 // W1302: clang's HIP does not know CUDA's __forceinline__ spelling, and this header is reached
 // from qsa_decode_attn.hpp, i.e. from every attention translation unit on the gfx906 lane.
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #define STRATA_KVF8_HD __host__ __device__ inline __attribute__((always_inline))
 #else
 #define STRATA_KVF8_HD __host__ __device__ __forceinline__

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
 
 // Evaluate Q6_K superblock rows (lr0, lr1) across n in [n_lo .. n_hi) with 4x qh/ql reuse per n.
 template <int NTILES>
@@ -158,7 +158,7 @@ template <int KW, int TW, int NTILES>
 __global__ void __launch_bounds__(256) dense_i8_tc_q6k_bm16_cpasync_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq, float* __restrict__ y,
     int n_in, int n_out, int T) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     static_assert(KW * TW == 8, "8 warps per CTA");
     static_assert(KW == 8 || KW == 2, "KW must be 8 or 2");
     constexpr int BN_W = NTILES * 8;
@@ -299,7 +299,7 @@ template <int TW, int NTILES>
 __global__ void __launch_bounds__(256, 3) dense_i8_tc_q6k_wide_cpasync_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq, float* __restrict__ y,
     int64_t T, int64_t N, int64_t K, int64_t ldy, float beta) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int BM = 32;
     static_assert(2 * TW == 8, "MW=2 x TW=4 == 8 warps per CTA");
     constexpr int BN_W = NTILES * 8;
@@ -450,7 +450,7 @@ __global__ void __launch_bounds__(256, 3) dense_i8_tc_q6k_wide_cpasync_kernel(
 __global__ void __launch_bounds__(256, 2) dense_i8_tc_q6k_bm64_cpasync_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq, float* __restrict__ y,
     int64_t T, int64_t N, int64_t K, int64_t ldy, float beta) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int BM = 64;
     constexpr int BN = 64;
     constexpr int NTILES = 4;
@@ -648,7 +648,7 @@ __global__ void __launch_bounds__(256, 2) dense_i8_tc_q6k_bm64_cpasync_kernel(
 }
 
 static int dense_i8_tc_q6k_cpasync_mode(const void* w, const void* xq, int64_t n_in) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     static const int mode = [] {
         const char* e = std::getenv("STRATA_Q6K_CPASYNC");
         if (e == nullptr || e[0] == 0) return -1;

@@ -47,7 +47,7 @@ __host__ __device__ constexpr int nsub(int t) {
 }
 
 template <int T> __global__ void decode_probe_kernel(const uint8_t* __restrict__ blocks, int nblk, uint32_t* __restrict__ out) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     constexpr int SGN = (T == T_IQ2_XXS || T == T_IQ2_XS || T == T_IQ2_S || T == T_IQ3_XXS || T == T_IQ3_S) ? sign_entries(T) : 1;
     __shared__ uint4 ssign[SGN];   // (the kernels' sign table, filled as native_w11_kernel fills it)
     if constexpr (SGN > 1)

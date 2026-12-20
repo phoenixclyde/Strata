@@ -38,7 +38,7 @@ constexpr int BN = 64;           // tokens (T) per CTA
 constexpr int W_STRIDE = 48;     // 32B qs + 16B pad (conflict-free ldmatrix)
 constexpr int A_STRIDE = 48;
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200) && (__CUDA_ARCH__ < 1300)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200) && (STRATA_CUDA_ARCH < 1300)
 #define STRATA_DENSE_FP4_DEV 1
 #endif
 

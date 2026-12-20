@@ -15,7 +15,7 @@
 #include "strata/kernels/gdn_pairing.hpp"
 
 #include <cuda_runtime.h>
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #include <cuda_fp16.h>
 #include <mma.h>
 #endif
@@ -237,13 +237,13 @@ __global__ void __launch_bounds__(128) gdn_chunk_fwd_kernel(float* __restrict__ 
 //
 // Precision: the FP16 staging is the reference's "f32 -> f16 暂存" (10-bit mantissa on the operands);
 // accumulations, the solve and the state are f32.  FP32-level, not bit-exact - see gdn_chunk_parity.
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 
 __global__ void __launch_bounds__(128) gdn_chunk_wmma_kernel(float* __restrict__ state, float* __restrict__ oc,
                                                              const float* __restrict__ h,
                                                              const float* __restrict__ beta,
                                                              const float* __restrict__ gcum, int nchunks) {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700   // named in every device pass of a multi-arch build; only sm_70+ has wmma
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 700   // named in every device pass of a multi-arch build; only sm_70+ has wmma
     namespace wmma = ::nvcuda::wmma;
     // smem (84.5 KB, opt-in):  Ks/Qs the chunk's k and q rows f16; W16 the state slice f16 (U's operand);
     //  Ug[128][32] f32 aliasing the 64x64 Gram scratch and then U = [K;Q] W;  As/Ps f16;  dlt f32 + f16.
@@ -535,7 +535,7 @@ int gdn_chunk_cc() {
 }  // namespace
 
 bool gdn_chunk_available() {
-#if defined(__HIPCC__) || !defined(STRATA_EXPERIMENTAL_SM60)
+#if defined(STRATA_COMPILER_HIP) || !defined(STRATA_EXPERIMENTAL_SM60)
     return false;  // the chunked path is compiled and dispatched only in the Volta experimental build
 #else
     return gdn_chunk_cc() == 70;
@@ -559,7 +559,7 @@ void gdn_chunk_recurrence(float* state, const float* h, const float* gate, const
         cudaGetLastError();
         dev = 0;
     }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     const int cc = gdn_chunk_cc_of(dev);
     const bool wmma_ok = cc == 70;
     const bool kkt_swizzled = strata::prefill::gdn_kkt_cuda_layout(cc) == strata::prefill::GdnKktLayout::Swizzled;
@@ -577,7 +577,7 @@ void gdn_chunk_recurrence(float* state, const float* h, const float* gate, const
     {
         std::lock_guard<std::mutex> lk(attr_mu);
         if (dev >= 0 && dev < 64 && !attr_done[dev]) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
             const cudaError_t ek = cudaFuncSetAttribute(gdn_chunk_kkt_kernel<true>,
                                                         cudaFuncAttributeMaxDynamicSharedMemorySize,
                                                         KKT_SMEM_SWIZZLED_BYTES);
@@ -588,7 +588,7 @@ void gdn_chunk_recurrence(float* state, const float* h, const float* gate, const
                 : cudaFuncSetAttribute(gdn_chunk_kkt_kernel<false>, cudaFuncAttributeMaxDynamicSharedMemorySize,
                                        KKT_SMEM_PADDED_BYTES);
 #endif
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
             const cudaError_t ew = cudaFuncSetAttribute(gdn_chunk_wmma_kernel,
                                                         cudaFuncAttributeMaxDynamicSharedMemorySize, WMMA_SMEM);
 #else
@@ -623,13 +623,13 @@ void gdn_chunk_recurrence(float* state, const float* h, const float* gate, const
             cudaEventRecord(pe0, cs);
         }
         if (use_wmma) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
             gdn_chunk_wmma_kernel<<<dim3(NSE, HV), 128, WMMA_SMEM, cs>>>(
                 state, oc + t0 * HV * S, h + t0 * C, beta + t0 * HV, w.gcum, nch);
             check("wmma");
 #endif
         } else {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
             gdn_chunk_kkt_kernel<true><<<dim3((unsigned) nch, HV), 128, KKT_SMEM_SWIZZLED_BYTES, cs>>>(
                 w.A, w.P, h + t0 * C, beta + t0 * HV, w.gcum, nch);
 #else

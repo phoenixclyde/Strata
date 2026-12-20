@@ -23,11 +23,11 @@
 // <cuda_runtime.h> (W1330: HIP's host pass answered `unknown type name '__forceinline__'`).
 #include <cuda_runtime.h>
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 
 namespace strata::kernels {
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 template <typename T>
 __device__ __forceinline__ T dpp_xor1(T v) {
     static_assert(sizeof(T) == 4, "32-bit lanes only");

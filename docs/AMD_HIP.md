@@ -711,6 +711,40 @@ backend-guarded block, or on an `engine/src` file that is neither compiled nor l
 reason in `ci/GFX906_GUARD_ALLOW.tsv`.  Run it by hand with
 `python3 ci/gfx906_guard_gate.py --build-ninja build/build.ninja --engine engine`.
 
+**Build contract v2 — every macro question (W1440).** W1439 canonicalised only the three
+switches a guard had used as "AMD/HIP"; the tree also answers architecture with
+`__HIP_PLATFORM_AMD__`, `GGML_USE_HIP` (defined on 24 of 641 gfx906 edges), the raw
+`STRATA_HIP_GFX906` / `STRATA_HIP_BUILD` flags and compiler-pass macros (`__HIPCC__`, `__CUDACC__`,
+`__HIP_DEVICE_COMPILE__`, `__CUDA_ARCH__`), and asks "is this the AMD card?" through `__HIPCC__`,
+which is false in every host `.cpp` (g++ never defines it). W1440 moves all of those answers into
+`build_arch.hpp` (force-included on every compile command):
+
+| question | canonical predicate on gfx906 |
+|---|---|
+| any AMD build | `STRATA_BUILD_HIP` (yes) |
+| this AMD card's family | `STRATA_BUILD_GFX906` (yes) |
+| wave width | `STRATA_BUILD_WAVE64` (yes) / `STRATA_BUILD_WAVE32` (-); `build_wave_size() == 64` |
+| NVIDIA | `STRATA_BUILD_NVIDIA` (-) |
+| HIP compiler TU (both passes) | `STRATA_COMPILER_HIP` (yes in `.cu`, no in `.cpp`) |
+| CUDA compiler TU | `STRATA_COMPILER_CUDA` (no) |
+| HIP device pass | `STRATA_PASS_DEVICE_HIP` (device pass of `.cu` only), `STRATA_PASS_DEVICE` |
+| CUDA device pass | `STRATA_PASS_CUDA_DEVICE` / `STRATA_CUDA_ARCH` (never on gfx906) |
+| HIP runtime API visible | `STRATA_HAS_HIP_RUNTIME` (HIP TUs or ROCm headers on the include path) |
+
+The raw names (`STRATA_USE_HIP`, `STRATA_ENABLE_HIP`, `STRATA_ENABLE_CUDA`, `STRATA_HIP_GFX906`,
+`STRATA_HIP_BUILD`, `__HIP_PLATFORM_AMD__`, `GGML_USE_HIP`, `__HIPCC__`, `__HIP_DEVICE_COMPILE__`,
+`__CUDACC__`, `__CUDA_ARCH__`, `__NVCC__`, `__NVPTX__`) appear in no condition of a gfx906-compiled
+source; the sweep rewrote 126 engine files / 1036 condition lines.  The gate reads the real
+`build.ninja` and `ci/GFX906_MACRO_REGISTRY.tsv` (every project-like macro in a condition must be
+registered with a category; an unknown one fails `UNREGISTERED`), bans the raw set (`RAW`), dead
+backend chains (`DEAD`) and unlisted sources (`COVER`).  A host `.cpp` that sees a compiler-pass
+alias still counts as a diagnostic; the device pass `#error`s if `--offload-arch` stops defining
+`__gfx906__`; the contract test pins `STRATA_BUILD_WAVE64`, `build_wave_size() == 64` and that no
+compiler-pass alias leaks into a host TU.  External references: Clang HIPSupport (`__HIPCC__` is
+an alias of `__HIP__`, defined for the whole HIP compile, `__HIP_DEVICE_COMPILE__` only in the
+device pass), ROCm `hip_common.h` (`__HIP_PLATFORM_AMD__` auto-set for clang HIP only, gcc needs
+explicit defines), ROCm GPU specs (gfx906 wavefront size 64).
+
 **Two cards: try `--pipeline-windows 2` (off by default on gfx906).** The first card starts the next verify window while the
 second still verifies this one ([MULTI_GPU.md](MULTI_GPU.md)). Add `--trim-stage-weights` with the explicit `--layer-split`.
 In the config: `"args": [ ..., "--pipeline-windows", "2", "--trim-stage-weights" ]`. `--pipeline-windows 0` is the plain loop.

@@ -45,7 +45,7 @@
 #include "strata/core/kqp_cuda.hpp"
 #include "strata/core/kqp_parallel.hpp"
 #include "s26_tsum.cuh"
-#if !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_BUILD_GFX906)
 #include "q8_1_il.cuh"
 #endif
 #include "strata/kernels/pdl.hpp"
@@ -383,7 +383,7 @@ __global__ void native_q2_0_mmvq_kernel(const Q20Block* __restrict__ w,
 // unaligned 32-bit global loads directly instead of two 16-bit loads + shift + OR. Older targets and CUDA keep
 // the pinned pair of 16-bit loads and little-endian combine.
 __device__ __forceinline__ int load_int_b2(const void* ptr, int i32) {
-#if defined(__HIPCC__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_COMPILER_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
     int value;
     __builtin_memcpy(&value, static_cast<const uint16_t*>(ptr) + 2 * i32, sizeof(int));
     return value;
@@ -481,7 +481,7 @@ __device__ __align__(4) int8_t iq4nl_values[16] = {
 };
 
 __device__ __forceinline__ int2 iq4_table_lookup(int q4) {
-#if defined(__HIPCC__) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_BUILD_GFX906)
     // AMD: llama.cpp's HIP lookup (see iq_kernels.cu get_int_from_table_16): 4 v_perm_b32 per 8 values
     const uint32_t* v32 = reinterpret_cast<const uint32_t*>(iq4nl_values);
     const uint32_t q_even = (uint32_t) q4, q_odd = (uint32_t) q4 >> 4;
@@ -696,7 +696,7 @@ __device__ __forceinline__ float q6_q8_dot_sc(int vl, int vh, const int* __restr
     }
     return d * sumf;
 }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // P1: loads the compiler may not sink into a later branch (it moved the Q6_K scale and d loads of the hoisted group
 // into the dot sections, where each one is a dependent L1 round trip); the same ld.global.nc the __restrict__ loads use
 __device__ __forceinline__ int ldg_nc_u16(const void* p) { unsigned v; asm volatile("ld.global.nc.u16 %0, [%1];" : "=r"(v) : "l"(p)); return int(v); }
@@ -934,7 +934,7 @@ constexpr int MAX_NCOLS = STRATA_VERIFY_MAX_T > 16 ? 16 : (STRATA_VERIFY_MAX_T >
 // once per (row, block) and `apply` once per column, so adding columns adds only activation work. `apply` calls
 // the same impl functions, in the same order, with the same values as the ncols = 1 dot, which is what keeps
 // every column bitwise equal to it.
-#if defined(__HIPCC__) || (defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 900))
+#if defined(STRATA_COMPILER_HIP) || (defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 900))
 #define STRATA_PDL_RESTRICT_SM90 __restrict__
 #else
 #define STRATA_PDL_RESTRICT_SM90
@@ -1393,7 +1393,7 @@ int dev_class() {   // 1 = gfx12, 2 = sm_86, 3 = sm_120, 0 = the rest; per devic
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 16) return 0;
     if (cls[dev] == 0) {
         int c = 0;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         cudaDeviceProp p;
         if (cudaGetDeviceProperties(&p, dev) == cudaSuccess && strata::kernels::gfx_arch_is_gfx12(p.gcnArchName)) c = 1;
 #else
@@ -1600,7 +1600,7 @@ __global__ void b6_mmvq_rows_kernel(const typename F::Block* __restrict__ w, con
     b6_mmvq_rows_impl<F, NCOLS, ROWS>(w, x, y, n_in, n_out);
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 template<typename F, int NCOLS, int ROWS>
 __launch_bounds__(WARPS * WARP, 4)
 __global__ void b6_mmvq_rows_hip_occ_kernel(const typename F::Block* __restrict__ w, const Q81Block* __restrict__ x,
@@ -1625,7 +1625,7 @@ bool b6_launch(const typename F::Block* w, const Q81Block* x, float* y, int n_in
         const int rows = b6_rows_mode() == 1 ? 2 : b6_rows_mode();
         const dim3 threads(WARP, WARPS);
         if (rows == 2) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
             if (strata::core::rdna23_active() || strata::core::r9700_q4_active())
                 b6_mmvq_rows_hip_occ_kernel<F, NCOLS, 2><<<unsigned((n_out + 1) / 2), threads, 0, s>>>(w, x, y, n_in, n_out);
             else
@@ -1641,7 +1641,7 @@ bool b6_launch(const typename F::Block* w, const Q81Block* x, float* y, int n_in
     }
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // ---- STRATA_Q8_V70=1 (opt-in, Volta sm_70 only): the dense Q8_0 GEMV of 2..4 columns with its block loop unrolled.
 // The default multi-column kernel (native_mmvq_multi_kernel<SmallTraits<Q80Block, 8>, NCOLS, WARPS, 2>) walks a row's
 // blocks in a loop whose trip count is only known at run time, so a thread has one block of weights in flight at a time;
@@ -1659,7 +1659,7 @@ __global__ void q8_v70_kernel(const typename F::Block* __restrict__ w, const Q81
                               int n_in, int n_out) {
     static_assert(F::BPI == 32 && F::T == 4, "the Q8_0 traits' thread layout");
     static_assert(NCOLS >= 2 && NCOLS <= 4 && NIT >= 2 && NIT <= 8, "q8_v70_launch's instantiations");
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ != 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH != 700
     (void) w; (void) x; (void) y; (void) n_in; (void) n_out;
 #else
     constexpr int ROWS = 2;
@@ -1750,7 +1750,7 @@ void launch_multi_n(const void* weights, const void* x_q8_1, float* y, int n_in,
     const auto* w = static_cast<const typename F::Block*>(weights);
     const auto* x = static_cast<const Q81Block*>(x_q8_1);
     if (b6_launch<F, NCOLS>(w, x, y, n_in, n_out, s)) return;   // STRATA_B6_MMVQ_ROWS
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (q8_v70_launch<F, NCOLS>(w, x, y, n_in, n_out, s)) return;   // STRATA_Q8_V70 (Volta)
 #endif
     if (!g_multi_exact) {
@@ -1781,7 +1781,7 @@ void launch_multi_n(const void* weights, const void* x_q8_1, float* y, int n_in,
     else launch_pdl(native_mmvq_multi_kernel<F, NCOLS, WARPS, ROWS, false, false>, dim3(blocks), threads, 0, s, w, x, y, n_in, n_out, no_w2, no_y2);
 }
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 template<typename F>
 constexpr bool kR97WideDenseFmt =
     std::is_same_v<F, SmallTraits<Q80Block, 8>> ||
@@ -1922,7 +1922,7 @@ __device__ __forceinline__ void r97_wide_apply4(float* __restrict__ tmp, const t
     if constexpr (J0 + 1 < NCOLS) tmp[J0 + 1] += PF::apply(wv, x + std::size_t(J0 + 1) * x_stride + kby, kqs);
     if constexpr (J0 + 2 < NCOLS) tmp[J0 + 2] += PF::apply(wv, x + std::size_t(J0 + 2) * x_stride + kby, kqs);
     if constexpr (J0 + 3 < NCOLS) tmp[J0 + 3] += PF::apply(wv, x + std::size_t(J0 + 3) * x_stride + kby, kqs);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (J0 + 0 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 0]));
     if constexpr (J0 + 1 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 1]));
     if constexpr (J0 + 2 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 2]));
@@ -1937,7 +1937,7 @@ __device__ __forceinline__ void r97_lds_apply4(float* __restrict__ tmp, const ty
     if constexpr (J0 + 1 < NCOLS) tmp[J0 + 1] += PF::apply(wv, sx + (J0 + 1 - j_base) * S_STRIDE + local_kby, kqs);
     if constexpr (J0 + 2 < NCOLS) tmp[J0 + 2] += PF::apply(wv, sx + (J0 + 2 - j_base) * S_STRIDE + local_kby, kqs);
     if constexpr (J0 + 3 < NCOLS) tmp[J0 + 3] += PF::apply(wv, sx + (J0 + 3 - j_base) * S_STRIDE + local_kby, kqs);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (J0 + 0 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 0]));
     if constexpr (J0 + 1 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 1]));
     if constexpr (J0 + 2 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 2]));
@@ -2167,7 +2167,7 @@ __device__ __forceinline__ void iq4xs_r97_stage_and_apply(
         if constexpr (T0 + 1 < NCOLS && 1 < T_CHUNK) tmp[T0 + 1] += one(1);
         if constexpr (T0 + 2 < NCOLS && 2 < T_CHUNK) tmp[T0 + 2] += one(2);
         if constexpr (T0 + 3 < NCOLS && 3 < T_CHUNK) tmp[T0 + 3] += one(3);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
         if constexpr (T0 + 0 < NCOLS && 0 < T_CHUNK) asm volatile("" : "+v"(tmp[T0 + 0]));
         if constexpr (T0 + 1 < NCOLS && 1 < T_CHUNK) asm volatile("" : "+v"(tmp[T0 + 1]));
         if constexpr (T0 + 2 < NCOLS && 2 < T_CHUNK) asm volatile("" : "+v"(tmp[T0 + 2]));
@@ -2177,7 +2177,7 @@ __device__ __forceinline__ void iq4xs_r97_stage_and_apply(
         if constexpr (T0 + 5 < NCOLS && 5 < T_CHUNK) tmp[T0 + 5] += one(5);
         if constexpr (T0 + 6 < NCOLS && 6 < T_CHUNK) tmp[T0 + 6] += one(6);
         if constexpr (T0 + 7 < NCOLS && 7 < T_CHUNK) tmp[T0 + 7] += one(7);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
         if constexpr (T0 + 4 < NCOLS && 4 < T_CHUNK) asm volatile("" : "+v"(tmp[T0 + 4]));
         if constexpr (T0 + 5 < NCOLS && 5 < T_CHUNK) asm volatile("" : "+v"(tmp[T0 + 5]));
         if constexpr (T0 + 6 < NCOLS && 6 < T_CHUNK) asm volatile("" : "+v"(tmp[T0 + 6]));
@@ -2368,7 +2368,7 @@ __device__ __forceinline__ void q8_0_grp_lds_apply4(
     if constexpr (C0 + 1 < NCOLS) one(C0 + 1);
     if constexpr (C0 + 2 < NCOLS) one(C0 + 2);
     if constexpr (C0 + 3 < NCOLS) one(C0 + 3);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (C0 + 0 < NCOLS) { asm volatile("" : "+v"(tmp0[C0 + 0])); if (r1_ok) asm volatile("" : "+v"(tmp1[C0 + 0])); }
     if constexpr (C0 + 1 < NCOLS) { asm volatile("" : "+v"(tmp0[C0 + 1])); if (r1_ok) asm volatile("" : "+v"(tmp1[C0 + 1])); }
     if constexpr (C0 + 2 < NCOLS) { asm volatile("" : "+v"(tmp0[C0 + 2])); if (r1_ok) asm volatile("" : "+v"(tmp1[C0 + 2])); }
@@ -2528,7 +2528,7 @@ template<typename F>
 void launch_multi(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols,
                   void* stream) {
     const auto s = static_cast<cudaStream_t>(stream);
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if constexpr (kR97WideDenseFmt<F>) {
         const bool r97_wide = strata::core::r9700_q4_mmvq_wide() || strata::core::kqp_amd_dec();
         const bool r97_grp  = strata::core::r9700_q4_mmvq_grp()  || strata::core::kqp_amd_dec();
@@ -2595,7 +2595,7 @@ void launch_multi(const void* weights, const void* x_q8_1, float* y, int n_in, i
     }
 }
 
-#if !defined(STRATA_HIP_GFX906)   // Wave32 (CUDA + HIP RDNA Wave32 opt-in)
+#if !defined(STRATA_BUILD_GFX906)   // Wave32 (CUDA + HIP RDNA Wave32 opt-in)
 // ============================ ncols = 2..4 from interleaved activations (fork F4, Eddoursul) ============================
 //
 // `native_quantize_q8_1_il` also writes the columns interleaved (native_mmvq.hpp), so one load reads the same int of
@@ -2728,7 +2728,7 @@ struct IlQ4K {
         const uint32_t hi = uint32_t(-int32_t(j >= 2));
         r.aux[0] = uint16_t(((s0 & 0x3f3f) & ~hi) | ((((s4 >> 0) & 0x0f0f) | ((s0 & 0xc0c0) >> 2)) & hi));
         r.aux[1] = uint16_t(((s2 & 0x3f3f) & ~hi) | ((((s4 >> 4) & 0x0f0f) | ((s2 & 0xc0c0) >> 2)) & hi));
-#if defined(__HIPCC__) && defined(_WIN32)  // the Windows HIP clang refuses std::memcpy in device code
+#if defined(STRATA_COMPILER_HIP) && defined(_WIN32)  // the Windows HIP clang refuses std::memcpy in device code
         { half2 h; __builtin_memcpy(&h, &dm, 4); r.dm = h; }
 #else
         { half2 h; std::memcpy(&h, &dm, 4); r.dm = h; }
@@ -2823,7 +2823,7 @@ struct IlQ5K {
         const uint32_t hi = uint32_t(-int32_t(j >= 2));
         r.aux[0] = uint16_t(((s0 & 0x3f3f) & ~hi) | ((((s4 >> 0) & 0x0f0f) | ((s0 & 0xc0c0) >> 2)) & hi));
         r.aux[1] = uint16_t(((s2 & 0x3f3f) & ~hi) | ((((s4 >> 4) & 0x0f0f) | ((s2 & 0xc0c0) >> 2)) & hi));
-#if defined(__HIPCC__) && defined(_WIN32)  // the Windows HIP clang refuses std::memcpy in device code
+#if defined(STRATA_COMPILER_HIP) && defined(_WIN32)  // the Windows HIP clang refuses std::memcpy in device code
         { half2 h; __builtin_memcpy(&h, &dm, 4); r.dm = h; }
 #else
         { half2 h; std::memcpy(&h, &dm, 4); r.dm = h; }
@@ -3362,7 +3362,7 @@ void launch_check() {
 }
 
 
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
 // ---- AMD (wave64) layout: one wavefront per R rows, four wavefronts per block, the row's blocks strided over the
 // 64 lanes exactly as the CUDA kernels stride them over a block (kbx = lane / T, stride 64 / T), and a 64-lane
 // butterfly instead of the LDS partials and __syncthreads of the one-block-per-row layout: on gfx906 a block per
@@ -3541,7 +3541,7 @@ void small_f32(const void* weights, const float* x, void* scratch_q8_1,
 // STRATA_Q8_SM60=1 (opt-in, written for Pascal GP100): every Q8_0 dense matrix and the head get the packed planes
 // below and run q8sm60::kernel on them (q8_sm60.cuh) instead of the exact kernels.
 bool q8_sm60_on() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;   // a CUDA kernel for one NVIDIA chip: HIP builds never compile it
 #else
     static const bool on = [] {
@@ -3554,7 +3554,7 @@ bool q8_sm60_on() {
 #endif
 }
 bool q8_inplace_on() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static const bool on = [] {
@@ -3574,7 +3574,7 @@ int q8_inplace_min_out() {
     }();
     return v;
 }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #include "q8_sm60.cuh"
 #endif
 
@@ -3591,7 +3591,7 @@ int q8_inplace_min_out() {
 // partial buffers). Measured on gfx1151 (S26, 8 real UD-IQ4_XS layers per shape, paired, 1-5 columns): 2560 ->
 // 6144/10240/12288 +10-12% per call (engine trace: -10.7% on those calls). 6144 -> 2560 (one workgroup per row)
 // was +2-4% standalone but -3% in the engine, and rows < 2048 lose: neither is packed.
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #define STRATA_Q8P_LOAD(p) __builtin_nontemporal_load(p)
 #else
 #define STRATA_Q8P_LOAD(p) __ldcs(p)
@@ -3684,7 +3684,7 @@ bool q8_packed_shape(int n_in, int n_out) {   // the shapes native_q8_0_packed_k
 
 bool q8_packed_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
     auto& registry = q8_packed_registry();
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if ((q8_sm60_on() || q8_inplace_on()) && !registry.empty()) {
         const auto found = registry.find(weights);
         if (found != registry.end() && found->second.n_in == n_in && found->second.n_out == n_out) {
@@ -3848,7 +3848,7 @@ std::unordered_map<const void*, Q6Packed>& q6_packed_registry() {
     return registry;
 }
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 template<int J0, int NCOLS>
 __device__ __forceinline__ void r97_q6p_apply4_lds(float* __restrict__ tmp, int vi0, int vi1, int sc0, int sc1, float d,
                                                    const Q81Block* __restrict__ sx, int local_kby, int bq8_offset, int iqs8) {
@@ -3870,7 +3870,7 @@ __device__ __forceinline__ void r97_q6p_apply4_lds(float* __restrict__ tmp, int 
     if constexpr (J0 + 1 < NCOLS) one(J0 + 1);
     if constexpr (J0 + 2 < NCOLS) one(J0 + 2);
     if constexpr (J0 + 3 < NCOLS) one(J0 + 3);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (J0 + 0 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 0]));
     if constexpr (J0 + 1 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 1]));
     if constexpr (J0 + 2 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 2]));
@@ -3995,7 +3995,7 @@ __device__ __forceinline__ void r97_q6p_apply4_dir(float* __restrict__ tmp, int 
     if constexpr (J0 + 1 < NCOLS) one(J0 + 1);
     if constexpr (J0 + 2 < NCOLS) one(J0 + 2);
     if constexpr (J0 + 3 < NCOLS) one(J0 + 3);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (J0 + 0 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 0]));
     if constexpr (J0 + 1 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 1]));
     if constexpr (J0 + 2 < NCOLS) asm volatile("" : "+v"(tmp[J0 + 2]));
@@ -4140,7 +4140,7 @@ __global__ void native_q6_k_packed_r97_t32_kernel(const int* __restrict__ ql, co
 
 template<int NCOLS>
 void q6_packed_launch(const Q6Packed& w, const Q81Block* x, float* y, cudaStream_t s) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if constexpr (NCOLS >= 4 && NCOLS <= 16) {
         if (strata::core::r9700_q4_q6p_r97() || strata::core::kqp_amd_dec()) {
             const int grid = (std::min)(w.n_out, q6p_grid());
@@ -4164,7 +4164,7 @@ bool q6_packed_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in,
     if (registry.empty() || g_q6_bypass || (ncols > 1 && !g_multi_exact)) return false;
     const auto found = registry.find(weights);
     if (found == registry.end() || found->second.n_in != n_in || found->second.n_out != n_out) return false;
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     const int q6_max_cols = (strata::core::r9700_q4_q6p_r97() || strata::core::kqp_amd_dec()) ? 128 : MAX_NCOLS;
 #else
     const int q6_max_cols = MAX_NCOLS;
@@ -4175,7 +4175,7 @@ bool q6_packed_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in,
     validate_stream(stream);
     const auto* x = static_cast<const Q81Block*>(x_q8_1);
     const auto s = static_cast<cudaStream_t>(stream);
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (ncols > 16 && (strata::core::r9700_q4_q6p_r97() || strata::core::kqp_amd_dec())) {
         const auto& w = found->second;
         const int grid = (std::min)(w.n_out, q6p_grid());
@@ -4239,7 +4239,7 @@ bool native_q8_0_packed_eligible(int n_in, int n_out) {
 }
 
 bool native_q8_0_inplace_enabled() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     return q8_inplace_on();
@@ -4247,7 +4247,7 @@ bool native_q8_0_inplace_enabled() {
 }
 
 bool native_q8_0_inplace_eligible(int n_in, int n_out) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) n_in; (void) n_out;
     return false;
 #else
@@ -4287,7 +4287,7 @@ bool native_q8_0_sm60_pack_quiet(const void* weights, int n_in, int n_out, const
 
 namespace {
 bool q8_sm60_pack_impl(const void* weights, int n_in, int n_out, const char* what, bool quiet) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) weights; (void) n_in; (void) n_out; (void) what; (void) quiet;
     return false;
 #else
@@ -4353,7 +4353,7 @@ void native_q8_0_packed_register(const void* gguf_weights, const void* packed, i
 void native_q8_0_packed_unregister(const void* gguf_weights) { q8_packed_registry().erase(gguf_weights); }
 
 bool native_q8_0_sm60_pack_in_place(void* weights, int n_in, int n_out, const char* what) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) weights; (void) n_in; (void) n_out; (void) what;
     return false;
 #else
@@ -4520,7 +4520,7 @@ void native_mmvq_set_b6_rows(int mode) { g_b6_rows = mode; }
 // W1326: the state and the table live in the gfx906 block above (wave64 layout), so the accessors do too --
 // an unguarded definition here was the CUDA build's first real error after the configure fixes
 // ("identifier g_wave_rows is undefined", native_mmvq.cu:3390).  Nothing outside the HIP build calls them.
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
 void native_mmvq_set_wave_rows(int n) { g_wave_rows = n; }
 int native_mmvq_wave_rows() { return g_wave_rows; }
 #endif
@@ -4678,7 +4678,7 @@ void native_q2_0_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_pointer(y);
     validate_stream(stream);
     STRATA_WAVE_MMVQ(Q20Traits)
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     // one column always (bitwise the single-column kernel); two to four only where the exact layout is the one in use
     if (ncols <= 4 && (ncols == 1 || g_multi_exact) && q2_0_warp_rows_on()) {
         const auto* w = static_cast<const Q20Block*>(weights);
@@ -4930,14 +4930,14 @@ bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void*
     using F = SmallTraits<Q80Block, 8>;
     // only where both calls would run native_mmvq_multi_kernel<F, ncols, WARPS, 1> (exact layout, not packed)
     const int max_pair =
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
         strata::core::kqp_amd_wmma_dense() ? 128 :
         ((strata::core::r9700_q4_mmvq_wide() || strata::core::kqp_amd_dec()) ? 16 : 8);
 #else
         8;
 #endif
     const int min_pair =
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
         (strata::core::r9700_q4_mmvq_lds() || strata::core::kqp_amd_dec()) ? 1 : 2;
 #else
         2;
@@ -4947,7 +4947,7 @@ bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void*
         return false;
     const auto& reg = q8_packed_registry();
     if (reg.count(w1) || reg.count(w2)) return false;
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (ncols >= 4 && strata::core::kqp_amd_wmma_dense()) {
         if (dense_i8_tc_mmvq_pair_exact_r97(ggml_type, w1, w2, x_q8_1, y1, y2, n_in, n_out, ncols, stream)) {
             launch_check();
@@ -4960,7 +4960,7 @@ bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void*
     const auto* b = static_cast<const Q80Block*>(w2);
     const auto* x = static_cast<const Q81Block*>(x_q8_1);
     const auto s = static_cast<cudaStream_t>(stream);
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     const bool r97_lds = strata::core::r9700_q4_mmvq_lds() || strata::core::kqp_amd_dec();
     if ((ncols == 1 || ncols == 16) && r97_lds) {
         const unsigned grid = unsigned(2 * ((n_out + 3) / 4));
@@ -5000,7 +5000,7 @@ bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void*
         case 6: q8_0_pair_launch<6>(a, b, x, y1, y2, n_in, n_out, s); break;
         case 7: q8_0_pair_launch<7>(a, b, x, y1, y2, n_in, n_out, s); break;
         case 8: q8_0_pair_launch<8>(a, b, x, y1, y2, n_in, n_out, s); break;
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
         case 9:  native_mmvq_r97_wide_kernel<F, 9,  true><<<unsigned(2 * n_out), dim3(WARP, WARPS), 0, s>>>(a, x, y1, n_in, n_out, b, y2); break;
         case 10: native_mmvq_r97_wide_kernel<F, 10, true><<<unsigned(2 * n_out), dim3(WARP, WARPS), 0, s>>>(a, x, y1, n_in, n_out, b, y2); break;
         case 11: native_mmvq_r97_wide_kernel<F, 11, true><<<unsigned(2 * n_out), dim3(WARP, WARPS), 0, s>>>(a, x, y1, n_in, n_out, b, y2); break;
@@ -5034,7 +5034,7 @@ void native_q8_0_mmvq(const void* weights, const void* x_q8_1, float* y,
 #endif
     if (q8_packed_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) return;   // STRATA_Q8_PACKED=1 tensors
     if (ncols >= 8 && rdna_q80_wmma_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (ncols == 1 && n_in == 512 && n_out > 0 && (strata::core::r9700_q4_mmvq_lds() || strata::core::kqp_amd_dec())) {
         const auto* w = static_cast<const Q80Block*>(weights);
         const auto* x = static_cast<const Q81Block*>(x_q8_1);
@@ -5129,7 +5129,7 @@ static int dense_i8_tc_min_t() {
         return -1;
     }();
     if (v > 0) return v;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (strata::core::r9700_q4_dense_wmma()) return strata::core::r9700_q4_dense_wmma_min_t();
 #endif
     return 9;
@@ -5146,7 +5146,7 @@ static bool dense_i8_tc_q8_only_allow(int ggml_type, int n_out, int ncols) {
 
 void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* y,
                  int n_in, int n_out, int ncols, void* stream) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     // 0.000000-ULP exact CUDA path under STRATA_KQP_CUDA=1 / STRATA_KQP_PARALLEL=1 (EXACT):
     // handles Q8_0 (dense/trunk/HC) and Q6_K (LM head) across T=8..128 bit-identically to T=1 DP4A.
     const bool kqp_exact = strata::core::kqp_cuda_exact() || strata::core::kqp_parallel_exact();
@@ -5179,7 +5179,7 @@ void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* 
             return;
         }
     }
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (n_out >= 256 && ncols <= 128 &&
         ((strata::core::kqp_amd_wmma_dense() && ncols >= 4) ||
          (strata::core::r9700_q4_dense_exact_wmma() && ncols >= strata::core::r9700_q4_dense_wmma_min_t() && ncols <= 64))) {
@@ -5241,7 +5241,7 @@ void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* 
     }
 }
 
-#if !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_BUILD_GFX906)
 std::size_t native_q8_1_il_bytes(int n_in, int ncols) {
     validate_shape(n_in, ncols, Q8K, STRATA_VERIFY_MAX_T);
     return std::size_t(n_in / Q8K) * std::size_t(native_q8_1_il_cp(ncols)) * (16 * sizeof(int) + sizeof(float));
@@ -5616,7 +5616,7 @@ int native_mmvq_il_rows_for(int cc, int type, int ncols, int n_out) {
 }
 namespace {
 int il_cc() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const int hip_cc = [] {
         const char* v = std::getenv("STRATA_HIP_MMVQ_IL");
         return (v != nullptr && std::atoi(v) != 0) ? 80 : 0;
@@ -5720,7 +5720,7 @@ bool sm60_table_on() { const char* v = std::getenv("STRATA_SM60_TABLE"); return 
 // native_mmvq's, mmvq_il_parity), its own table kIlRows_61.  STRATA_SM61_TABLE=0 keeps native_mmvq's kernels.
 bool sm61_table_on() { const char* v = std::getenv("STRATA_SM61_TABLE"); return v == nullptr || std::atoi(v) != 0; }
 bool il_arch_ok() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool opt = [] {
         const char* v = std::getenv("STRATA_HIP_MMVQ_IL");
         return v != nullptr && std::atoi(v) != 0;

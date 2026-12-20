@@ -17,13 +17,13 @@
 //     Q8_1), and down (2-half non-FMA __fadd_rn): 0-ULP bitwise identical (memcmp == 0) to shared_expert_multi!
 #pragma once
 
-#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(STRATA_COMPILER_HIP)
 
 namespace {
 
 // Match native_mmvq.cu (--use_fast_math) div.full.f32 without changing iq_kernels.cu's IEEE division for routed experts.
 __device__ __forceinline__ float sh9_fast_div(float a, float b) {
-#if defined(__CUDA_ARCH__)
+#if defined(STRATA_CUDA_ARCH)
     float r;
     asm("div.full.f32 %0, %1, %2;" : "=f"(r) : "f"(a), "f"(b));
     return r;
@@ -52,7 +52,7 @@ __global__ void __launch_bounds__(512, 2) native_gu_fused_sh9_kernel(const unsig
                                                                      const uint8_t* sh_up_,
                                                                      block_q8_1* sh_hq_,
                                                                      int sh_ntok) {
-#if !defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 750)
+#if !defined(STRATA_CUDA_ARCH) || (STRATA_CUDA_ARCH >= 750)
     pdl_wait();
     pdl_trigger();   // REVIEW-NV S4: wait before trigger
     const block_q8_1* STRATA_PDL_RESTRICT xq = xq_;
@@ -268,7 +268,7 @@ __global__ void __launch_bounds__(512, 2) native_down_lds_sh9_kernel(const unsig
                                                                      const block_q8_1* sh_hq_,
                                                                      float* sh_out_,
                                                                      int sh_ntok) {
-#if !defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 750)
+#if !defined(STRATA_CUDA_ARCH) || (STRATA_CUDA_ARCH >= 750)
     pdl_wait();
     pdl_trigger();   // REVIEW-NV S4: wait before trigger
     const unsigned long long* STRATA_PDL_RESTRICT grp_ptr = grp_ptr_;
@@ -469,7 +469,7 @@ __global__ void __launch_bounds__(512) native_gu_fused_iq_sh9_kernel(const unsig
                                                                      const uint8_t* sh_up_,
                                                                      block_q8_1* sh_hq_,
                                                                      int sh_ntok) {
-#if !defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 750)
+#if !defined(STRATA_CUDA_ARCH) || (STRATA_CUDA_ARCH >= 750)
     pdl_wait();
     pdl_trigger();   // REVIEW-NV S4: wait before trigger
     const block_q8_1* STRATA_PDL_RESTRICT xq = xq_;
@@ -699,7 +699,7 @@ __global__ void __launch_bounds__(512) native_down_lds_iq_sh9_kernel(const unsig
                                                                      const block_q8_1* sh_hq_,
                                                                      float* sh_out_,
                                                                      int sh_ntok) {
-#if !defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 750)
+#if !defined(STRATA_CUDA_ARCH) || (STRATA_CUDA_ARCH >= 750)
     pdl_wait();
     pdl_trigger();   // REVIEW-NV S4: wait before trigger
     const unsigned long long* STRATA_PDL_RESTRICT grp_ptr = grp_ptr_;

@@ -1,0 +1,195 @@
+# W1440 gfx906 compile-time macro registry: every project-like token that appears in a preprocessor
+# condition of a gfx906-compiled source or engine/include header must be listed here. Categories:/n#   CANON_ARCH / OTHER_PLATFORM / BUILD_DEFINE / VENDOR_COMPAT / OTHER_ENGINE_FEATURE / ARCH_VARIANT / PROJECT_FEATURE
+# Raw vendor/project selector names are NOT allowed here (RAW check bans them):
+#   STRATA_USE_HIP, STRATA_HIP_GFX906, STRATA_HIP_BUILD, STRATA_ENABLE_HIP, STRATA_ENABLE_CUDA,
+#   __HIPCC__, __HIP_PLATFORM_AMD__, __CUDACC__, __CUDA_ARCH__, __HIP_DEVICE_COMPILE__, GGML_USE_HIP
+token	category	note
+FB_HIP	OTHER_ENGINE_FEATURE	other-engine / vendor feature switch; registered, must not be used as a gfx906 arch selector
+FNX_27B	OTHER_ENGINE_FEATURE	other-engine / vendor feature switch; registered, must not be used as a gfx906 arch selector
+GGML_COMMON_DECL	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_DECL_C	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_DECL_CPP	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_DECL_CUDA	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_DECL_HIP	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_DECL_METAL	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_DECL_MUSA	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_DECL_SYCL	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_IMPL	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_IMPL_C	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_IMPL_CPP	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_IMPL_CUDA	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_IMPL_HIP	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_IMPL_METAL	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_IMPL_MUSA	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_COMMON_IMPL_SYCL	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+GGML_CUDA_USE_PDL	VENDOR_COMPAT	ggml / ggml-cuda vendor compatibility macro
+INK_BUILD_HOST_AVX2	OTHER_ENGINE_FEATURE	other-engine / vendor feature switch; registered, must not be used as a gfx906 arch selector
+INK_BUILD_HOST_AVX512	OTHER_ENGINE_FEATURE	other-engine / vendor feature switch; registered, must not be used as a gfx906 arch selector
+INK_HOST_AVX512_BUILT	OTHER_ENGINE_FEATURE	other-engine / vendor feature switch; registered, must not be used as a gfx906 arch selector
+INK_TU_HAS_AVX2	OTHER_ENGINE_FEATURE	other-engine / vendor feature switch; registered, must not be used as a gfx906 arch selector
+INK_TU_HAS_AVX512	OTHER_ENGINE_FEATURE	other-engine / vendor feature switch; registered, must not be used as a gfx906 arch selector
+STRATA_AMD_COMMUNITY_DOT_OFF	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_AM_CLUSTER	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_ARTIFACT_DEQUANT_HPP	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_ATOMIC_WAIT	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_ATTN_PRE75_BUILT	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_AVXVNNI	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_BF16_TC_SM80	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_BRIDGE_HAVE_CUDA	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_BUILD_GFX906	CANON_ARCH	canonical arch predicate (build_arch.hpp: gfx906 MI50, wave64)
+STRATA_BUILD_HIP	CANON_ARCH	canonical arch predicate (any AMD backend: wave32 RDNA or wave64 gfx906)
+STRATA_BUILD_NVIDIA	CANON_ARCH	canonical arch predicate (NVIDIA CUDA build)
+STRATA_BUILD_WAVE32	CANON_ARCH	canonical arch predicate (wave32 RDNA backend only)
+STRATA_BW_Q4_CUDA_RUNTIME	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_COMPILER_CUDA	CANON_ARCH	compiler-pass predicate (alias of __CUDACC__; never a vendor selector)
+STRATA_COMPILER_HIP	CANON_ARCH	compiler-pass predicate (alias of __HIPCC__; never a vendor selector)
+STRATA_CUBLASLT_MXFP8	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_CUDA_ARCH	CANON_ARCH	compiler-pass numeric value (alias of __CUDA_ARCH__)
+STRATA_CUDA_BELOW_SM70	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_DENSE_I8_SM80	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_DEQUANT_SELFTEST	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_DF2_NO_BIND	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_DF2_Q4_HEAD	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_DF2_TC_SM80	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_DF2_WMMA_GFX11	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_DF2_WMMA_GFX12	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_DOWN_WS_BUILT	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_EC_NO_VMM	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_EC_NVML_FREE	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_ENABLE_SYCL	OTHER_PLATFORM	other platform switch (Metal/SYCL lane); false on gfx906
+STRATA_EXPDEC_MINB	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_EXPERIMENTAL_SM60	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_EXPERT_NIBBLE_BUILT	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_EXP_LAYOUTS	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_F16_DEVICE	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_FSEEK64	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_FUSED_DECODE_ONLY	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_FUSED_GEO_N_EMBD	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_FUSED_GEO_N_FF	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_FUSED_GR_HAS_KQP_CUDA	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_FUSED_Q36_TU	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_FUSED_W11	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_GDN_CP_ASYNC	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_GDN_PAIR_GROUPED	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_GDN_WMMA	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_GFX1012_PORTABLE_DOT	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_GGML_HAS_INTERNAL_ASYNC	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_GGUF_MAIN_DISABLED	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_GPU_METAL	OTHER_PLATFORM	other platform switch (Metal/SYCL lane); false on gfx906
+STRATA_GPU_SYCL	OTHER_PLATFORM	other platform switch (Metal/SYCL lane); false on gfx906
+STRATA_GREEN_CTX_FORCE_STUB	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_GR_CP_ASYNC	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_GR_FAST_BUILD	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_GR_FAST_SSP_LOCKED	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_GR_Q8_TC_SM80	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_GR_V70_DEVICE	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HALO_Q4_BUILD	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HAS_HIP_RUNTIME	CANON_ARCH	capability predicate (HIP runtime API headers visible in this TU)
+STRATA_HAVE_CUDA_GREEN_CTX	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HAVE_DENSE_I8_TC_MULTI	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HAVE_DFLASH2	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_HAVE_HY4_FLASH	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HAVE_Q4S	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HAVE_QWEN35	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HIPBLASLT_AVAILABLE	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HIP_ARCHS	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HIP_GFX1150	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_HIP_UNSLOTH_WMMA_GFX11	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_HIP_UNSLOTH_WMMA_GFX12	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_HIP_WAVE32_GFX103_OFF	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_HIP_WAVE32_KERNELS	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_HOST_RANGES_NO_GPU	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_HY4_FLASH_RUNS	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_IQ_PARITY_DISPATCH_ONLY	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_IQ_W32	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_IQ_W32_DPP	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_ISA_FLOOR_AVX	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_ISA_FLOOR_NONE	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_KQP_CUDA_HAS_RUNTIME	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_KQP_PARALLEL_CUDA_BUILT	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_KQ_DSO	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_KV_FP8	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_MMQ_KQUANTS	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_MMQ_TAB	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_MMQ_TQ	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_MMQ_TQP	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_MMQ_W4A4_REAL	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_MMVF_W	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_MTP_COND_PICK_CLUSTER	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_MTP_PICK_CLUSTER	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_MTP_Q4	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_NATIVE_BF16_HAS_KQP_CUDA	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_NATIVE_EXPERTS	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_NAT_W11	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_NAT_W12	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_NAT_WMMA	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_NH_COLSKIP	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_NH_HGRID	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_NH_Q2FAST	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_NH_WPE	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_NO_SHFL_SWIZZLE	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_NV8211_DEVICE_QUERY	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_ORCA_Q4KS_MMQ	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_OWN_CPU_QUANT	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_PASS_DEVICE_HIP	CANON_ARCH	compiler-pass predicate (alias of __HIP_DEVICE_COMPILE__)
+STRATA_PATTN_BUILT	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_PA_GFX11	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_PA_SM80	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_PA_VOLTA	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_PA_VOLTA_BUILD	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_PA_VOLTA_KERNELS	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_PA_WMMA	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_PF_OWN_ONLY	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_PF_WIDE_PARAMS	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_PP890_G1151_ON_890M	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_PREFILL_FUSED	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_PREFILL_MMQ	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_PREFILL_WS	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_Q4_OPT	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_Q4_PLE_BATCH_BUILD	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_Q6K_EXPERTS	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_Q81_FASTMATH_DIV	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_QUANT_ARM64	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_QUANT_ARM_TIERS	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_QUANT_GOLDEN_FILE	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_QUANT_X86	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_QUANT_X86_TIERS	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_Q_TWOBAR	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_R9700_DRAFT_CUDA_BUILT	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_RDNA_WMMA_I8	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_ROCBLAS_AVAILABLE	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_ROPE_SCALING_HD	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_ROW_PF_X86	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_RTX30_CUDA	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_RTX30_Q4_CUDA_RUNTIME	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_SEL_CLUSTER	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_SEL_GFX11	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_SEL_GFX12	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_SEL_SM80	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_SK_AVX2	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_SK_AVX512_VNNI	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_SK_NEON_DOTPROD	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_SK_TIER_AVX2	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_SK_TIER_AVX512	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_SK_TIER_BASE	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_SK_TIER_NS	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_SM120_IS_CUDA	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_SYCL_NO_ONEMKL	OTHER_PLATFORM	other platform switch (Metal/SYCL lane); false on gfx906
+STRATA_SY_PROFILE	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_TEST_GGML_WITHOUT_AVX2	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_TQ_X86	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_USE_SYCL	OTHER_PLATFORM	other platform switch (Metal/SYCL lane); false on gfx906
+STRATA_VERIFY_HGL	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_VERIFY_MAX_T	BUILD_DEFINE	CMake -D feature constant; target-scoped, verified defined on every edge that compiles the using file
+STRATA_VHEAD_SM80	ARCH_VARIANT	device/arch-family variant switch (other-arch or feature availability); registered
+STRATA_WITH_LOOP	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_WS_HTAB	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_WS_KS	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_WS_NB	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_WS_PROD	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_WS_SLOTS	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_W_LB	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_W_NOCAP24	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_W_NO_COMB	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_W_NO_OCC	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_W_NO_T16	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently

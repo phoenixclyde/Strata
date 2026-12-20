@@ -481,7 +481,7 @@ __device__ __forceinline__ void gdn_step_commit_body(float* __restrict__ state, 
 #pragma unroll
         for (int r = 0; r < RPG; ++r) s[r] = fmaf(g, s[r], sk[rg * RPG + r] * delta);
     }
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH)
     asm volatile("" : "+l"(base));
 #endif
 #pragma unroll
@@ -494,7 +494,7 @@ struct GdnQ81 { half2 ds; int8_t qs[32]; };
 __device__ __forceinline__ void gdn_q8_1_store(GdnQ81* __restrict__ xq, size_t idx, float xi) {
     // no contraction: xi is a product here, and fma(a, b, shfl) would round the first sum unlike the separate
     // quantizer, which reads xi from memory (S26 harness: ds.sum differed by 1 ulp without this)
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma clang fp contract(off)
 #endif
     float amax = fabsf(xi), sum = xi;
@@ -603,7 +603,7 @@ __global__ void __launch_bounds__(S * RG) gdn_step_norm_multi_kernel(float* __re
         }
     }
     if (!ALL_OUT && n_keep != nullptr && n > 0) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH)
         asm volatile("" : "+l"(base));
 #endif
 #pragma unroll
@@ -903,8 +903,8 @@ __global__ void __launch_bounds__(S * RG) gdn_out_norm_kernel(const float* __res
     }
 }
 
-#if !defined(__HIPCC__) && STRATA_VERIFY_MAX_T >= 8
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if !defined(STRATA_COMPILER_HIP) && STRATA_VERIFY_MAX_T >= 8
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
 #define STRATA_GDN_PDL_RESTRICT
 #else
 #define STRATA_GDN_PDL_RESTRICT __restrict__
@@ -989,7 +989,7 @@ __global__ void __launch_bounds__(32) gdn_step_split8_kernel(float* state_, cons
     }
     if constexpr (!RO_STATE) {
         if (n_keep != nullptr && n > 0) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH)
             asm volatile("" : "+l"(base));
 #endif
 #pragma unroll
@@ -1040,7 +1040,7 @@ __global__ void __launch_bounds__(S * RG) gdn_out_norm_pdl_kernel(const float* z
 }
 
 __device__ __forceinline__ void gdn_cp_async_16b(void* smem_dst, const void* gmem_src) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     const uint32_t saddr = static_cast<uint32_t>(__cvta_generic_to_shared(smem_dst));
     asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n" :: "r"(saddr), "l"(gmem_src) : "memory");
 #else
@@ -1048,13 +1048,13 @@ __device__ __forceinline__ void gdn_cp_async_16b(void* smem_dst, const void* gme
 #endif
 }
 __device__ __forceinline__ void gdn_cp_async_commit() {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     asm volatile("cp.async.commit_group;\n" ::: "memory");
 #endif
 }
 template<int N>
 __device__ __forceinline__ void gdn_cp_async_wait() {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     asm volatile("cp.async.wait_group %0;\n" :: "n"(N) : "memory");
 #endif
 }
@@ -1212,7 +1212,7 @@ __global__ void __launch_bounds__(WARPS * 32, WARPS == 1 ? 8 : (WARPS == 2 ? 4 :
     }
     if constexpr (!RO_STATE) {
         if (n_keep != nullptr && n > 0) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH)
             asm volatile("" : "+l"(base));
 #endif
 #pragma unroll
@@ -1260,13 +1260,13 @@ __global__ void __launch_bounds__(S) gdn_out_norm_pdl_128_kernel(
 #endif
 
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 // R9700 (gfx1201, wave32): 2-way BF16 WMMA GDN alpha+beta gate projection (64 rows x 2048 K, T <= 16).
 __global__ void __launch_bounds__(256) gdn_ab_wmma_r97_kernel(
     const float* __restrict__ x, const uint16_t* __restrict__ wa, const uint16_t* __restrict__ wb,
     const float* __restrict__ dt, const float* __restrict__ ssm_a,
     float* __restrict__ gate, float* __restrict__ beta, int n_tok) {
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
     using bf16x8_t = __bf16 __attribute__((ext_vector_type(8)));
     using f32x8_t  = float  __attribute__((ext_vector_type(8)));
     const int tid  = (int) threadIdx.x;
@@ -1351,7 +1351,7 @@ __global__ void __launch_bounds__(256) gdn_ab_wmma_t32_r97_kernel(
     const float* __restrict__ x, const uint16_t* __restrict__ wa, const uint16_t* __restrict__ wb,
     const float* __restrict__ dt, const float* __restrict__ ssm_a,
     float* __restrict__ gate, float* __restrict__ beta, int n_tok) {
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
     using bf16x8_t = __bf16 __attribute__((ext_vector_type(8)));
     using f32x8_t  = float  __attribute__((ext_vector_type(8)));
     const int tid  = (int) threadIdx.x;
@@ -1465,7 +1465,7 @@ __global__ void __launch_bounds__(32) gdn_step_split8_r97_kernel(
         const float* ht = hbuf + (size_t) t * C;
         *reinterpret_cast<float4*>(&sk[lane * 4]) = *reinterpret_cast<const float4*>(ht + qk + qh * S + lane * 4);
         *reinterpret_cast<float4*>(&sq[lane * 4]) = *reinterpret_cast<const float4*>(ht + qh * S + lane * 4);
-        #if defined(__HIP_DEVICE_COMPILE__)
+        #if defined(STRATA_PASS_DEVICE_HIP)
         __builtin_amdgcn_wave_barrier();
 #endif
 
@@ -1654,7 +1654,7 @@ __global__ void row_top_prob_kernel(const float* __restrict__ logits, int n_voca
     const float* l = logits + (size_t) t * n_vocab;
     const float m = l[ids[t]];
     float s = 0.0f;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma unroll 8
 #endif
     for (int i = threadIdx.x; i < n_vocab; i += blockDim.x) s += __expf(l[i] - m);
@@ -1797,9 +1797,9 @@ void row_top_prob(const float* logits, int n_rows, int n_vocab, const int32_t* i
 // equal to the one-block kernels (verify_parity on MI50); the predicates at the bottom enable them on gfx906.
 namespace {
 
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
 constexpr int kArgMaxBlocks = 128, kArgThreads = 256, kTopBlocks = 8;   // gfx906 wave64: 256-thread blocks (4 waves), 8 x 128-thread splits (2 waves a block)
-#elif defined(__HIPCC__)
+#elif defined(STRATA_COMPILER_HIP)
 constexpr int kArgMaxBlocks = 128, kArgThreads = 256, kTopBlocks = 32;   // RDNA HIP (#3264): single-warp blocks, no block barrier
 #else
 constexpr int kArgMaxBlocks = 128, kArgThreads = 256, kTopBlocks = 8;
@@ -1811,7 +1811,7 @@ __device__ __forceinline__ void arg_take(float ov, int oi, float& bv, int& bi) {
 }
 
 // a block's (value, index) pick, in thread 0; `none` is the index of no candidate
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
 // W1432/P1346: gfx906 is wave64 -- a warp is 64 lanes (offsets 32..1, width 64: strata_hip.h defaults every
 // shuffle to a LOGICAL 32-lane half-wave, so a 64-lane reduction must pass the width), a 256-thread
 // block is four waves and a 128-thread split block two.  Same rule as the wave32 form below (larger value, ties
@@ -1939,7 +1939,7 @@ __global__ void row_top_prob_split_kernel(const float* __restrict__ logits, int 
     const float m = l[ids[row]];
     const int vt = (int) (blockIdx.x * blockDim.x + threadIdx.x);
     float s = 0.0f;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma unroll 8
 #endif
     for (int i = vt; i < n_vocab; i += 1024) s += __expf(l[i] - m);
@@ -2036,7 +2036,7 @@ void or_u32_rows(uint32_t* dst, const uint32_t* src, int n, void* stream) {
 }
 
 bool multi_block_head_ops() {
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     // W1433/P1699: gfx906 builds the wave64 multi-block head kernels (W1432 test lane, bitwise equal to the
     // one-block kernels).  On by default; STRATA_MULTI_BLOCK_ARGMAX=0 keeps the one-block kernels.
     static const int env = [] {
@@ -2050,7 +2050,7 @@ bool multi_block_head_ops() {
         return v != nullptr ? (std::atoi(v) != 0 ? 1 : 0) : -1;
     }();
     if (env == 0) return false;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static int arch[64] = {};   // 0 unknown, 1 gfx12 (RDNA4: the only HIP target #3264 was run on), 2 other
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) return false;
@@ -2066,7 +2066,7 @@ bool multi_block_head_ops() {
 }
 
 bool argmax_rows_wanted() {
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     return multi_block_head_ops();   // W1433/P1699: gfx906 wave64 argmax_rows is bitwise sample_tokens' greedy pick
 #else
     static const int env = [] {
@@ -2074,7 +2074,7 @@ bool argmax_rows_wanted() {
         return v != nullptr ? (std::atoi(v) != 0 ? 1 : 0) : -1;
     }();
     if (env >= 0) return env != 0 && multi_block_head_ops();
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static int arch[64] = {};   // 0 unknown, 1 gfx12 (RDNA4), 2 other
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) return false;
@@ -2273,7 +2273,7 @@ bool gdn_commit_layers(float* state, int64_t state_stride, int64_t conv_off, con
 static int gdn_ab_fast() {
     static int per_dev[64];   // 0 unknown, else bit + 1
     const char* e = std::getenv("STRATA_SMALL_UNR");
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     // HIP: bit 1 (STRATA_GDN_AB_Q4W) only with bit 0 and where q4_opt_enabled() (the STRATA_RDNA23 cards; a constant false without STRATA_Q4_OPT)
     const int b = e != nullptr ? (std::atoi(e) >> 1) & 1 : 0;
     return b != 0 && strata::core::q4_opt_enabled() ? 3 : b;
@@ -2297,7 +2297,7 @@ void gdn_ab_multi(const float* x, const uint16_t* w_alpha, const uint16_t* w_bet
         std::fprintf(stderr, "gdn_ab_multi: invalid arguments\n");
         std::exit(1);
     }
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (strata::core::r9700_q4_gdn_ab_wmma() &&
         n_embd == 2048 && h_v == 32 && n_tok >= strata::core::r9700_q4_dense_wmma_min_t() && n_tok <= 64 &&
         (reinterpret_cast<uintptr_t>(x) & 15u) == 0 &&
@@ -2434,7 +2434,7 @@ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const 
             const int n = std::atoi(v);
             return n > 1 ? n : 2;
         }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         if constexpr (kVerifyMaxT >= 16) {
             if (!strata::qwen_defaults_026()) {
                 int dev = 0, maj = 0, mnr = 0;
@@ -2456,7 +2456,7 @@ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const 
         std::fprintf(stderr, "gdn_step_norm_multi: invalid arguments\n");
         std::exit(1);
     }
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (strata::core::r9700_q4_active() && strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_GDN_SPLIT8", false) &&
         n_tok <= kVerifyMaxT && (((uintptr_t) h & 15u) == 0) && ((conv_channels & 3) == 0)) {
         cudaStream_t st = (cudaStream_t) stream;
@@ -2486,7 +2486,7 @@ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const 
         return;
     }
 #endif
-#if !defined(__HIPCC__) && STRATA_VERIFY_MAX_T >= 8
+#if !defined(STRATA_COMPILER_HIP) && STRATA_VERIFY_MAX_T >= 8
     {
         // STRATA_GDN_PIPE_T8=1 (opt-in, CUDA sm_80+): 0-ULP bit-exact 2-warp double-buffered cp.async.cg GDN
         // recurrence (256 CTAs x 64t, CH=4) + 128-thread PDL output norm for T>=2 (mode 14).
@@ -2726,9 +2726,9 @@ namespace {
 // the GPU's clock in ns (the same sources as gpu_stamp_kernel)
 __device__ __forceinline__ unsigned long long strata_now_ns() {
     unsigned long long t;
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     t = wall_clock64() * 40ull;
-#elif defined(__HIPCC__)
+#elif defined(STRATA_COMPILER_HIP)
     t = wall_clock64() * 10ull;
 #else
     asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(t));
@@ -2737,7 +2737,7 @@ __device__ __forceinline__ unsigned long long strata_now_ns() {
 }
 
 __global__ void wait_flag_ge_kernel(const volatile uint32_t* flag, uint32_t value) {
-#if defined(__HIPCC__) && defined(_WIN32)
+#if defined(STRATA_COMPILER_HIP) && defined(_WIN32)
     // Windows WDDM enforces a strict 2,000 ms TdrDelay; cap a single spin to 1,200 ms so an extreme
     // host/NVMe stall never resets the display driver.
     constexpr unsigned long long kWddmTdrEscapeNs = 1'200'000'000ull;
@@ -2758,7 +2758,7 @@ __global__ void wait_flag_ge_kernel(const volatile uint32_t* flag, uint32_t valu
 // kernels still run (on whatever the hand-off buffer holds) so the graph completes and no stream is left hanging.
 __global__ void wait_handoff_kernel(const volatile uint32_t* flag, uint32_t value, uint32_t* err,
                                     unsigned long long timeout_ns) {
-#if defined(__HIPCC__) && defined(_WIN32)
+#if defined(STRATA_COMPILER_HIP) && defined(_WIN32)
     constexpr unsigned long long kWddmCapNs = 1'200'000'000ull;
     if (timeout_ns == 0ull || timeout_ns > kWddmCapNs) timeout_ns = kWddmCapNs;
 #endif
@@ -2837,7 +2837,7 @@ static_assert(kVerifyMaxT == 128 || kVerifyMaxT * (int) strata::core::kCompiledG
 // the parallel scan keeps one partial sum per warp in s_wsum[NT / 32] and packs (entries << 16 | groups) in an int
 static_assert(kResidentPlanMax <= 1024 && kResidentPlanMax % 32 == 0, "resident_plan: at most 32 warps");
 static_assert(kResidentPlanMax < 32768, "resident_plan: the packed entry count must stay below 2^15");
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // Expert-indexed plan, preserving row order within each expert. The 40-word mask
 // covers 1280 entries and keeps total static shared memory below 48 KiB (44,036 B).
 template <bool Partial>
@@ -3103,7 +3103,7 @@ __global__ void __launch_bounds__(32) route_and_plan_256x8_t1_kernel(
     const int lane = threadIdx.x;
     const int32_t eid = topk_256x8_warp(logits, ids, weights);
     const int32_t slot = (lane < 8 && eid >= 0 && eid < 256) ? res[eid] : -1;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (__any(lane < 8 && slot < 0)) {
 #else
     if (__any_sync(0xffffffffu, lane < 8 && slot < 0)) {
@@ -3136,8 +3136,8 @@ __global__ void __launch_bounds__(32) route_and_plan_256x8_t1_kernel(
     }
 }
 
-#if !defined(__HIPCC__)
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700   // __match_any_sync
+#if !defined(STRATA_COMPILER_HIP)
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 700   // __match_any_sync
 __global__ void __launch_bounds__(128) route_and_plan_256x8_m4_kernel(
     const float* logits_, int32_t* ids_, float* weights_, int n_tok,
     const int32_t* res_, const uint8_t* cache_base,
@@ -3338,7 +3338,7 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w64_kernel(
     const int32_t* res_, const uint8_t* cache_base,
     const unsigned long long* slot_off, long long blob,
     int32_t* pl_, long long capx, volatile uint32_t* plan_err) {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 700
     pdl_wait();
     const float* STRATA_PDL_RESTRICT logits = logits_;
     int32_t* STRATA_PDL_RESTRICT ids = ids_;
@@ -3470,7 +3470,7 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w128_kernel(
     const int32_t* res_, const uint8_t* cache_base,
     const unsigned long long* slot_off, long long blob,
     int32_t* pl_, long long capx, volatile uint32_t* plan_err) {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 700
     pdl_wait();
     const float* STRATA_PDL_RESTRICT logits = logits_;
     int32_t* STRATA_PDL_RESTRICT ids = ids_;
@@ -3610,7 +3610,7 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w128_kernel(
 #endif  // STRATA_VERIFY_MAX_T > 64
 #endif  // STRATA_VERIFY_MAX_T >= 16
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && (STRATA_VERIFY_MAX_T >= 16)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906) && (STRATA_VERIFY_MAX_T >= 16)
 // R9700 (gfx1201): 0-ULP bit-exact route_and_plan_256x8 with Physical-VRAM-Address-Sorted active expert worklist!
 // vsort_mode: 1 = ascending physical VRAM slot, 2 = heavy(cnt>=4)-first then ascending slot.
 __global__ void __launch_bounds__(512) route_and_plan_256x8_vsort_r97_kernel(
@@ -3752,8 +3752,8 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_vsort_r97_kernel(
 #endif
 
 
-#if !defined(__HIPCC__)
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700   // __match_any_sync
+#if !defined(STRATA_COMPILER_HIP)
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 700   // __match_any_sync
 __global__ void __launch_bounds__(32) resident_plan_warp_kernel(const int32_t* __restrict__ ids, int n, int k,
                                                                 const int32_t* __restrict__ res, int n_expert,
                                                                 const uint8_t* cache_base,
@@ -3926,7 +3926,7 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
     const unsigned long long* slot_off, long long blob,
     int32_t* pl_, long long capx, volatile uint32_t* plan_err,
     uint32_t* ctr_) {
-#if !defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 700)
+#if !defined(STRATA_CUDA_ARCH) || (STRATA_CUDA_ARCH >= 700)
     static_assert(NT == 1 || (NT >= 5 && NT <= 8), "router_gemv_and_plan_256x8_kernel: NT in {1, 5..8}");
     static_assert(R == 4, "router_gemv_and_plan_256x8_kernel: R=4 (65 CTAs)");
 
@@ -4432,7 +4432,7 @@ void resident_plan(const int32_t* ids, int n_entries, int k, const int32_t* res_
                    const uint8_t* cache_base, const unsigned long long* slot_off, long long blob, int32_t* plan,
                    long long capx, uint32_t* skip, uint32_t ring, void* stream, uint32_t* plan_err,
                    bool allow_partial) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     const int fast_mode = resident_plan_fast_mode();
     // Preserve Q4 T=1 warp path contract on duplicate synthetic inputs in mode 1.
 #if defined(STRATA_Q4_OPT)
@@ -4463,7 +4463,7 @@ void resident_plan(const int32_t* ids, int n_entries, int k, const int32_t* res_
                                                                   blob, plan, capx, skip, ring, plan_err);
         }
     } else {
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
         if (n_entries <= 32 && route_and_plan_256x8_supported()) {   // qwen4-opt: one warp, no shared memory, no barriers (sm_70+, q4_lite)
             resident_plan_warp_kernel<<<1, 32, 0, (cudaStream_t) stream>>>(
                 ids, n_entries, k, res_layer, n_expert, cache_base, slot_off, blob, plan, capx, skip, ring, plan_err);
@@ -4484,13 +4484,13 @@ void resident_plan(const int32_t* ids, int n_entries, int k, const int32_t* res_
     }
     check("resident_plan");
 }
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
 namespace {
 constexpr int kMtpPickBlocks = 32;
 constexpr int kMtpPickThreads = 256;
 constexpr int kMtpPickCtas = 8;
 constexpr int kMtpPickClusterThreads = 1024;
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 900
 #define STRATA_MTP_PICK_CLUSTER 1
 #else
 #define STRATA_MTP_PICK_CLUSTER 0
@@ -4915,7 +4915,7 @@ bool router_gemv_and_plan_256x8(const float* x, int64_t ldx, const uint16_t* w, 
 void mtp_greedy_select_prob(const float*, int, const int32_t*, const float*, int64_t, const int32_t*,
                             float*, int32_t*, float*, int32_t*, int32_t*, int, float*, void*, void*) {}
 bool route_and_plan_256x8_supported() {
-#if !defined(STRATA_HIP_GFX906) && (STRATA_VERIFY_MAX_T >= 16)
+#if !defined(STRATA_BUILD_GFX906) && (STRATA_VERIFY_MAX_T >= 16)
     return strata::core::r9700_q4_active() &&
            strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_ROUTE_PLAN", true);
 #else
@@ -4926,7 +4926,7 @@ void route_and_plan_256x8(const float* logits, int32_t* ids, float* weights, int
                           const int32_t* res_layer, const uint8_t* cache_base,
                           const unsigned long long* slot_off, long long blob, int32_t* plan,
                           long long capx, void* stream, uint32_t* plan_err) {
-#if !defined(STRATA_HIP_GFX906) && (STRATA_VERIFY_MAX_T >= 16)
+#if !defined(STRATA_BUILD_GFX906) && (STRATA_VERIFY_MAX_T >= 16)
     cudaStream_t st = (cudaStream_t) stream;
     if (n_tok == 1) {
         route_and_plan_256x8_t1_kernel<<<dim3(1), dim3(32), 0, st>>>(
@@ -4955,7 +4955,7 @@ bool router_gemv_and_plan_256x8(const float*, int64_t, const uint16_t*, float*, 
 void resident_hits_plan(const int32_t* ids, int n_entries, int k, const int32_t* res_layer, int n_expert,
                         const uint8_t* cache_base, const unsigned long long* slot_off, long long blob, int32_t* plan,
                         long long capx, void* stream) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     const int fast_mode = resident_plan_fast_mode();
     if (fast_mode && n_expert > 0 && n_expert <= 256 && n_entries >= 0 && n_entries <= 1280) {
         resident_plan_indexed_kernel<true><<<1, 256, 0, (cudaStream_t)stream>>>(ids, n_entries, k, res_layer, n_expert, cache_base, slot_off, blob, plan, capx, nullptr, 0, nullptr, fast_mode);
@@ -5041,14 +5041,14 @@ constexpr unsigned kL2PfChunk = 16384;   // bytes one bulk prefetch covers
 // BW-5: one thread per 16 KiB chunk (strided); the hint is asynchronous, so the kernel itself ends in a few microseconds
 // while the L2 fills.  Nothing is read into registers and nothing is written.
 __global__ void l2_prefetch_kernel(const L2PrefetchSet s, unsigned total_chunks) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     for (unsigned c = blockIdx.x * blockDim.x + threadIdx.x; c < total_chunks; c += gridDim.x * blockDim.x) {
         int r = 0;
         while (r + 1 < s.n && s.first_chunk[r + 1] <= c) ++r;
         const unsigned long long off = (unsigned long long) (c - s.first_chunk[r]) * kL2PfChunk;
         const unsigned long long len = (s.bytes[r] - off) < kL2PfChunk ? (s.bytes[r] - off) : kL2PfChunk;
         const unsigned long long a = s.ptr[r] + off;
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 900
         asm volatile("cp.async.bulk.prefetch.L2.global [%0], %1;" ::"l"(a), "r"((unsigned) len) : "memory");
 #else
         for (unsigned long long o = 0; o < len; o += 128) asm volatile("prefetch.global.L2 [%0];" ::"l"(a + o));
@@ -5123,9 +5123,9 @@ __global__ void gpu_stamp_kernel(unsigned long long* buf, int i) {
         pdl_wait();
     }
     unsigned long long t;
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     t = wall_clock64() * 40ull;   // gfx906: the wall clock runs at 25 MHz (hipDeviceAttributeWallClockRate) -> ns
-#elif defined(__HIPCC__)
+#elif defined(STRATA_COMPILER_HIP)
     t = wall_clock64() * 10ull;   // gfx10.3 / gfx11 / gfx12: a constant 100 MHz counter, in ns
 #else
     asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(t));
@@ -5174,7 +5174,7 @@ bool& pdl_scope() {
 }
 
 bool pdl_supported() {
-#if defined(__HIPCC__) || !defined(CUDART_VERSION) || CUDART_VERSION < 12030
+#if defined(STRATA_COMPILER_HIP) || !defined(CUDART_VERSION) || CUDART_VERSION < 12030
     return false;   // HIP; or a CUDA runtime without the capture-dependency query pdl_launch_ok needs
 #else
     // per device (a layer split runs on several): 1 = runs, 2 = does not.  sm_90+ (the card's, or STRATA_EMULATE_CC's),
@@ -5205,7 +5205,7 @@ bool pdl_supported() {
 #endif
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 bool pdl_launch_ok(const void* kernel, cudaStream_t stream) {
 #if !defined(CUDART_VERSION) || CUDART_VERSION < 12030
     (void) kernel; (void) stream;
@@ -5259,7 +5259,7 @@ bool pdl_launch_ok(const void* kernel, cudaStream_t stream) {
 #endif
 
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 namespace {
 
 struct GdnCoopScratchR97 {
@@ -5284,7 +5284,7 @@ void gdn_coop_ensure_scratch(int dev) {
 // Exact 3-way BF16 split for a/b (full FP32 mantissa) + exact sequential 4-way split-8 recurrence, <=16 KB LDS, PRIV=0!
 __device__ __forceinline__ float gdn_conv4_exact(float v0, float cw0, float v1, float cw1,
                                                  float v2, float cw2, float x, float cw3) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma clang fp contract(off)
 #endif
     float s = v1 * cw1;
@@ -5304,7 +5304,7 @@ __global__ void __launch_bounds__(EXACT ? 256 : 512, 1) gdn_mixer_coop_r97_kerne
     float* __restrict__ y_out, GdnQ81* __restrict__ xq,
     float* __restrict__ ab_part, float* __restrict__ sq_half, uint32_t* __restrict__ bar,
     int n_tok) {
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
     using bf16x8_t = __bf16 __attribute__((ext_vector_type(8)));
     using f32x8_t  = float  __attribute__((ext_vector_type(8)));
     constexpr int NT    = EXACT ? 256 : 512;
@@ -5705,7 +5705,7 @@ __global__ void __launch_bounds__(EXACT ? 256 : 512, 1) gdn_mixer_coop_r97_kerne
 #endif
 
 void gdn_mixer_coop_init_r97() {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (!strata::core::r9700_q4_active()) return;
     int dev = 0;
     if (cudaGetDevice(&dev) == cudaSuccess && dev >= 0 && dev < 64) {
@@ -5719,7 +5719,7 @@ bool gdn_mixer_coop_r97(float* state, const float* conv_hist, const float* qkv, 
                         const float* dt, const float* ssm_a, float* gate_out, float* beta_out,
                         const float* z, const float* gamma, float eps, float* y_out,
                         int conv_channels, int h_k, int h_v, int n_tok, void* xq_out, void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (!strata::core::r9700_q4_active()) return false;
     const bool is_exact = strata::core::r9700_q4_exact();
     static const bool on = strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_GDN_COOP", true);

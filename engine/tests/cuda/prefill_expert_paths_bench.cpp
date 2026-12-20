@@ -27,7 +27,7 @@
 // What it does not capture of a real run: expert streaming (every expert is resident here), the engine's chunking of a long prompt (one chunk of T tokens),
 // attention / GDN / dense layers, the drafter, the KV cache, and the host-side planning between layers.
 // (a HIP build compiles this file as plain C++ against the compat headers: STRATA_USE_HIP comes with strata_hip_runtime, __HIPCC__ only in .cu / HIP-language files)
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_BUILD_WAVE32)
 #define FB_HIP 1
 #endif
 #include "strata/kernels/iq_kernels.hpp"

@@ -50,7 +50,7 @@ static_assert(sizeof(NativeGeom) == 2 * sizeof(int) + 4 * sizeof(size_t) && offs
               "fused_q36::NativeGeom as moe_fused_q36.hpp declares it");
 }  // namespace strata::prefill::fused_q36
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 // The gfx11 F16 K-quant kernels (moe_f16_kq.cu) are the original copy's: this copy's f16kq namespace (declared by moe_f16_kq.hpp inside the rename) has no kernels, so it covers nothing and
 // the int8 kernels run.  They are only reached under `!d.w12 && f16::requested()`, and this copy's layers are taken on gfx12 only (native_layer_ext).
 namespace strata::prefill::fused_q36::f16kq {
@@ -82,7 +82,7 @@ bool requested() { return strata::prefill::fused::requested(); }
 // prerequisites - STRATA_PF_FUSED, the K-quant instances set up, no NT = 256 / warp-specialized kernels) plus this file's own set-up of the two down instances,
 // then the K-quant launch of experts_native with the new down.  (pick_ww takes the staged / wide arguments as experts_native computes them: both false for the Q4_K / Q5_K gate/up of this path.)
 namespace {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 struct KqDown {
     bool ok = false;
     int occ5 = 1, occ6 = 1;   // blocks per multiprocessor of the Q5_K / Q6_K down instances
@@ -119,7 +119,7 @@ bool is_kq_down_pair(int gu_type, int d_type) {
 }  // namespace
 
 bool native_supported_ext(int gu_type, int d_type) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     // gfx12: native_w11_kernel's K-quant gate/up (native_supported(gu, Q5_1): STRATA_PF_FUSED not 0, STRATA_PF_FUSED_KQ=1 as the engine sets it, the card's kernels set up) and, for the
     // K-quant downs, native_w11_kernel<Q5_K / Q6_K, false> (KQD256); no per-format set-up (the instances are the copy's own and the same kernel body as the gate/up's)
     if (is_kq_down_pair(gu_type, d_type)) return native_supported(gu_type, T_Q5_1) && dev_info().w12;
@@ -136,7 +136,7 @@ bool native_layer_ext(int gu_type, int d_type) {
     static const int sm40_env = strata::prefill::fused_tile::sm40_env_of(std::getenv("STRATA_PF_FUSED_SM40"));
     if (env == 0 || !native_supported_ext(gu_type, d_type)) return false;
     const DevInfo& d = dev_info();
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     // HIP: gfx12 only, and only with STRATA_PF_FUSED=1, which strata-q36 sets itself in a build without MMQ (fused_tile::q36_start_env); a build with MMQ keeps its route unless the user sets it
     (void) sm40_env;
     return strata::prefill::fused_tile::q36_takes_gfx12(env, d.w12, true);
@@ -146,7 +146,7 @@ bool native_layer_ext(int gu_type, int d_type) {
 #endif
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 // gfx12: the K-quant gate/up (native_w11_kernel<Q4_K / Q5_K, true>, experts_native's own launch) and the K-quant down on the same kernel (<Q5_K / Q6_K, false>: KQD256, two super-blocks a row at
 // K = 512), the plain launch (no occupancy variant: the K-quant kernels spill under the cap).  The H the first writes, with the code sums the minimum terms read, is the second's input.
 void experts_native_ext(const Batch& b, const NativeGeom& g, int n_expert, int64_t n, const void* scratch, const void* xa, const int32_t* src, void* ha,

@@ -43,12 +43,62 @@
 #define STRATA_BUILD_HIP 1
 #endif
 
+// W1440: the wave-width answer, derived from the platform answers, so no guard ever asks a compiler macro for it.
+// gfx906 is a wave64 (GCN/CDNA-class) part; the wave32 backend is RDNA.  For an NVIDIA build neither is defined
+// (warp 32 is not a wavefront); ask STRATA_BUILD_NVIDIA if what you mean is "NVIDIA".
+#if defined(STRATA_BUILD_HIP) && !defined(STRATA_BUILD_WAVE32)
+#define STRATA_BUILD_WAVE64 1
+#endif
+
 // W1439: the third answer, explicit.  NVIDIA CUDA is neither AMD backend (nor Metal/SYCL):
 // a guard that means "NVIDIA-only code" says !defined(STRATA_BUILD_HIP) or defined(STRATA_BUILD_NVIDIA),
 // never a raw compiler macro such as __HIPCC__ (undefined in both the CUDA build and the host pass
 // of a HIP build) or STRATA_USE_HIP (undefined on gfx906 by design).
 #if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL)
 #define STRATA_BUILD_NVIDIA 1
+#endif
+
+// W1440: compiler / compilation-pass questions.  These answer ONLY "which compiler is reading this
+// translation unit, and in which pass" - never "which GPU family is this build for".  Every guard that
+// selects behaviour by vendor or architecture must ask STRATA_BUILD_* above.  A compiler pass macro is
+// true in one pass of one vendor's toolchain and false everywhere else, so used as a platform test it
+// silently compiled gfx906 paths out (the HIP path in a host .cpp, or a device-path macro in the host pass).
+// build_arch.hpp is on every compile command (-include), so these aliases are visible without an #include.
+#if defined(__HIPCC__)
+#define STRATA_COMPILER_HIP 1
+#endif
+#if defined(__CUDACC__)
+#define STRATA_COMPILER_CUDA 1
+#endif
+#if defined(__NVCC__)
+#define STRATA_COMPILER_NVCC 1
+#endif
+#if defined(__NVPTX__)
+#define STRATA_COMPILER_NVPTX 1
+#endif
+#if defined(__HIP_DEVICE_COMPILE__)
+#define STRATA_PASS_DEVICE_HIP 1
+#endif
+#if defined(__CUDA_ARCH__)
+#define STRATA_PASS_CUDA_DEVICE 1
+#define STRATA_CUDA_ARCH __CUDA_ARCH__
+#endif
+#if defined(STRATA_PASS_DEVICE_HIP) || defined(STRATA_PASS_CUDA_DEVICE)
+#define STRATA_PASS_DEVICE 1
+#endif
+
+// W1440: can this translation unit actually name the HIP runtime API (hipError_t, hipMalloc, ...)?  True in a
+// HIP-compiled TU, or in a host TU whose include path carries the ROCm headers.  A host test compiled by g++ with
+// no ROCm include path must not be told the API exists just because the build targets an AMD card.
+#if defined(STRATA_BUILD_HIP) && (defined(STRATA_COMPILER_HIP) || __has_include(<hip/hip_runtime.h>))
+#define STRATA_HAS_HIP_RUNTIME 1
+#endif
+
+// The gfx906 device pass must actually be emitting gfx906 code: --offload-arch=gfx906 defines __gfx906__ in the
+// device pass and only there.  If a build loses that flag, the host pass still says gfx906 while every device
+// kernel is compiled for something else - fail the build here instead of at the first illegal instruction.
+#if defined(STRATA_BUILD_GFX906) && defined(STRATA_PASS_DEVICE_HIP) && !defined(__gfx906__) && !defined(__HIP_ARCH_GFX906_ALLOW_ANY)
+#error "gfx906 build: the HIP device pass is not targeting gfx906 (__gfx906__ missing; check --offload-arch=gfx906)"
 #endif
 
 // CMake passes STRATA_HIP_BUILD from the backend files as well, so a translation unit that includes nothing still sees
@@ -87,6 +137,24 @@ constexpr bool build_is_wave32() noexcept {
     return true;
 #else
     return false;
+#endif
+}
+
+/// True in the wave64 AMD build only (gfx906 this project targets; CDNA shares the width).
+constexpr bool build_is_wave64() noexcept {
+#ifdef STRATA_BUILD_WAVE64
+    return true;
+#else
+    return false;
+#endif
+}
+
+/// Lanes per wavefront/warp for this build: 64 on wave64 AMD, 32 on wave32 RDNA and on NVIDIA.
+constexpr int build_wave_size() noexcept {
+#if defined(STRATA_BUILD_WAVE64)
+    return 64;
+#else
+    return 32;
 #endif
 }
 

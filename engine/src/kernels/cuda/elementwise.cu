@@ -209,7 +209,7 @@ void silu_inplace(float* x, int64_t n, void* stream) {
 __global__ void doorbell_ring_kernel(uint32_t* seq) {
     __threadfence_system();
     *(volatile uint32_t*) seq = *(volatile uint32_t*) seq + 1u;
-#if defined(__HIPCC__)  // #697: HIP only; on RDNA4 the volatile store alone can sit in L2 until the stream syncs
+#if defined(STRATA_COMPILER_HIP)  // #697: HIP only; on RDNA4 the volatile store alone can sit in L2 until the stream syncs
     __threadfence_system();
 #endif
 }
@@ -511,7 +511,7 @@ void copy_from_mapped(float* dst, const float* src, int64_t n, void* stream) {
 // The fence after the doorbell's ring: 0.2.x HIP only (#697: on RDNA4 the volatile store alone can sit in L2 until the stream syncs).
 // STRATA_PEER_AUTONOMOUS (the second card polls this word over PCIe) wants it on CUDA too; every other CUDA run keeps the kernel it had.
 static int doorbell_fence_after() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return 1;
 #else
     static const int v = [] { const char* e = std::getenv("STRATA_PEER_AUTONOMOUS"); return (e != nullptr && std::atoi(e) != 0) ? 1 : 0; }();

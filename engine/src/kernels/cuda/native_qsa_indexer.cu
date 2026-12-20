@@ -292,7 +292,7 @@ bool overlaps(Span a, Span b) {
     return x < y + b.n && y < x + a.n;
 }
 __device__ __forceinline__ float tree_qsa_warp_sum_nc(float v) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma clang fp contract(off)
 #endif
     for (int o = 16; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o);

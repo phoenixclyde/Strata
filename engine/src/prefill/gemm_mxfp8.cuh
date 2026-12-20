@@ -9,7 +9,7 @@
 //   - Shape gate: q4_lite can include its 256-row HC down projection; other geometries retain N >= 1024.
 #pragma once
 
-#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUBLASLT_MXFP8)
 
 #include <cublasLt.h>
 #include <cuda_bf16.h>
@@ -57,7 +57,7 @@ __device__ __forceinline__ void amax_to_ue8m0(float amax, uint8_t& ue8m0, float&
 }
 
 __device__ __forceinline__ uint16_t cvt_e4m3x2_f32(float a, float b) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 890
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 890
     uint16_t out;
     asm("cvt.rn.satfinite.e4m3x2.f32 %0, %2, %1;\n" : "=h"(out) : "f"(a), "f"(b));
     return out;

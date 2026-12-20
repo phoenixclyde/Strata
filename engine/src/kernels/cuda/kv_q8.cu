@@ -30,7 +30,7 @@ void validate(const QsaShapes& s, const char* what) {
 // One block = one 64-value group of one KV head of K (blockIdx.z = 0) or V (1); 64 threads, one value each.
 // MULTI (S26 STRATA_LFUSE): blockIdx.z = 2 * token + (K / V); token j reads step + j * step_stride and its rows at
 // kcur / vcur + j * cur_stride - every token's code is the single launch's
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 // Keep the existing HIP kernel unchanged (including STRATA_KV_FP8); grouped appends are CUDA-only.
 template <bool MULTI = false>
 __global__ void kv_append_q8_kernel(int8_t* __restrict__ k_q, int8_t* __restrict__ v_q,
@@ -234,7 +234,7 @@ __global__ void kv_gather_q8_kernel(const int8_t* __restrict__ k_q, const int8_t
     reinterpret_cast<ushort4*>(v_scratch)[dst] = vo;
 }
 
-#if defined(STRATA_EXPERIMENTAL_SM60) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_EXPERIMENTAL_SM60) || defined(STRATA_BUILD_GFX906)
 // One thread = 8 consecutive values of one cell and head: an 8-byte `uint2` load of codes and a 16-byte `uint4`
 // store of the dequantized fp16.  The 8 values share one 64-value group, so one scale is loaded per thread and
 // the arithmetic stays `(float) code * scale -> f16_from_f32`, i.e. bitwise the same as the previous 4-wide
@@ -283,7 +283,7 @@ __global__ void kv_gather_q8_wide_kernel(const int8_t* __restrict__ k_q, const i
 // 8-wide gather off (A/B).  The wide kernel is bitwise identical, so this only decides speed.  Mirrors
 // qsa_decode_attn.cu's pre75_attn.
 bool pre75_q8_gather() {
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     // W1036/A5: on gfx906 the 8-wide kernel is compiled now (it used to sit behind STRATA_EXPERIMENTAL_SM60 only, so
     // HIP always ran the 4-wide one).  It is bitwise the same arithmetic (its own comment says so: same per-64-group
     // scale, same `(float) code * scale -> f16_from_f32`), so this is a speed switch - opt-in for A/B.
@@ -357,7 +357,7 @@ void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_s
                        const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream) {
     validate(s, "kv_gather_q8");
     if (max_ids <= 0) return;
-#if defined(STRATA_EXPERIMENTAL_SM60) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_EXPERIMENTAL_SM60) || defined(STRATA_BUILD_GFX906)
     if (pre75_q8_gather()) {
         const long long total = max_ids * s.n_head_kv * (s.head_dim / 8);
         const unsigned blocks = (unsigned) ((total + 255) / 256);

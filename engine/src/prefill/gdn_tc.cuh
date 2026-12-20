@@ -28,8 +28,8 @@
 // powers are taken out of the per-token scalars and of the accumulator before and after the mma (one FMUL an
 // element, exact).  (D^T = Y^T T^T on tf32x3 with T split at use, the form before this one, cost 30 mma, 32 shuffles
 // and 48 tf32 conversions a warp a chunk against 18 mma now; measured in the commit that changed it.)
-#if !defined(__HIPCC__)
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
+#if !defined(STRATA_COMPILER_HIP)
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800
 #define STRATA_GDN_TC_SM80 1
 #else
 #define STRATA_GDN_TC_SM80 0   // device code for older cards: the wrappers trap (gdn_rec_tc never launches there)

@@ -113,7 +113,7 @@ inline int blocks_per_sm() {
         return e ? std::atoi(e) : 0;
     }();
     if (env > 0) return env;
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     static int cache[64] = {};
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) {
@@ -165,7 +165,7 @@ inline bool configure_smem(std::size_t smem) {
         return smem <= MAX_SMEM;
     }
     if (!carveout_done[dev]) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         (void) cudaFuncSetAttribute(kernel<NCOLS, TPR>, cudaFuncAttributePreferredSharedMemoryCarveout, 100);
         cudaGetLastError();
 #endif

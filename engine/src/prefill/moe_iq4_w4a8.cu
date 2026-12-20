@@ -19,7 +19,7 @@
 // d_w fits a float's 24.  Then sum += t * d_y as before.  The int8 lookup is llama.cpp's get_int_from_table_16 (MIT).
 #include "strata/prefill/moe_iq4_w4a8.hpp"
 
-#if defined(GGML_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 // The gfx906 HIP build compiles every CUDA source of the tree as HIP: this kernel is NVIDIA PTX (mma.sync, cp.async),
 // so there it declines every product and the MMQ path runs as before.
 namespace strata::prefill::mmq {
@@ -67,21 +67,21 @@ struct Tab16 {
 // cp.async, ldmatrix and mma.sync s8 need sm_80: below it (the sm_60..75 targets of the CUDA 12 and CUDA 13 release engines) the
 // device side is a trap, never launched because arch_ok() declines those cards on the host
 __device__ __forceinline__ void cp8(uint32_t dst, const void* src) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     __trap();   // never launched below sm_80: arch_ok() declines those cards
 #else
     asm volatile("cp.async.ca.shared.global [%0], [%1], 8;\n" ::"r"(dst), "l"(src));
 #endif
 }
 __device__ __forceinline__ void cp16(uint32_t dst, const void* src) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     __trap();   // never launched below sm_80: arch_ok() declines those cards
 #else
     asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n" ::"r"(dst), "l"(src));
 #endif
 }
 __device__ __forceinline__ void cp_commit() {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     __trap();   // never launched below sm_80: arch_ok() declines those cards
 #else
     asm volatile("cp.async.commit_group;\n" ::);
@@ -89,14 +89,14 @@ __device__ __forceinline__ void cp_commit() {
 }
 template <int N>
 __device__ __forceinline__ void cp_wait() {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     __trap();   // never launched below sm_80: arch_ok() declines those cards
 #else
     asm volatile("cp.async.wait_group %0;\n" ::"n"(N) : "memory");
 #endif
 }
 __device__ __forceinline__ void ldsm4(uint32_t& r0, uint32_t& r1, uint32_t& r2, uint32_t& r3, uint32_t addr) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     r0 = r1 = r2 = r3 = 0;
     __trap();   // never launched below sm_80: arch_ok() declines those cards
 #else
@@ -110,7 +110,7 @@ __device__ __forceinline__ void lds128(float4& v, uint32_t addr) {
 }
 template <uint32_t C0>
 __device__ __forceinline__ void mma_s8(int (&c)[4], const uint32_t (&a)[4], uint32_t b0, uint32_t b1) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     c[0] = c[1] = c[2] = c[3] = 0;
     __trap();   // never launched below sm_80: arch_ok() declines those cards
 #else
@@ -345,7 +345,7 @@ __global__ void __launch_bounds__(kThreads, C::MINB)
     iq4_w4a8_kernel(Tab16 tab, const char* __restrict__ y, const int32_t* __restrict__ ids,
                     const int32_t* __restrict__ bounds, float* __restrict__ dst, int64_t ld_dst, int nk,
                     int64_t row_bytes, int64_t ncols_y, int nty, int ntx) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     __trap();   // never launched below sm_80: arch_ok() declines those cards
 #else
     extern __shared__ __align__(16) unsigned char smem[];

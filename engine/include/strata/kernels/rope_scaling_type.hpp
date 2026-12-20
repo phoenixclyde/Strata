@@ -2,7 +2,7 @@
 #pragma once
 
 #ifndef STRATA_ROPE_SCALING_HD
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 #define STRATA_ROPE_SCALING_HD __host__ __device__
 #else
 #define STRATA_ROPE_SCALING_HD
