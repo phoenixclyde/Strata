@@ -958,6 +958,20 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       add_test(NAME hip_flag_order_test COMMAND hip_flag_order_test)
       set_tests_properties(hip_flag_order_test PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
     endif()
+    # W1436/P1575: rope_yarn_device_test.cu (the device side of kernels/rope_yarn_math.hpp: ramp() bit-exact,
+    # scaled_angle() cos/sin within 1e-6 + 8 ulp of theta, against tests/data/clean_p2/rope-vectors/rope_current.txt).
+    # Upstream wrote it for nvcc or hipcc (#if defined(__HIPCC__) maps the cuda runtime names) but no build file
+    # named it; on the gfx906 lane it is a HIP translation unit (LANGUAGE HIP, like qsa_nr_parity.cu) and it PASSED
+    # on the MI50 (780 angles, 0 failures).  Guarded by STRATA_BUILD_TESTS so production flags keep the same link inputs.
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/clean_p2/rope_yarn_device_test.cu")
+      set_source_files_properties(tests/clean_p2/rope_yarn_device_test.cu PROPERTIES LANGUAGE HIP)
+      add_executable(hip_rope_yarn_device_test tests/clean_p2/rope_yarn_device_test.cu)
+      target_include_directories(hip_rope_yarn_device_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+      target_link_libraries(hip_rope_yarn_device_test PRIVATE ${_strata_gpu_runtime_target})
+      add_test(NAME hip_rope_yarn_device_test COMMAND hip_rope_yarn_device_test
+               "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/clean_p2/rope-vectors/rope_current.txt")
+      set_tests_properties(hip_rope_yarn_device_test PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
+    endif()
     # W1433/P1699: the gfx906 wave64 multi-block head kernels are compiled in every build (the guard in
     # verify_kernels.cu is gone), so no test-lane-only macro is needed here.
   endif()
