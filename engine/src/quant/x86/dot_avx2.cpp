@@ -244,6 +244,47 @@ inline __m256i iq4_xs_lanes(const uint8_t* xb, const uint8_t* aq) {
 // ============================================================================================================================================
 // the kernels
 // ============================================================================================================================================
+// Q2_0 x Q8_0: ggml b13524 added its AVX2 kernel (ggml/src/ggml-cpu/arch/x86/quants.c, ggml_vec_dot_q2_0_q8_0: two
+// accumulators over pairs of blocks, each block adding its two 32-weight halves in turn).  The Avx2 contract now
+// includes it; the old generic fallback matched only the pre-b13524 ggml-cpu, which had no AVX2 Q2_0 branch.
+static inline __m256i q2_0_unpack_32_avx2(const uint8_t* qs) {
+    __m256i v = _mm256_cvtepu8_epi32(_mm_loadl_epi64((const __m128i*) qs));
+    v = _mm256_or_si256(v, _mm256_slli_epi32(v, 12));
+    v = _mm256_or_si256(v, _mm256_slli_epi32(v, 6));
+    return _mm256_and_si256(v, _mm256_set1_epi32(0x03030303));
+}
+static inline __m256 q2_0_dot_32_avx2(const uint8_t* qs, const int8_t* qy) {
+    const __m256i v = q2_0_unpack_32_avx2(qs);
+    const __m256i y = _mm256_loadu_si256((const __m256i*) qy);
+    const __m256i p = _mm256_sub_epi16(_mm256_maddubs_epi16(v, y), _mm256_maddubs_epi16(_mm256_set1_epi8(1), y));
+    return _mm256_cvtepi32_ps(_mm256_madd_epi16(p, _mm256_set1_epi16(1)));
+}
+static inline __m256 q2_0_acc_block_avx2(const block_q2_0* x, const block_q8_0* y, __m256 acc) {
+    const float dx = h2f(x->d);
+    const __m256 d0 = _mm256_set1_ps(dx * h2f(y[0].d));
+    const __m256 d1 = _mm256_set1_ps(dx * h2f(y[1].d));
+    const __m256 p0 = q2_0_dot_32_avx2(x->qs + 0, y[0].qs);
+    const __m256 p1 = q2_0_dot_32_avx2(x->qs + 8, y[1].qs);
+    acc = _mm256_fmadd_ps(d0, p0, acc);
+    return _mm256_fmadd_ps(d1, p1, acc);
+}
+void dot_q2_0_q8_0(int n, float* STRATA_RESTRICT s, const void* STRATA_RESTRICT vx, const void* STRATA_RESTRICT vy) {
+    const int qk = QK2_0;
+    const int nb = n / qk;
+    assert(n % qk == 0);
+    const block_q2_0* STRATA_RESTRICT x = (const block_q2_0*) vx;
+    const block_q8_0* STRATA_RESTRICT y = (const block_q8_0*) vy;
+    __m256 acc0 = _mm256_setzero_ps();
+    __m256 acc1 = _mm256_setzero_ps();
+    int i = 0;
+    for (; i + 1 < nb; i += 2) {
+        acc0 = q2_0_acc_block_avx2(x + i + 0, y + 2 * i + 0, acc0);
+        acc1 = q2_0_acc_block_avx2(x + i + 1, y + 2 * i + 2, acc1);
+    }
+    if (i < nb) acc0 = q2_0_acc_block_avx2(x + i, y + 2 * i, acc0);
+    *s = d2_::tree8(_mm256_add_ps(acc0, acc1));
+}
+
 void dot_q8_0_q8_0_opt(int n, float* STRATA_RESTRICT s, const void* STRATA_RESTRICT vx, const void* STRATA_RESTRICT vy) {
     const uint8_t* x = (const uint8_t*)vx;
     const uint8_t* y = (const uint8_t*)vy;
@@ -454,7 +495,7 @@ const DotKernel kTable[] = {
     ENTRY_OPT(IQ3_XXS, Q8_K, iq3_xxs_q8_K),
     ENTRY(IQ3_S, Q8_K, iq3_s_q8_K),
     ENTRY_OPT(IQ4_XS, Q8_K, iq4_xs_q8_K),
-    {generic::dot_q2_0_q8_0_generic, Type::Q2_0, Type::Q8_0, Arith::Avx2, Isa::Scalar, "avx2_q2_0_generic"},
+    ENTRY(Q2_0, Q8_0, q2_0_q8_0),
 };
 
 const DotX4Kernel kX4Table[] = {

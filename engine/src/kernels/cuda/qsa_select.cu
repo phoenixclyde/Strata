@@ -65,6 +65,17 @@ static_assert(IDX_DIM == strata::core::kCompiledGeometry.idx_key_dim && IDX_HEAD
 constexpr int SCORE_WARPS = 8;
 constexpr int TOPK_T = 256;
 
+// One lane's four-float dot of a key slice against an indexer-head query slice: one explicit fused chain.
+// The plain expression `k4.x*q4.x + k4.y*q4.y + k4.z*q4.z + k4.w*q4.w` leaves the compiler free to choose which
+// product stays an unfused multiply and where the FMA chain starts: on gfx906 block_scores_kernel used two
+// different orders across its four heads (x-start for two, y-start for the others) while wide_l8 used another,
+// and the scores differed by 1 ulp (qsa_scores_parity ctx=1111 queries=9 query=0 block=3: 12.3659134 vs
+// 12.3659143).  Every scorer of the prompt/decode block scores calls this one helper, so the per-lane bits do not
+// depend on the kernel or the compiler's schedule.
+__device__ __forceinline__ float qsa_lane_dot(const float4 k4, const float4 q4) {
+    return __fmaf_rn(k4.w, q4.w, __fmaf_rn(k4.z, q4.z, __fmaf_rn(k4.y, q4.y, __fmul_rn(k4.x, q4.x))));
+}
+
 __device__ __forceinline__ uint32_t order_key(float s) {
     const float v = s + 0.0f;
     if (!(v == v)) return 0u;
@@ -90,7 +101,7 @@ __global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_kernel(const fl
 #pragma unroll
     for (int h = 0; h < IDX_HEADS; ++h) {
         const float4 q4 = *reinterpret_cast<const float4*>(q + h * IDX_DIM);
-        float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+        float d = qsa_lane_dot(k4, q4);
 #pragma unroll
         for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
         score += d > 0.0f ? d : 0.0f;
@@ -1252,7 +1263,7 @@ __global__ void __launch_bounds__(32) block_scores_tail_kernel(const float* __re
 #pragma unroll
     for (int h = 0; h < IDX_HEADS; ++h) {
         const float4 q4 = *reinterpret_cast<const float4*>(q + h * IDX_DIM);
-        float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+        float d = qsa_lane_dot(k4, q4);
 #pragma unroll
         for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
         score += d > 0.0f ? d : 0.0f;
@@ -2357,7 +2368,7 @@ __device__ __forceinline__ void block_scores_multi_body(const float* __restrict_
 #pragma unroll
             for (int h = 0; h < IDX_HEADS; ++h) {
                 const float4 q4 = *reinterpret_cast<const float4*>(q + h * IDX_DIM);
-                float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+                float d = qsa_lane_dot(k4, q4);
 #pragma unroll
                 for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
                 score += d > 0.0f ? d : 0.0f;
@@ -2415,7 +2426,7 @@ __global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_r97_n16_kernel(
 #pragma unroll
             for (int h = 0; h < IDX_HEADS; ++h) {
                 const float4 q4 = *reinterpret_cast<const float4*>(q + h * IDX_DIM);
-                float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+                float d = qsa_lane_dot(k4, q4);
 #pragma unroll
                 for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
                 score += d > 0.0f ? d : 0.0f;
@@ -2429,7 +2440,7 @@ __global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_r97_n16_kernel(
 }
 #endif
 __device__ __forceinline__ float wide_l8_part4(const float4 k4, const float4 q4) {
-    return k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+    return qsa_lane_dot(k4, q4);
 }
 
 __device__ __forceinline__ float wide_l8_dot4_rs(const float4* row_k, const float4 qv[IDX_HEADS][4],
@@ -2651,7 +2662,7 @@ __device__ __forceinline__ void block_scores_rows_body(const float* __restrict__
 #pragma unroll
             for (int h = 0; h < IDX_HEADS; ++h) {
                 const float4 q4 = qr[qi][h];
-                d[h] = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+                d[h] = qsa_lane_dot(k4, q4);
             }
             // reduce-scatter: after xor 16 the lane keeps heads {0,1} (bit 4 clear) or {2,3}; after xor 8 one head
             float r2[2];
@@ -2731,7 +2742,7 @@ __global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_rows_smem_kerne
 #pragma unroll
             for (int h = 0; h < IDX_HEADS; ++h) {
                 const float4 q4 = s_q[qi][h][lane];
-                d[h] = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+                d[h] = qsa_lane_dot(k4, q4);
             }
             float r2[2];
 #pragma unroll
@@ -2795,7 +2806,7 @@ constexpr int TS_KB = 32;    // key blocks per shared-memory tile
 constexpr int TS_BR = 512;   // key blocks per CTA
 
 __device__ __forceinline__ float ts_part(const float4 k4, const float4 q4) {
-    return k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;   // block_scores_kernel's per-lane expression
+    return qsa_lane_dot(k4, q4);   // block_scores_kernel's per-lane expression
 }
 
 __global__ void __launch_bounds__(256, 1) block_scores_thread_kernel(const float* __restrict__ pooled,
@@ -2938,7 +2949,7 @@ constexpr int TS_KB = 32;    // key blocks per shared-memory tile
 constexpr int TS_BR = 512;   // key blocks per CTA
 
 __device__ __forceinline__ float ts_part(const float4 k4, const float4 q4) {
-    return k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;   // block_scores_kernel's per-lane expression
+    return qsa_lane_dot(k4, q4);   // block_scores_kernel's per-lane expression
 }
 
 __global__ void __launch_bounds__(256, 1) block_scores_thread_kernel(const float* __restrict__ pooled,
@@ -3384,7 +3395,7 @@ __global__ void __launch_bounds__(DX_T) block_scores_dx_kernel(const float* __re
 #pragma unroll
                 for (int q = 0; q < NQ; ++q) {
                     const float4 q4 = *reinterpret_cast<const float4*>(Qs + (q * IDX_HEADS + h) * IDX_DIM + L * 4);
-                    const float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+                    const float d = qsa_lane_dot(k4, q4);
                     // the depth-first tree over the slice's 8 leaves (pairs, quads, the octet), then the octets
                     if (jj == 0 || jj == 2 || jj == 4 || jj == 6) l0[q] = d;
                     else if (jj == 1 || jj == 5) l1[q] = l0[q] + d;
@@ -3811,7 +3822,7 @@ __global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_halve_kernel(co
                 float4 q4;
                 if constexpr (QREG) q4 = qr[qi * IDX_HEADS + h];
                 else q4 = *reinterpret_cast<const float4*>(q + h * IDX_DIM);
-                v[qi * IDX_HEADS + h] = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+                v[qi * IDX_HEADS + h] = qsa_lane_dot(k4, q4);
             }
         }
         // recursive halving over offsets 16, 8, ... while more than one value is left, then the plain butterfly
@@ -6100,7 +6111,7 @@ k_qsa_sample_threshold(const float* __restrict__ pooled, const float* __restrict
         float d[IDX_HEADS];
 #pragma unroll
         for (int h = 0; h < IDX_HEADS; ++h) {
-            d[h] = k4.x * qh[h].x + k4.y * qh[h].y + k4.z * qh[h].z + k4.w * qh[h].w;
+            d[h] = qsa_lane_dot(k4, qh[h]);
         }
         float r2[2];
 #pragma unroll
@@ -6192,7 +6203,7 @@ k_qsa_fp32_shortlist(const float* __restrict__ pooled, const float* __restrict__
         float score = 0.0f;
 #pragma unroll
         for (int h = 0; h < IDX_HEADS; ++h) {
-            float d = k4.x * qh[h].x + k4.y * qh[h].y + k4.z * qh[h].z + k4.w * qh[h].w;
+            float d = qsa_lane_dot(k4, qh[h]);
 #pragma unroll
             for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
             if (d > 0.0f) score += d;
@@ -6224,7 +6235,7 @@ k_qsa_fp32_shortlist(const float* __restrict__ pooled, const float* __restrict__
         float score = 0.0f;
 #pragma unroll
         for (int h = 0; h < IDX_HEADS; ++h) {
-            float d = k4.x * qh[h].x + k4.y * qh[h].y + k4.z * qh[h].z + k4.w * qh[h].w;
+            float d = qsa_lane_dot(k4, qh[h]);
 #pragma unroll
             for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
             if (d > 0.0f) score += d;
@@ -6313,7 +6324,7 @@ k_qsa_tc_shortlist(const float* __restrict__ pooled, const float* __restrict__ d
 #pragma unroll
                 for (int ih = 0; ih < IDX_HEADS; ++ih) {
                     const float4 q4 = *reinterpret_cast<const float4*>(qb + ih * IDX_DIM);
-                    float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+                    float d = qsa_lane_dot(k4, q4);
 #pragma unroll
                     for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
                     if (d > 0.0f) score += d;
@@ -6486,7 +6497,7 @@ k_qsa_wmma_shortlist_r9700(const _Float16* __restrict__ pooled_f16, const float*
 #pragma unroll
                 for (int ih = 0; ih < IDX_HEADS; ++ih) {
                     const float4 q4 = *reinterpret_cast<const float4*>(qb + ih * IDX_DIM);
-                    float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+                    float d = qsa_lane_dot(k4, q4);
 #pragma unroll
                     for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
                     if (d > 0.0f) score += d;
@@ -7379,7 +7390,7 @@ k_qsa_lsa_fallback(const float* __restrict__ pooled, const float* __restrict__ d
         float sc = 0.0f;
 #pragma unroll
         for (int h = 0; h < IDX_HEADS; ++h) {
-            float d = k4.x * qh[h].x + k4.y * qh[h].y + k4.z * qh[h].z + k4.w * qh[h].w;
+            float d = qsa_lane_dot(k4, qh[h]);
 #pragma unroll
             for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
             if (d > 0.0f) sc += d;
@@ -8021,7 +8032,7 @@ k_qsa_ward_score_tail(QsaWardState ward, const float* __restrict__ ix_pooled, co
         float score = 0.0f;
 #pragma unroll
         for (int h = 0; h < IDX_HEADS; ++h) {
-            float d = k4.x * qh[h].x + k4.y * qh[h].y + k4.z * qh[h].z + k4.w * qh[h].w;
+            float d = qsa_lane_dot(k4, qh[h]);
 #pragma unroll
             for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
             if (d > 0.0f) score += d;

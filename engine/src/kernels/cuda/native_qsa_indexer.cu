@@ -366,7 +366,7 @@ __global__ void __launch_bounds__(128) tree_intra_block_scores_kernel(
     const int lane = d & 31;
     const float4 k4 = reinterpret_cast<const float4*>(values)[lane];
     const float4 q4 = reinterpret_cast<const float4*>(q_idx + ((size_t) t * 4 + h) * D)[lane];
-    float dot = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+    float dot = __fmaf_rn(k4.w, q4.w, __fmaf_rn(k4.z, q4.z, __fmaf_rn(k4.y, q4.y, __fmul_rn(k4.x, q4.x))));   // qsa_select.cu qsa_lane_dot's chain
     dot = tree_qsa_warp_sum_nc(dot);
     if (lane == 0) partials[h] = dot > 0.0f ? dot : 0.0f;
     __syncthreads();

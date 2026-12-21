@@ -2,9 +2,14 @@
 # Line: <family> <flavour> <section> <type> <n> <rows> <input digest> <reference digest>; digests: golden_fnv1a64 (FNV-1a, 64 bit) in quant_parity.cpp.
 # family gcc: ggml-cpu built by GCC 13.3.0, every group; every toolchain is held to these lines unless it has its own.
 # family msvc: ggml-cpu built by MSVC 19.44.35228, only the groups where its reference differs from the gcc line (%note says why).
-# ggml: third_party/strata-ggml, llama.cpp pin 3cf03257f219afbe7334045ff7c6a06ac68c627d (UPSTREAM.md).
+# ggml: the gcc lines match llama.cpp b13524 (f863e4313525bee97d44bd79749cb347f129d511, the production image's /ggml),
+# and the msvc lines come from third_party/strata-ggml pin 3cf03257 (UPSTREAM.md); see the W1442 note below.
 # made by: tests/quant/make_golden.sh (GCC side, quant_parity --write-golden per flavour) + quant_parity --write-golden under MSVC + tests/quant/golden_merge.py
-# date: 2026-11-10
+# date: 2026-12-21
+# W1442: the gcc lines for avx2 dot q2_0 (n = 64..512) and dot iq1_m 1024 are regenerated with GCC 13.3.0 against
+# llama.cpp b13524 (f863e4313525bee97d44bd79749cb347f129d511, the production image's /ggml): b13524 added the AVX2
+# Q2_0 dot and changed the iq1_m quantizer.  The msvc lines are unchanged (their groups' inputs and references are
+# unchanged); the vendored third_party/strata-ggml pin 3cf03257 predates b13524.
 # flavour avx2: 291 groups, 31490 rows; family msvc: 14 own lines
 # flavour avx: 291 groups, 31490 rows; family msvc: 0 own lines
 # flavour generic: 283 groups, 30914 rows; family msvc: 0 own lines
@@ -123,14 +128,14 @@ gcc avx2 act q8_K 768 96 6de468c9e2f6772c 942de563c2a74695
 gcc avx2 act q8_K 1024 96 490103d2320541d3 9f1873e9a5a57258
 gcc avx2 act q8_K 1280 96 9985577cfe319771 b3f02110bae73083
 gcc avx2 act q8_K 1536 96 317f49fc934949bb acc77cb816a5870e
-gcc avx2 dot q2_0 64 72 a3b7016ed8c59a83 5d3693cbd3c90883
-gcc avx2 dot q2_0 128 72 7c336bdec808c500 d92927050eb650d0
-gcc avx2 dot q2_0 192 72 9f27fdb55a8f5dec 022b9a640ff0f45b
-gcc avx2 dot q2_0 256 72 058be4c18f6d8d7c d87ba23769afa420
-gcc avx2 dot q2_0 320 72 db2ce69fc40d4421 29937afc6950aeee
-gcc avx2 dot q2_0 384 72 6a05ab197294ecad cc9cedbe8b568e49
-gcc avx2 dot q2_0 448 72 ffd8e7e6c5cbbda3 0595195bb9cc7d09
-gcc avx2 dot q2_0 512 72 1e62d6ff5c12acba c269a2304b3435b7
+gcc avx2 dot q2_0 64 72 a3b7016ed8c59a83 50cb445d0620c861
+gcc avx2 dot q2_0 128 72 7c336bdec808c500 9003adb45d052c34
+gcc avx2 dot q2_0 192 72 9f27fdb55a8f5dec c28c700747d7d139
+gcc avx2 dot q2_0 256 72 058be4c18f6d8d7c b56f9dd3dbed6141
+gcc avx2 dot q2_0 320 72 db2ce69fc40d4421 758c41c908a7a229
+gcc avx2 dot q2_0 384 72 6a05ab197294ecad 7af43ed94878a433
+gcc avx2 dot q2_0 448 72 ffd8e7e6c5cbbda3 8682d8da16541e14
+gcc avx2 dot q2_0 512 72 1e62d6ff5c12acba 4e69766030916cd6
 gcc avx2 dot q4_0 32 72 fa36bd38388427d8 d348d6686628a047
 gcc avx2 dot q4_0 64 72 ec64b6955d0bdd8b 03505eb3a2fc78dc
 gcc avx2 dot q4_0 96 72 267056f61ff6dc8a 864ff200c8c6f78c
@@ -246,7 +251,7 @@ gcc avx2 dot iq1_s 2048 72 01d5dd8839eadf25 89f8198fe7b02b2f
 gcc avx2 dot iq1_m 256 72 20c52bdb910bc779 4579e49363c23c50
 gcc avx2 dot iq1_m 512 72 737c10ddd6890105 7c1509d9e6a322b1
 gcc avx2 dot iq1_m 768 72 c878aaf9df455d60 52f5604142cf3c4a
-gcc avx2 dot iq1_m 1024 72 f8d8f39a79a12b29 b8650111f05870e2
+gcc avx2 dot iq1_m 1024 72 5ad7b3986f7f59a3 2a5edf69efc11d36
 gcc avx2 dot iq1_m 1280 72 c7f8076abc0d5207 7770aaabb54cd544
 gcc avx2 dot iq1_m 1536 72 65f8976e81828bc9 89a6a471175de611
 gcc avx2 dot iq1_m 1792 72 fad9d6c52d91599a b605840602f71d41
@@ -553,7 +558,7 @@ gcc avx dot iq1_s 2048 72 01d5dd8839eadf25 9baa1c5e15d77012
 gcc avx dot iq1_m 256 72 20c52bdb910bc779 4579e49363c23c50
 gcc avx dot iq1_m 512 72 737c10ddd6890105 242dacb554bc9495
 gcc avx dot iq1_m 768 72 c878aaf9df455d60 4484d824b188f7e0
-gcc avx dot iq1_m 1024 72 f8d8f39a79a12b29 ee63fc1d402e70c7
+gcc avx dot iq1_m 1024 72 5ad7b3986f7f59a3 e24d95f89d2968ee
 gcc avx dot iq1_m 1280 72 c7f8076abc0d5207 4fc207b4a61b409e
 gcc avx dot iq1_m 1536 72 65f8976e81828bc9 1e4a0e03f42232f3
 gcc avx dot iq1_m 1792 72 fad9d6c52d91599a 58d18eefa1c54dee
@@ -836,7 +841,7 @@ gcc generic dot iq1_s 2048 72 01d5dd8839eadf25 45903285ac1582de
 gcc generic dot iq1_m 256 72 20c52bdb910bc779 0524c96790abdb4c
 gcc generic dot iq1_m 512 72 737c10ddd6890105 48a75189340bc811
 gcc generic dot iq1_m 768 72 c878aaf9df455d60 5eb2b88160855e96
-gcc generic dot iq1_m 1024 72 f8d8f39a79a12b29 be39a08960c9a7d1
+gcc generic dot iq1_m 1024 72 5ad7b3986f7f59a3 79e1b4a3ea37bada
 gcc generic dot iq1_m 1280 72 c7f8076abc0d5207 1c88bd8eb7095e9d
 gcc generic dot iq1_m 1536 72 65f8976e81828bc9 9b5b5ef5ca982fe0
 gcc generic dot iq1_m 1792 72 fad9d6c52d91599a a4cfa256c109e69e
