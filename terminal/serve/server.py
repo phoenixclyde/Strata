@@ -9858,6 +9858,15 @@ def apply_vision_defaults(cfg: dict) -> dict:
     return cfg
 
 
+def apply_engine_log_override(cfg: dict, log_path: str | None) -> dict:
+    """P1302/C94: a test gate that runs a copy of the production config shares its /data and so its
+    "log" path (the engine's stderr).  --log points the engine log at the caller's own file without
+    editing the config copy; no --log keeps the config's value (the production path)."""
+    if log_path:
+        cfg["log"] = log_path
+    return cfg
+
+
 def main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> int:
     """Serve until stopped. For as long as it runs this server holds the shared activity lease of the runtime folder (the same one `strata serve` and
     a runtime host take), so `strata update` and a calibration run see an engine that was started by running this file directly - the desktop app's
@@ -10080,6 +10089,10 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     ap.add_argument("--engine", choices=["mock", "strata"], default="mock")
     ap.add_argument("--config", help="strata engine config (JSON: exe, args, cwd, tokenizer, model_name), "
                                      "written by setup.py")
+    ap.add_argument("--log", metavar="PATH",
+                    help="write the engine log to PATH instead of the \"log\" path in the config: a gate or test "
+                         "that runs a copy of the production config (and mounts its /data) must not append to the "
+                         "production log (P1302/C94); the config file itself is left unchanged")
     ap.add_argument("--host", default=None,
                     help="the address to listen on: 127.0.0.1 = this PC only (the default), 0.0.0.0 = also other devices "
                          "on your network, :: = all IPv6 interfaces (set an API key); also \"host\" in the config")
@@ -10208,6 +10221,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         return 2
     if a.config and a.engine == "strata" and not hy4_kind.is_hy4(cfg) and not inkling_kind.is_inkling(cfg) and not ling32_kind.is_ling32(cfg) and not nemochonk_kind.is_nemochonk(cfg):     # (custom shape engines have no Flash-Next tuning knobs)
         cfg = apply_saved_tuning(cfg)
+    apply_engine_log_override(cfg, a.log)                # P1302/C94: --log, not a config copy, says where a test gate's engine log goes
     attestation_key = os.environ.pop("STRATA_OWNER_ATTEST_KEY", None)
     launch_attestation = None
     if a.owner_fd is not None:
