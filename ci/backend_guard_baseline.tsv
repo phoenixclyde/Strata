@@ -1,5 +1,12 @@
 # W1268: SRC1/SRC2 debt frozen at the guard-normalisation round. A new row here is a FAIL
 # (rule<TAB>key), key = <file>::<normalised condition>#<occurrence in that file>
+# W1397/P1597: removed `SRC2 src/core/layer.cpp::#ifdefined(STRATA_USE_HIP)#1` -- pool_grow now
+# carries `|| defined(STRATA_HIP_GFX906)` in the tree, so the gfx906 build compiles upstream 5173db096's
+# map-all-before-zero order.  The row is gone on purpose: re-introducing the STRATA_USE_HIP-only guard
+# fails the audit as new SRC2N debt instead of hiding behind frozen debt.
+# W1450: upstream v0.2.40 merge re-froze the baseline with --write-baseline (391 lines); the
+# W1397/P1597 note above is restored verbatim (same shape as W1420d / W1428e); layer.cpp now carries
+# defined(__linux__) && (defined(STRATA_BUILD_HIP)) and still maps all pools before any memset.
 #
 # Rewritten W1353/P1574, 2026-12-13, after the first run in which this tool could see the tree at
 # all (W1352 fixed --engine; it had pointed outside the repo and exited 2 for every caller).
