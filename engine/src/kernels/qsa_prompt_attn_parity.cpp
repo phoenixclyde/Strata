@@ -42,7 +42,7 @@ float h2f(uint16_t b) { __half h; *reinterpret_cast<uint16_t*>(&h) = b; return _
 uint16_t f2h(float f) { __half h = __float2half(f); return *reinterpret_cast<uint16_t*>(&h); }
 
 int run(int fmt, int64_t ctx, int64_t nq, int reps) {   // fmt 1 int8, 0 fp16, 2 q4_0
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
     if (fmt == 2) {   // mode 4 (Q4_0 KV) runs on sm_80 and newer only: below that the dispatcher keeps the old kernel
         int dev = 0, major = 0;
         ck(cudaGetDevice(&dev), "device");
@@ -413,7 +413,7 @@ int run(int fmt, int64_t ctx, int64_t nq, int reps) {   // fmt 1 int8, 0 fp16, 2
     return ok1 && ok2 ? 0 : 1;
 }
 
-#if !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_BUILD_HIP)
 int run_fp16_edges() {
     const k::QsaShapes s = k::qsa_real_shapes();
     const int64_t HD = s.head_dim, NKV = s.n_head_kv, NH = s.n_head, PS = s.page_size;
@@ -498,7 +498,7 @@ int run_fp16_edges() {
 }  // namespace
 
 int main(int argc, char** argv) {
-#if defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_BUILD_HIP)
     // S6: on AMD the kernel under test is the RDNA4 matrix-core one (opt-in in the engine); other cards skip
     {
         int dev = 0;
@@ -531,7 +531,7 @@ int main(int argc, char** argv) {
     const int reps = argc > 3 ? std::atoi(argv[3]) : 5;
     int fails = 0;
     fails += run(1, ctx, nq, reps);
-#if !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_BUILD_HIP)
     fails += run(0, ctx, nq, reps);   // FP16 KV: the RDNA4 kernel takes int8 KV only
     fails += run(0, 1500, std::min<int64_t>(nq, 1500), reps);
     fails += run_fp16_edges();

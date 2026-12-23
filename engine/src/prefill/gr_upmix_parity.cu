@@ -206,7 +206,7 @@ float median(std::vector<float> v) {
     return v[v.size() / 2];
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 float median_ms(std::vector<float>& v) {
     std::sort(v.begin(), v.end());
     return v[v.size() / 2];
@@ -429,7 +429,7 @@ int main(int argc, char** argv) {
             std::printf("gr_upmix_parity: no CUDA device, skipped\n");
             return 77;
         }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         cudaDeviceProp prop;   // HIP: the gfx11 matrix-core kernel (gr_upmix refuses every other architecture)
         if (cudaGetDeviceProperties(&prop, dev) != cudaSuccess || !strata::kernels::gfx_arch_is_gfx11_wmma(prop.gcnArchName)) {
             std::printf("gr_upmix_parity: not a gfx11 device, skipped\n");
@@ -455,17 +455,17 @@ int main(int argc, char** argv) {
     int fails = 0;
     uint32_t seed = 101;
     for (const int64_t T : {1, 7, 16, 31, 32, 33, 48, 63, 64, 65, 96, 126, 127, 128, 129, 600, 1000, 2048, 4099, 8192, 32768}) { if (T <= Tmax) fails += check(gm, st, gated, T, seed++); }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     // the FP16 prompt path (STRATA_HIP_PROMPT_F16=1): the up-mix reads FP16 images (it read them as BF16 before; the FP64 column is the arbiter)
     for (const int64_t T : {33, 128, 600, 2048, 4099, 8192}) { if (T <= Tmax) fails += check(gm, st, gated, T, seed++, true); }
 #endif
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     fails += check_extra_kernels(gm, st, Tmax);
 #endif
     if (do_bench) {
         std::printf("--bench: the hyper-connection read's up projection + mix (medians of 20 alternating runs)\n");
         for (const int64_t T : {2048, 8192, 16384}) { if (T <= Tmax) bench(gm, st, gated, T); }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         std::printf("--bench extra (upmix_null / bf16_dot_rows)\n");
         for (const int64_t T : {2048, 8192, 16384}) { if (T <= Tmax) bench_extra(gm, st, T); }
 #endif

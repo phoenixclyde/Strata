@@ -27,12 +27,12 @@
 #include <cstdio>
 #include <cstdlib>
 
-#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__) && !defined(HIP_VERSION) && \
-    !defined(STRATA_USE_HIP) && !defined(STRATA_ENABLE_HIP) && !defined(GGML_USE_HIP) && !defined(STRATA_HIP_GFX906) && \
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_HIP) && !defined(HIP_VERSION) && \
+    !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_BUILD_GFX906) && \
     !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(STRATA_ENABLE_SYCL) && !defined(SYCL_LANGUAGE_VERSION) && \
-    (defined(__CUDACC__) || defined(CUDART_VERSION) || defined(CUDA_VERSION))
+    (defined(STRATA_COMPILER_CUDA) || defined(CUDART_VERSION) || defined(CUDA_VERSION))
 #define STRATA_KQP_CUDA_HAS_RUNTIME 1
-#if defined(__CUDACC__)
+#if defined(STRATA_COMPILER_CUDA)
 #include <cuda_runtime.h>
 #endif
 #else

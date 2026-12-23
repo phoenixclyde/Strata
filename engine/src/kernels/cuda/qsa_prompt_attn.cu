@@ -43,7 +43,7 @@
 // HIP Qwen4-35B-A3B (q4_lite) build.  Measured on a Windows R9700, b1 tree, 3 rounds: Ultra 4K / 16K prompts 2,099 / 2,257 -> 2,501 / 3,039 tok/s,
 // Balanced 2,264 / 2,407 -> 2,681 / 3,190, decode unchanged; golden (36 probes, 5,760 tokens vs BF16) within the WMMA margins (R9700-DEC, 2026-12-16).
 // STRATA_HIP_WMMA=0 still turns it off.  Every other build reads kGfx12PromptDefaultsOn as before.
-#if defined(STRATA_Q4_OPT) && defined(STRATA_USE_HIP)
+#if defined(STRATA_Q4_OPT) && defined(STRATA_BUILD_WAVE32)
 #define STRATA_PA_GFX12_DEFAULT true
 #else
 #define STRATA_PA_GFX12_DEFAULT strata::core::kGfx12PromptDefaultsOn
@@ -74,9 +74,9 @@ constexpr int QS = HD + 8;        // q row stride in halves (bank-conflict-free 
 // The MMA below needs sm_75 or newer (Turing runs it as two k=8 steps); cp.async needs sm_80. Builds for pre-sm_75
 // cards compile the MMA to a trap; qsa_prompt_attn_batch refuses such a device at run time, so the old kernel runs
 // there.  Turing compiles cp_async16 to a trap as well and takes the v1 kernel instead of launch_i8.
-#if defined(__HIPCC__)          // AMD: no mma.sync / cp.async; the host keeps the old kernel (below)
+#if defined(STRATA_COMPILER_HIP)          // AMD: no mma.sync / cp.async; the host keeps the old kernel (below)
 #define STRATA_PA_SM80 0
-#elif !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
+#elif !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800
 #define STRATA_PA_SM80 1
 #else
 #define STRATA_PA_SM80 0
@@ -88,7 +88,7 @@ constexpr int QS = HD + 8;        // q row stride in halves (bank-conflict-free 
 // products then add into the same FP32 C registers in the order hi-part-0, hi-part-1, which is the order the k16
 // instruction accumulates in as well - but the sum now rounds twice, so the two paths do not agree bit for bit.
 __device__ __forceinline__ void mma16816(float* c, const uint32_t* a, const uint32_t* b) {
-#if !STRATA_PA_SM80 && (defined(__HIPCC__) || !defined(__CUDA_ARCH__) || __CUDA_ARCH__ < 750)
+#if !STRATA_PA_SM80 && (defined(STRATA_COMPILER_HIP) || !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH < 750)
     __trap();   // AMD and pre-Turing builds: no mma.sync (the host keeps the old kernel there)
 #elif !STRATA_PA_SM80
     asm volatile("mma.sync.aligned.m16n8k8.row.col.f32.f16.f16.f32 {%0,%1,%2,%3}, {%4,%5}, {%6}, {%0,%1,%2,%3};\n"
@@ -129,7 +129,7 @@ __device__ __forceinline__ uint32_t pack_h2(float lo_k, float hi_k) {   // eleme
 // from E4M3 bytes x the group's fp16 scale; everything after the gather is mode 0's.
 __device__ __forceinline__ uint4 fp8_piece_h8(const int8_t* codes, const uint16_t* scale, long long r, int pc) {
     const uint2 raw = __ldg(reinterpret_cast<const uint2*>(codes + r * HD) + pc);
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__) && __CUDA_ARCH__ >= 890
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP) && STRATA_CUDA_ARCH >= 890
     const __half sc_h = __ushort_as_half(__ldg(scale + r * (HD / KV_Q8_GROUP) + (pc * 8) / KV_Q8_GROUP));
     const __half2 sc2 = __half2half2(sc_h);
     const uint16_t* pairs = reinterpret_cast<const uint16_t*>(&raw);
@@ -1611,7 +1611,7 @@ __global__ void __launch_bounds__(THREADS, 3) prompt_attn_i8v3_kernel(const floa
     }
 }
 
-#if !defined(__HIPCC__) && defined(STRATA_Q4_OPT)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_Q4_OPT)
 struct Stripe {
     int8_t kv[4][2][CH2][64];   // warp, K/V, cell, 64 dims in 16-byte pieces XOR-swizzled by the cell
     float sc[4][2][CH2];        // warp, K/V scale of the cell for the warp's group
@@ -1995,7 +1995,7 @@ bool launch_i8v3(const float* q, const QsaAttnPools& pools, const int32_t* ids, 
     return true;
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // PR 3.1 (STRATA_QSA_K8V4_TC): hybrid k8v4 prompt attention using m16n8k32 INT8 Tensor Core QK^T (cp.async pipelined)
 // + register-unpacked 4-bit Q4_0 V with pre-scaled hi+lo FP16 m16n8k16 PV.
 struct Smem3K8V4 {
@@ -2322,7 +2322,7 @@ bool launch_i8v3_k8v4(const float* q, const QsaAttnPools& pools, const int32_t* 
 }
 #endif
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // R36 (P4, STRATA_PA_I8_TR=1..4, G == 8, sm_80+): transposed native mma.m16n8k32 (129.6 TOPS vs 64.8 TOPS m8n8k16)
 // single-query 24-bit INT8 KV prompt attention.
 //   - K * Q^T: A = K[16,32] (2 m-tiles) x B = Q[8,32] (all G=8 heads) -> 12 native m16n8k32 instead of 48 m8n8k16.
@@ -2725,7 +2725,7 @@ bool launch_i8v3_tr_impl(const float* q, const QsaAttnPools& pools, const int32_
 
 
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // ---- v3-p2 (STRATA_PROMPT_ATTN_P2=1|2|3, sm_80+): 2-pass 16-bit signed Q.K + G<=8 half-register elimination + L1-cached cp.async.ca.
 //   PV_U8=false (P2=1): Free-Half fused 16-bit signed P.V (16 IMMAs/chunk vs 32 prior, 3x fewer than i8v3)
 //   PV_U8=true  (P2=2): Free-Half 16-bit unsigned u16 (p_hi in rows 0..7, p_lo in idle rows 8..15) x s8 P.V (0 extra IMMAs)
@@ -4484,7 +4484,7 @@ bool launch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const
 
 // PR #600: compiled only into the experimental build (-DSTRATA_EXPERIMENTAL_SM60=ON), the one build that runs on a
 // Volta card; the ready-made engine has none of it (no extra kernels to load, the same code as before).
-#if !defined(__HIPCC__) && defined(STRATA_PA_VOLTA_BUILD)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_PA_VOLTA_BUILD)
 // ---- sm_70 (Volta): v1's structure on mma.m8n8k4 ------------------------------------------------------------------
 // Volta's tensor cores only have m8n8k4 (FP16 in, FP32 accumulate): per warp FOUR independent 8x8x4 products, one per
 // quad-pair (QP q = lanes 4q..4q+3 and 4q+16..4q+19; thread j = (lane & 3) + 4 * (lane >> 4) within it). Layout, measured on
@@ -4496,7 +4496,7 @@ bool launch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const
 //        cells' K scale) goes to S.part[w]; the softmax adds the four groups in a fixed order (deterministic).
 //   p.v: warp w owns dims [64w, 64w+64) again; QP q takes the 16 dims 64w+16q.. (two n-tiles of 8); k = the 32 cells in
 //        steps of 4; p carries the V scale (as v1) and is split into hi + lo halves.
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700 && __CUDA_ARCH__ < 750
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700 && STRATA_CUDA_ARCH < 750
 #define STRATA_PA_VOLTA 1
 #else
 #define STRATA_PA_VOLTA 0
@@ -4906,7 +4906,7 @@ bool launch70(const float*, const QsaAttnPools&, const int32_t*, const int32_t*,
 }
 #endif  // !__HIPCC__ && STRATA_PA_VOLTA_BUILD
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 // ---- S6: the int8-KV prompt attention on RDNA4 matrix cores (opt-in: STRATA_HIP_WMMA=1, gfx12 only). The design of
 // the v2 kernel above with gfx12's v_wmma_f32_16x16x16_f16 (wave32) in place of m16n8k16: wave w owns dims
 // [64w, 64w+64) (int8 scale group w) for q.k and p.v; q and p are split into FP16 hi + lo parts, the int8 codes enter
@@ -6744,7 +6744,7 @@ bool launch_wmma_halo_kv(const float* q, const QsaAttnPools& pools, const int32_
 }
 #endif
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // 8-query-per-CTA Block-Union QSA Prompt Attention (sm_80+, G==8, HD==256, KV_MODE==1).
 // Streams an exact 8-way sorted merge over 8 adjacent queries' ascending selected cell lists in 32-cell chunks,
 // loading each unique K/V cell ONCE per CTA (4-6x fewer KV DRAM reads at 32K-512K) and computing Q*K^T and P*V
@@ -6768,7 +6768,7 @@ __global__ void __launch_bounds__(256)
 prompt_attn_i8_union_kernel(const float* __restrict__ q, QsaAttnPools p, const int32_t* __restrict__ ids,
                             const int32_t* __restrict__ steps, int n_kv_heads, int page_size, float scale_log2,
                             float* __restrict__ attn, int cap, int n_q_total) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     if constexpr (G == 8 && HD == 256 && KV_Q8_GROUP == 64) {
         extern __shared__ __align__(16) unsigned char smem_raw[];
         UnionI8Smem& S = *reinterpret_cast<UnionI8Smem*>(smem_raw);
@@ -7080,7 +7080,7 @@ int g_pa_imma = -1;   // STRATA_PROMPT_ATTN_IMMA: -1 not read yet; qsa_prompt_at
 static bool qsa_decode_attn_split_impl(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
                                        int64_t cap, const QsaShapes& s, float* scratch, uint64_t scratch_floats, float* attn,
                                        const float* q_full, void* xq_out, int64_t n_q, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) q; (void) pools; (void) ids; (void) steps; (void) cap; (void) s; (void) scratch; (void) scratch_floats;
     (void) attn; (void) q_full; (void) xq_out; (void) n_q; (void) stream;
     return false;
@@ -7245,7 +7245,7 @@ bool qsa_decode_attn_split_gated_q8(const float* q, const QsaAttnPools& pools, c
 }
 void qsa_prompt_attn_set_imma(int on) { g_pa_imma = on < 0 ? -1 : (on ? 1 : 0); }
 bool qsa_prompt_attn_matrix_cores_requested() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     int dev = 0;
     if (hipGetDevice(&dev) != hipSuccess) { (void) hipGetLastError(); return false; }
     const int mode = hip_wmma_mode_env(), arch = hip_wmma_arch(dev);
@@ -7258,7 +7258,7 @@ bool qsa_prompt_attn_matrix_cores_requested() {
 }
 
 bool qsa_prompt_attn_matrix_cores_gfx12() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     int dev = 0;
     if (hipGetDevice(&dev) != hipSuccess) { (void) hipGetLastError(); return false; }
     return qsa_prompt_attn_matrix_cores_requested() && hip_wmma_arch(dev) == 2;
@@ -7272,13 +7272,13 @@ bool qsa_hip_wmma_active() { return qsa_prompt_attn_matrix_cores_requested(); }
 bool qsa_prompt_attn_batch_gated(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
                                  int64_t cap, const QsaShapes& s, const float* qf, uint16_t* o16, int64_t ld16, int64_t n_q,
                                  void* stream, bool* out_bf16) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (n_q <= 0 || qf == nullptr || o16 == nullptr || ld16 < s.n_head * HD) return false;
     if (!qsa_pools_fp8(pools) && pools.k_q != nullptr && pools.v_q != nullptr && pools.k_scale != nullptr && pools.v_scale != nullptr &&
         pools.k_q4 == nullptr && pools.v_q4 == nullptr && s.head_dim == HD && s.n_head == (int64_t) G * s.n_head_kv &&
         cap > 0 && ids && steps && pools.page_table && hip_wmma_usable(n_q, cap))
         return launch_wmma(q, pools, ids, steps, cap, s, nullptr, n_q, (cudaStream_t) stream, qf, o16, ld16, out_bf16);
-#elif !defined(__HIPCC__)
+#elif !defined(STRATA_COMPILER_HIP)
     if constexpr (G == 8) {
         if (n_q <= 0 || qf == nullptr || o16 == nullptr || ld16 < s.n_head * HD) return false;
         if (s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !ids || !steps || !pools.page_table)
@@ -7320,7 +7320,7 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
         // no cp.async, so it runs the v1 kernel (launch<1>, same accuracy, another summation order).  An older card
         // keeps the old kernel.
         // #371: the compute capability with its minor - sm_70 (V100) has no m16n8k8 (the kernels trap below sm_75)
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
         return false;   // gfx906: the tensor-core and WMMA kernels are not for it; the FP32 kernel runs
 #endif
         static int cc[64] = {};
@@ -7351,7 +7351,7 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
         turing = cc[dev] < 80;
         t75 = cc[dev] == 75;      // a Turing card, or one run as such (STRATA_EMULATE_CC=75, STRATA_QSA_WARP=1)
     }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     // the tensor-core kernels are compiled out on AMD (its major version is not a CUDA sm); RDNA4 has its own int8-KV
     // matrix-core kernel, opt-in (STRATA_HIP_WMMA=1); everything else keeps the old kernel
     (void) turing; (void) volta;
@@ -7401,7 +7401,7 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
     if (pools.k_q != nullptr && pools.v_q4 != nullptr) {   // hybrid K8V4: int8 K + dequantized-q4 V
         if (!pools.k_scale) return false;
         if (volta) return launch70<3>(q, pools, ids, steps, cap, s, attn, n_q, st);
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         if (!turing && k8v4_tc_enabled()) {
             if (launch_i8v3_k8v4(q, pools, ids, steps, cap, s, attn, n_q, st)) return true;
         }
@@ -7435,7 +7435,7 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
             g_pa_imma = v == nullptr ? 2 : (v[0] == '1' ? 1 : 0);   // 2: the default (on where the kernel can run)
         }
         if (!turing && (g_pa_imma == 1 || (g_pa_imma == 2 && strata::prompt_attn_imma_default(false, 80, strata::qwen_defaults_026())))) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
             if constexpr (G == 8) {
                 static const int union_env = [] {
                     const char* v = std::getenv("STRATA_PA_I8_UNION");
@@ -7464,7 +7464,7 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
 #else  // not STRATA_RTX30_CUDA: the base text
             static const int p2_mode = [] { const char* v = std::getenv("STRATA_PROMPT_ATTN_P2"); return v ? std::atoi(v) : 0; }();
 #endif  // STRATA_RTX30_CUDA
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
             if constexpr (G == 8) {
                 if (p2_mode >= 3 && launch_i8_v4<false>(q, pools, ids, steps, cap, s, attn, n_q, st)) return true;
             }
@@ -7473,7 +7473,7 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
             (void) p2_mode;
 #endif
             strata::dispatch::Stats::get().note("kv_prompt_int8_imma");
-#if !defined(__HIPCC__) && defined(STRATA_Q4_OPT)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_Q4_OPT)
             if (cuda_provider::active_schedule.int8_staged && strata::core::q4_opt_enabled() &&
                 p2_mode == 0 && s.page_size == 4 && s.n_head_kv == 2 && cap > 0 && cap <= 2051 &&
                 n_q >= 128 && n_q <= 65535 && pa_device_cc_v3() == 120) {
@@ -7503,7 +7503,7 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
     if (!pools.k_pool || !pools.v_pool) return false;
     if (volta && pools.storage==memory::KvFormat::Bf16)return false;
     if (volta) return launch70<0>(q, pools, ids, steps, cap, s, attn, n_q, st);
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if constexpr (G == 8) {
         const int mode = pa_v3_mode();
         if (!turing && mode > 0) {

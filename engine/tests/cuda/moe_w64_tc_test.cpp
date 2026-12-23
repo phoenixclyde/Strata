@@ -167,7 +167,7 @@ void build_zipf_plan(int T, int n_blobs, const uint8_t* d_blobs, size_t slot,
 }  // namespace
 
 int main(int argc, char** argv) {
-#if !defined(STRATA_Q4_OPT) || (STRATA_VERIFY_MAX_T <= 8) || defined(__HIPCC__)
+#if !defined(STRATA_Q4_OPT) || (STRATA_VERIFY_MAX_T <= 8) || defined(STRATA_COMPILER_HIP)
     (void) argc; (void) argv;
     std::printf("moe_w64_tc_test: requires CUDA q4_lite W64 build (skipped)\n");
     return 77;

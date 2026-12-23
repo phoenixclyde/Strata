@@ -4,7 +4,7 @@
 // column lane % 16.
 #pragma once
 #include <cstdint>
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
 #include <hip/hip_runtime.h>
 
 using h16v = _Float16 __attribute__((ext_vector_type(16)));

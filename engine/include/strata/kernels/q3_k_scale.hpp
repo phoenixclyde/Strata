@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 #define STRATA_Q3K_SCALE_HD __host__ __device__ __forceinline__
 #define STRATA_Q3K_SCALE_RESTRICT __restrict__
 #else

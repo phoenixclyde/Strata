@@ -14,7 +14,7 @@
 #include "ds4_numerics.cuh"
 
 #include <cuda_fp16.h>
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
 #include <mma.h>
 #endif
 
@@ -727,7 +727,7 @@ __global__ void __launch_bounds__(128) mx_combine_kernel(const CombArgs a) {
 __global__ void mx_wait_kernel(const unsigned* p, unsigned v) {
     if (threadIdx.x != 0) return;
     while (*(volatile const unsigned*) p != v) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700
         __nanosleep(200);
 #endif
     }
@@ -849,11 +849,11 @@ __global__ void __launch_bounds__(kThreads) mx_set_kernel(const SetK a) {
 
 // the same on the tensor cores: a block BM rows x BN outputs, 8 warps each 16 rows x 32 outputs (2 fragments, gate and
 // up: 4), a 32-value MXFP4 block of K a step (2 WMMA k-steps), the tiles in shared memory as F16
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
 constexpr int kLdT = 40;   // halves a tile row (32 + 8: WMMA wants a multiple of 8; the pad spreads the banks)
 template <bool GATE_UP>
 __global__ void __launch_bounds__(kThreads) mx_set_tc_kernel(const SetK a) {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 700
     namespace wm = nvcuda::wmma;
     struct Tiles {
         __half x[BM][kLdT], wg[BN][kLdT], wu[GATE_UP ? BN : 1][kLdT];
@@ -946,7 +946,7 @@ __global__ void __launch_bounds__(kThreads) mx_set_tc_kernel(const SetK a) {
 #endif
 }
 #endif
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
 // the same on an AMD wave32 GPU's WMMA (RDNA3 / RDNA3.5 gfx11, RDNA4 gfx12): 8 waves each 16 rows x 32 outputs, the
 // tiles in shared memory as F16, F32 accumulation - each lane gives its row / column's 16 values of a k-step (gfx12:
 // its half of them), and holds 8 of the 16 x 16 results (rows 2 i + hi on gfx11, 8 hi + i on gfx12; column lane % 16)
@@ -1074,7 +1074,7 @@ __global__ void __launch_bounds__(kThreads) mx_set_wmma_kernel(const SetK a) {
 }
 #endif
 bool tc_ok() {   // sm_70 and later (WMMA F16) / AMD gfx11, gfx12 (wave32 WMMA); STRATA_DS4_NO_TC=1 keeps the F32 kernel
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     // Per-device cache: mixed-GPU boxes (e.g. RX 7900 XT gfx1100 + RX 6700 XT gfx1031) must never
     // inherit a WMMA-capable flag onto an RDNA2 device that lacks WMMA instructions.
     static std::atomic<int> state[16];   // 0: unknown, 1: WMMA, 2: scalar F32
@@ -1721,7 +1721,7 @@ void set_gate_up(const x3::SetArgs& sa, const float* x, int ldx, const int* row_
     k.h = (__half*) h16;
     k.ldo = ldh;
     const dim3 grid((unsigned) ((sa.max_rows + BM - 1) / BM), (unsigned) (sa.n_ff / BN), (unsigned) sa.n_exp);
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
     if (tc_ok()) strata_ds4_launch(mx_set_tc_kernel<true>, grid, kThreads, 0, s, k);
 #else
     if (tc_ok()) strata_ds4_launch(mx_set_wmma_kernel<true>, grid, kThreads, 0, s, k);
@@ -1778,7 +1778,7 @@ void set_down(const x3::SetArgs& sa, const uint16_t* h16, int ldh, float* y, int
     k.y = y;
     k.ldo = ldy;
     const dim3 grid((unsigned) ((sa.max_rows + BM - 1) / BM), (unsigned) (sa.n_embd / BN), (unsigned) sa.n_exp);
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
     if (tc_ok()) strata_ds4_launch(mx_set_tc_kernel<false>, grid, kThreads, 0, s, k);
 #else
     if (tc_ok()) strata_ds4_launch(mx_set_wmma_kernel<false>, grid, kThreads, 0, s, k);

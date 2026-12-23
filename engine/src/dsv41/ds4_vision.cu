@@ -54,7 +54,7 @@ constexpr size_t kWs = 16u << 20;        // cuBLAS workspace
 __device__ __forceinline__ float bf(uint16_t b) { return __uint_as_float((uint32_t) b << 16); }
 __device__ __forceinline__ uint16_t bfr(float f) { return bf16_rn(f); }
 __device__ __forceinline__ uint16_t to16(float f, int fp16) {
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
     return fp16 ? __half_as_ushort(__float2half_rn(f)) : bfr(f);
 #else
     (void) fp16;
@@ -450,7 +450,7 @@ bool VisionTower::load(const VisionGeo& g, int device, const Reader& read, std::
     if (!cpu_mode_) {
         cudaSetDevice(device);
         at_ = device;
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_GPU_METAL)
         int cc_major = 0;
         if (cudaDeviceGetAttribute(&cc_major, cudaDevAttrComputeCapabilityMajor, device) == cudaSuccess &&
             cc_major > 0 && cc_major < 8) {

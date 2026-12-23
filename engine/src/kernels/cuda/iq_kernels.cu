@@ -33,7 +33,7 @@
 #include "strata/kernels/q8_1_finite.hpp"
 #include "strata/kernels/q3_k_scale.hpp"
 #include "strata/kernels/pdl.hpp"
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 #include "strata/kernels/hip_unsloth_wmma.hpp"
 #endif
 #include "s26_tsum.cuh"
@@ -87,7 +87,7 @@ __device__ __forceinline__ int get_int_b4(const void* x, const int& i32) { retur
 // same on top of the gfx103x STRATA_RDNA2_PERF default: MTP +1.4 %, plain +0.7-0.9 %).  Only the
 // device pass sees these macros; every use of STRATA_IQ_W32 is inside device code (codebook staging, sign math, scale multiplies; the DPP and
 // LDS-barrier parts are gfx11/gfx12 only and stay behind the CMake option).  -DSTRATA_HIP_WAVE32_GFX103=OFF keeps upstream's code there.
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && \
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906) && \
     ((defined(STRATA_HIP_WAVE32_KERNELS) && STRATA_HIP_WAVE32_KERNELS) || \
      (!(defined(STRATA_HIP_WAVE32_GFX103_OFF) && STRATA_HIP_WAVE32_GFX103_OFF) && \
       (defined(__gfx1030__) || defined(__gfx1031__) || defined(__gfx1032__))))
@@ -121,7 +121,7 @@ __device__ __forceinline__ uint32_t unpack_ksigns(const uint8_t v) {
     return s * 0x01010101;
 }
 __device__ __forceinline__ int2 get_int_from_table_16(const int& q4, const int8_t* table) {
-#if defined(__HIPCC__) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_BUILD_GFX906)
     // AMD: llama.cpp's HIP lookup (vecdotq.cuh) - v_perm_b32 takes 3-bit byte indices, so the low and high halves
     // of the table are looked up and the index MSB picks between them: 4 perms per 8 values.
     const uint32_t* v32 = reinterpret_cast<const uint32_t*>(table);
@@ -825,7 +825,7 @@ __device__ __forceinline__ void tq_step(uint32_t s, float2& a, float2& b) {
 // Compute capability 6.0 (Tesla P100): the block's words are read with ld.global.nc (the weights are read-only; a generic
 // pointer made these LD.E), and TQK6's lane window needs only three words (34 bits from a bit offset of 0 or 8), TQK7's
 // four.  The same bits either way.
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 610
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 610
 #define STRATA_TQ_LD16(p) ((uint32_t) __ldg((const unsigned short*) (p)))
 #else
 #define STRATA_TQ_LD16(p) ((uint32_t) *(p))
@@ -851,7 +851,7 @@ __device__ __forceinline__ void tq_states4(const uint8_t* qs, int l, uint32_t s[
         const int wi3 = wb + 3 >= nwords ? wb + 3 - nwords : wb + 3;
         uint64_t v = (uint64_t) STRATA_TQ_LD16(qs16 + wb) | ((uint64_t) STRATA_TQ_LD16(qs16 + wi1) << 16) |
                      ((uint64_t) STRATA_TQ_LD16(qs16 + wi2) << 32);
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 610
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 610
         if constexpr (K == 6) {   // r is 0 or 8 here: bits r .. r + 33 < 48, the fourth word is never read
         } else
 #endif
@@ -1364,7 +1364,7 @@ template<> struct Split<18> {   // IQ3_XXS
             const uint32_t s8 = iq_ksigns8(aux32 >> (7 * l0 / 2));
             r.g[l0 + 0] = iq_sign_negate4((uint32_t) grid_pos.x, s8);
             r.g[l0 + 1] = iq_sign_negate4((uint32_t) grid_pos.y, s8 >> 4);
-#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 1200
+#elif defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 1200
             // Every iq3xxs_grid byte is >= 4, so SWAR negation is exact (same bytes as __vcmpne4 / __vsub4 and staged
             // sign-mask tables). Guarded to < sm_120 because CUDA 13.2 adds a 24 B stack spill on sm_120/sm_121.
             const uint32_t v = (aux32 >> (7 * l0 / 2)) & 0x7Fu;
@@ -1429,7 +1429,7 @@ template<> struct Split<21> {   // IQ3_S
 #if STRATA_IQ_W32
             r.g[l0 + 0] = iq_sign_negate4((uint32_t) grid_pos.x, signs_packed_8[l0 / 2]);
             r.g[l0 + 1] = iq_sign_negate4((uint32_t) grid_pos.y, signs_packed_8[l0 / 2] >> 4);
-#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 1200
+#elif defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 1200
             // Every iq3s_grid byte is odd, so SWAR negation is exact (same bytes as __vcmpne4 / __vsub4 and staged
             // sign-mask tables). Guarded to < sm_120 because CUDA 13.2 adds a 24 B stack spill on sm_120/sm_121.
             const uint32_t sb = signs_packed_8[l0 / 2];
@@ -2430,7 +2430,7 @@ struct IqGridWords {
 // #778: `__shared__ alignas(16)` does not compile for gfx1030 (HIP); the attribute after the declarator does, but nvcc
 // with MSVC as host does not take it.  Same layout either way.  #5795 / #5518: the int4 staging arrays of the expdec kernels
 // take the same form (ROCm 6.4 and Fedora's ROCm stopped there).
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #define STRATA_SHARED_ALIGN16(T, name, ...) __shared__ T name[__VA_ARGS__] __attribute__((aligned(16)))
 #else
 #define STRATA_SHARED_ALIGN16(T, name, ...) __shared__ alignas(16) T name[__VA_ARGS__]
@@ -2664,7 +2664,7 @@ __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned lon
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
     // q4_lite (n_embd=2048 -> xb=64) IQ4_XS (TG=23) on sm_120+ wide builds: stage up to 4 group entries in smem (9 KB)
     // to avoid scattered global q8_1 reads in Wide-64 windows without spilling on flash_next or < sm_120.
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 1200
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 1200
     if constexpr (!kTqType<TG> && TG == 23 && strata::core::kCompiledGeometry.n_embd == 2048 && strata::kernels::kWindowMaxT > 8) {
         if (xb == 64) {
             constexpr int NC4 = 4;
@@ -3150,7 +3150,7 @@ __global__ void __launch_bounds__(256) native_down_multi_kernel(const unsigned l
                     }
                 }
             }
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800
         } else if constexpr (!SUB_DOWN && strata::core::kCompiledGeometry.n_ff == 512) {
             if (hb == 16) {
                 constexpr int NC4 = GRP_NC;
@@ -3366,7 +3366,7 @@ __device__ __forceinline__ void ed_gu_rows(const uint8_t* const* wr, const int4*
 // gate/up: 16 sub-warps of 16 lanes, R rows each = 16 R rows per pass, `rb` rows per block (a multiple of 16 R; 2 n_ff
 // is one too, so a pass is whole or absent for the entire block).  Group stride as native_gu_multi_kernel.
 template<int TG, int R, int MINB>
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 __global__ void __launch_bounds__(256, MINB * 2) expdec_gu_kernel(
 #else
 __global__ void __launch_bounds__(256, MINB) expdec_gu_kernel(
@@ -3729,14 +3729,14 @@ __global__ void __launch_bounds__(256) swiglu_q8_1_entries_kernel(const float* _
                                                                   const int32_t* __restrict__ grp_start,
                                                                   const int32_t* __restrict__ n_groups, int n_ff,
                                                                   block_q8_1* __restrict__ hq) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma clang fp contract(off)
 #endif
     const long long lo = (long long) grp_start[0] * n_ff, hi = (long long) grp_start[*n_groups] * n_ff;
     for (long long i = lo + (long long) blockIdx.x * blockDim.x + threadIdx.x; i < hi;
          i += (long long) gridDim.x * blockDim.x) {
         const float g = gate[i];
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         const float h = (g / (1.0f + __expf(-g))) * up[i];
 #else
         const float h = __fmul_rn(g / (1.0f + __expf(-g)), up[i]);
@@ -3760,7 +3760,7 @@ __global__ void __launch_bounds__(512) native_gu_swiglu_kernel(const unsigned lo
                                                                const int32_t* __restrict__ ent_tok,
                                                                const block_q8_1* __restrict__ xq, NativeExpertLayout L,
                                                                block_q8_1* __restrict__ hq) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma clang fp contract(off)
 #endif
     static_assert(XB == 80 || (XB == 64 && kSub64Gu<TG>), "native_gu_swiglu_kernel: XB = 64 is for the IQ gate/up types");
@@ -3810,7 +3810,7 @@ __global__ void __launch_bounds__(512) native_gu_swiglu_kernel(const unsigned lo
             for (int c = 0; c < GRP_NC; ++c) {
                 if (c < n && t == c) {
                     const float gg = gv[c] * sg, uu = uv[c] * su;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
                     sh[c][sw] = (gg / (1.0f + __expf(-gg))) * uu;
 #else
                     sh[c][sw] = __fmul_rn(gg / (1.0f + __expf(-gg)), uu);
@@ -4000,7 +4000,7 @@ __device__ void dq_q2_0(const void* vx, int64_t ibs, dst_t* yy, int tid) {
     for (int j = 0; j < 8; ++j) {
         const int i = part * 8 + j;
         const int code = (x[b].qs[i / 4] >> ((i % 4) * 2)) & 3;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         // HIP compilers fold the half path's negative scale times +0 to +0 (HIP 5.7 on gfx1012, gfx1151 on ROCm
         // 7.13 - PR #895, gfx1200/gfx1201 on ROCm 7.10 - #1474); the gating arch list only ever chased the newest
         // report (#1540).  Preserve the scale's sign, as the FP32/CPU paths do: value-identical where the fold never happens.
@@ -4374,7 +4374,7 @@ bool stage_tables_on() {
 bool tq_stage_on() {
     static const int env = [] { const char* v = std::getenv("STRATA_TQ_STAGE"); return v != nullptr && v[0] != '\0' ? (v[0] != '0' ? 1 : 0) : -1; }();
     if (env >= 0) return env == 1 && g_stage_grid;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     if (!g_stage_grid) return false;
@@ -4396,7 +4396,7 @@ bool tq_stage_on() {
 // token) gate/up 221 -> 140 us and down 182 -> 86 us.  Bitwise the same sums as before.  STRATA_TQ_STAGE=0 or STRATA_TQ_SUB8=0 turn it off
 // (CUDA only: the AMD builds keep the old kernels), STRATA_IQ_STAGE_GRID=0 as for every staged table.
 bool tq_sub8_on() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static const bool on = [] {
@@ -4417,7 +4417,7 @@ bool tq_sub8_on() {
 // Kept strictly opt-in (default off on all CUDA architectures, including sm_86) so the default path stays
 // bitwise identical to #10198; STRATA_IQ_SUB64=1 turns it on for any CUDA card, =0 off. Never on HIP.
 bool iq_sub64_on() {
-#if defined(__HIPCC__) || defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_BUILD_HIP)
     return false;
 #else
     if (g_old_kernels || g_no_sub16_gu) return false;
@@ -4488,7 +4488,7 @@ void launch_mmvq(const uint8_t* W, size_t rb, const block_q8_1* X, float* y, int
 // Bitwise equal to native_gu_multi_kernel / native_down_multi_kernel (S26 harness, real UD-IQ4_XS expert blobs, T 1-3,
 // memcmp of every output): each row's lane sums and warp_sum are the same; a warp interleaves RPW rows (more loads in
 // flight) and reads the chunk's activation rows from LDS and, for IQ3_S, the grid table from LDS (the same values).
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #define STRATA_NT_LOAD(p) __builtin_nontemporal_load(p)
 #else   // (opt-in S26 kernels, AMD-tuned: a CUDA build compiles them with plain loads)
 #define STRATA_NT_LOAD(p) (*(p))
@@ -4803,13 +4803,13 @@ __global__ void __launch_bounds__(256) s26_down_l_kernel(const unsigned long lon
 // contraction off so the product cannot fuse into the first sum); h is still written (it is the scratch the old pair used)
 __global__ void s26_swiglu_q8_1_kernel(const float* __restrict__ gate, const float* __restrict__ up, float* __restrict__ h,
                                        block_q8_1* __restrict__ y, long long n) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma clang fp contract(off)
 #endif
     const long long i = (long long) blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n) return;   // n is a multiple of 32: whole warps only
     const float g = gate[i];
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     const float xi = (g / (1.0f + __expf(-g))) * up[i];
 #else
     const float xi = __fmul_rn(g / (1.0f + __expf(-g)), up[i]);   // nvcc ignores the clang pragma: the product is rounded by hand, as swiglu_q8_1_entries_kernel does (#5100)
@@ -5247,7 +5247,7 @@ void launch_gu(dim3 grid, cudaStream_t s, const unsigned long long* grp_ptr, con
     // the sub-16 rows (row_dot_80_sub16) assume 80 dots per row: (n_embd / qk) * ipb == 80. The APR trellis types
     // (qk 128, ipb 8: 160 dots at n_embd 2560) take the full-warp multi kernel, as before the sub-16 kernels.
     const bool g_no_sub16_gu = ::strata::kernels::g_no_sub16_gu || (L.n_embd / Fmt<TG>::qk) * Fmt<TG>::ipb != 80;
-#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_HIP)
     // iq_sub64_on: the 64-call rows (n_embd 2048) as 16-lane rows too; the grid has 16 rows a block (gu_sub16_rows)
     if constexpr (kSub64Gu<TG> && kStageIqGrid<TG>) {
         if (!g_old_kernels && iq_sub64_gu(L)) {
@@ -5292,7 +5292,7 @@ void launch_gu(dim3 grid, cudaStream_t s, const unsigned long long* grp_ptr, con
 bool gu_swiglu_on() {
     static const int env = [] { const char* v = std::getenv("STRATA_GU_SWIGLU"); return v != nullptr ? (std::atoi(v) != 0 ? 1 : 0) : -1; }();
     if (env >= 0) return env != 0;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static int per_dev[64];   // 0 unknown, 1 no, 2 yes
@@ -5319,7 +5319,7 @@ bool launch_gu_swiglu(const NativeExpertLayout& L, int64_t gy, cudaStream_t s, c
         const dim3 grid((unsigned) (L.n_ff / 32), (unsigned) gy);
         bool stage = false;
         if constexpr (kStageIqGrid<TG>) stage = g_stage_grid && !((TG == 18 || TG == 21) && !stage_tables_on()) && !(kTqType<TG> && !tq_stage_on());
-#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_HIP)
         // iq_sub64_on: the 64-call rows of n_embd 2048 (the same 32-column blocks, row_dot2_80_sub16's 64-dot form)
         if constexpr (kSub64Gu<TG> && kStageIqGrid<TG>) {
             if (iq_sub64_gu(L)) {
@@ -5357,7 +5357,7 @@ void launch_down(dim3 grid, cudaStream_t s, const unsigned long long* grp_ptr, c
         }
         else native_down_multi_kernel<TD, true, false><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
     }
-#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_HIP)
     else if constexpr (kSub64Down<TD>) {   // iq_sub64_on: the 16-call rows (FF 512) as 8-lane rows; the grid has 32 rows a block
         if (iq_sub64_d(L)) {
             if (g_stage_grid && !((TD == 18 || TD == 21) && !stage_tables_on()))
@@ -5385,7 +5385,7 @@ void launch_down(dim3 grid, cudaStream_t s, const unsigned long long* grp_ptr, c
 // 0x7777 masks).  An item's int32 sum is the sum of the same int8 x int8 products, so every output is bit for bit
 // native_down_multi_kernel's (memcmp equal on all 48 layers of the Swift 1.5 IQ3_S pack, all 512 experts, 1-6
 // entries a group and T = 1..4 plans; native_expert_bench checks it against mode 0 and mode 8 by output hash).
-#if defined(STRATA_EXPERIMENTAL_SM60) && !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && \
+#if defined(STRATA_EXPERIMENTAL_SM60) && !defined(STRATA_BUILD_HIP) && \
     !defined(STRATA_GPU_METAL)
 #define STRATA_DOWN_WS_BUILT 1   // the CUDA build with STRATA_EXPERIMENTAL_SM60 only
 #else
@@ -6444,7 +6444,7 @@ void iq_mmvq(int t, const void* w, const void* x_q8_1, float* y, int n_in, int n
     check("iq_mmvq");
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 namespace {
 template <int TY>
 __device__ __forceinline__ void dq_one_f16_r9700(const void* __restrict__ vx, int64_t ibs, __half* __restrict__ y,
@@ -6541,7 +6541,7 @@ bool launch_dequant_gu_f16_r9700(int t, const void* gate, const void* up, int64_
 
 void iq_dequant_f16(int t, const void* src, int64_t n, uint16_t* dst, void* stream, const float* scale) {
     if (n % 256 != 0 || !is_iq(t)) { std::fprintf(stderr, "iq_dequant_f16: bad arguments\n"); std::exit(1); }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool r97_dq = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_DEQUANT", true);
     if (scale == nullptr && r97_dq && strata::core::r9700_pf_active() &&
         launch_dequant_flat_f16_r9700(t, src, n / 256, (__half*) dst, (cudaStream_t) stream)) {
@@ -6590,7 +6590,7 @@ void iq_dequant_gu_f16(int t, const void* gate, const void* up, int64_t n_ff, in
     // checked like the other entry points: an unknown type used to leave `dst` unwritten, a wrong prompt and no error
     if (n_embd % 256 != 0 || !is_iq(t)) { std::fprintf(stderr, "iq_dequant_gu_f16: type %d / %lld\n", t, (long long) n_embd); std::exit(1); }
     const int64_t per_row = n_embd / 256;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool r97_dq = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_DEQUANT", true);
     if (tail == nullptr && r97_dq && strata::core::r9700_pf_active() &&
         launch_dequant_gu_f16_r9700(t, gate, up, per_row, n_ff * per_row, (__half*) dst, (cudaStream_t) stream)) {
@@ -6755,7 +6755,7 @@ size_t native_expert_scratch_bytes(int64_t cap, int64_t n_ff) {
 #else
 #define STRATA_EXP_LAYOUTS 0
 #endif
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
 constexpr int kExpModeDefault = 7;
 constexpr int kExpFallback = 2;   // modes 5-8 on a format without an LDS kernel: R2
 constexpr bool kExpLds16 = false; // IQ2_XXS gate/up: R2 as measured on gfx906
@@ -6777,7 +6777,7 @@ __device__ __forceinline__ float row_dot64(const uint8_t* row, const block_q8_1*
         const int kbx = k / F::ipb, iqs = F::step * (k % F::ipb);
         s += F::dot(row, x + kbx * (F::qk / 32), kbx, iqs);
     }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma unroll
     for (int o = 32; o > 0; o >>= 1) s += __shfl_xor(s, o, 64);
 #else
@@ -7287,7 +7287,7 @@ __global__ void __launch_bounds__(NT) native_down_lds_kernel(const unsigned long
     constexpr bool kDownSplit = kSplit<TD> || (TD == 7);
     constexpr bool kCanSub8 = kDownSplit && (TD != 8);
     constexpr bool kCanSub16 = kSplit<TD> && (TD != 40 && TD != 42 && TD != 20);
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     constexpr bool kSub16Prefetch = true;    // measured on gfx1031
 #else
     constexpr bool kSub16Prefetch = false;   // not measured on NVIDIA, where it adds registers (sm_86: 73 -> 82 to 78 -> 97)
@@ -7305,7 +7305,7 @@ __global__ void __launch_bounds__(NT) native_down_lds_kernel(const unsigned long
     if constexpr (SKIP_HOT) { if (cold_idx == nullptr && e1 - e0 > 8) continue; }
     const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     const float sd = (TD == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 2) : 1.0f;
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 1210
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH == 1210
     // The sub8 pass reads two consecutive sets of 16 rows; the warp pass reads one.
     auto hint = [&](int p) {
         if constexpr (TD == 20 || TD == 42) {
@@ -7359,7 +7359,7 @@ __global__ void __launch_bounds__(NT) native_down_lds_kernel(const unsigned long
             const int sub_row = (tid >> 3);   // 0..31 within block
             const int slane = tid & 7;        // 0..7 within sub-warp
             for (int p = 0; p < 2; ++p) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 1210
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH == 1210
                 if (c0 == e0 && p == 0) { hint(2); hint(3); }
 #endif
                 const int r = blockIdx.x * LDS_RB + p * 32 + sub_row;
@@ -7598,7 +7598,7 @@ __global__ void __launch_bounds__(NT) native_down_lds_kernel(const unsigned long
             continue;
         }
         for (int p = 0; p < LDS_RB / (2 * kWarps); ++p) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 1210
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH == 1210
             if (c0 == e0) hint(p + 1);
 #endif
             const int r0 = blockIdx.x * LDS_RB + p * (2 * kWarps) + warp, r1 = r0 + kWarps;
@@ -7666,7 +7666,7 @@ __global__ void __launch_bounds__(NT) native_down_lds_kernel(const unsigned long
 bool gu_nt512() {
     static const int env = [] { const char* v = std::getenv("STRATA_GU_NT512"); return v == nullptr || v[0] == '\0' ? -1 : (v[0] != '0' ? 1 : 0); }();
     if (env >= 0) return env == 1;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (strata::core::kqp_amd_dec()) return false;
 #endif
     static int per_dev[64];   // 0 unknown, 1 off, 2 on
@@ -7682,7 +7682,7 @@ bool gu_nt512() {
 }
 
 [[maybe_unused]] static bool kqp_sm120_dev() {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     static std::atomic<int> per_dev[64]{};   // 0 unknown, 1 no, 2 yes
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { (void) cudaGetLastError(); return false; }
@@ -7701,7 +7701,7 @@ bool gu_nt512() {
 }
 
 __device__ __forceinline__ float rdna23_swiglu_prod(float gg, float uu) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma clang fp contract(off)
     return (gg / (1.0f + __expf(-gg))) * uu;
 #else
@@ -7709,7 +7709,7 @@ __device__ __forceinline__ float rdna23_swiglu_prod(float gg, float uu) {
 #endif
 }
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 // R9700 (gfx1201) low-VGPR (<=48 VGPRs vs 181 in stock!), single-weight-read IQ3_S down kernel for n_ff=512.
 // Exact 16-lane sub-warp reduction (t16 = tid & 15, kbx = t16 >> 3, iqs = 2*(t16 & 7)): 0.000000 ULP bit-identical
 // to native_down_lds_kernel<21> use_sub16, with LNT=16 (9.2 KB + 4 KB sgrid = 13.3 KB LDS -> 4 CTAs/CU = 32 waves/CU!)
@@ -7759,7 +7759,7 @@ __global__ void __launch_bounds__(256, 4) native_down_iq3s_r97_kernel(
 #pragma unroll 1
             for (int j = 0; j < cn; ++j) {
                 float v = Split<21>::apply(rw, sh + j * HB + kbx * 8, iqs);
-                #if defined(__HIP_DEVICE_COMPILE__)
+                #if defined(STRATA_PASS_DEVICE_HIP)
                 asm volatile("" : "+v"(v));
 #endif
 #pragma unroll
@@ -7864,7 +7864,7 @@ __global__ void __launch_bounds__(256, 2) native_gu_iq3_r97_kernel(
             }
             auto finish_one = [&](float lo, float hi, int j) {
                 float v = __fadd_rn(lo, hi);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
                 asm volatile("" : "+v"(v));
 #endif
 #pragma unroll
@@ -7970,7 +7970,7 @@ __global__ void __launch_bounds__(256, (TD != 22) ? 4 : 2) native_down_iq_r97_ke
                 const auto rw = Split<TD>::template load<true>(w, kbx, iqs, sgrid);
                 if (cn == 1) {
                     float v = Split<TD>::apply(rw, sh + kbx * 8, iqs);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
                     asm volatile("" : "+v"(v));
 #endif
 #pragma unroll
@@ -7982,7 +7982,7 @@ __global__ void __launch_bounds__(256, (TD != 22) ? 4 : 2) native_down_iq_r97_ke
                 } else if (cn == 2) {
                     float v0 = Split<TD>::apply(rw, sh + 0 * HB + kbx * 8, iqs);
                     float v1 = Split<TD>::apply(rw, sh + 1 * HB + kbx * 8, iqs);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
                     asm volatile("" : "+v"(v0), "+v"(v1));
 #endif
 #pragma unroll
@@ -8003,7 +8003,7 @@ __global__ void __launch_bounds__(256, (TD != 22) ? 4 : 2) native_down_iq_r97_ke
 #pragma unroll 1
                     for (int j = 0; j < cn; ++j) {
                         float v = Split<TD>::apply(rw, sh + j * HB + kbx * 8, iqs);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
                         asm volatile("" : "+v"(v));
 #endif
 #pragma unroll
@@ -8039,7 +8039,7 @@ __global__ void __launch_bounds__(256, (TD != 22) ? 4 : 2) native_down_iq_r97_ke
 #pragma unroll 1
                     for (int j = 0; j < cn; ++j) {
                         float v = Split<TD>::apply(rw, hq + (size_t) (c0 + j) * HB + kbx * 8, iqs);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
                         asm volatile("" : "+v"(v));
 #endif
 #pragma unroll
@@ -8136,7 +8136,7 @@ __global__ void __launch_bounds__(256, (TG == 22) ? 2 : 3) native_gu_iq_compact_
                         hi0 += Split<TG>::apply(rw_hi, sx + kbx_hi * 8, iqs_hi);
                     }
                     float v = __fadd_rn(lo0, hi0);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
                     asm volatile("" : "+v"(v));
 #endif
 #pragma unroll
@@ -8165,7 +8165,7 @@ __global__ void __launch_bounds__(256, (TG == 22) ? 2 : 3) native_gu_iq_compact_
                         hi1 += Split<TG>::apply(rw_hi, sx + 1 * XB + kbx_hi * 8, iqs_hi);
                     }
                     float v0 = __fadd_rn(lo0, hi0), v1 = __fadd_rn(lo1, hi1);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
                     asm volatile("" : "+v"(v0), "+v"(v1));
 #endif
 #pragma unroll
@@ -8209,7 +8209,7 @@ __global__ void __launch_bounds__(256, (TG == 22) ? 2 : 3) native_gu_iq_compact_
                     }
                     auto finish_one = [&](float lo, float hi, int j) {
                         float v = __fadd_rn(lo, hi);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
                         asm volatile("" : "+v"(v));
 #endif
 #pragma unroll
@@ -8269,7 +8269,7 @@ __global__ void __launch_bounds__(256, (TG == 22) ? 2 : 3) native_gu_iq_compact_
                             const block_q8_1* xj = xq + (size_t) u.big.s_tok[j] * XB;
                             float v = __fadd_rn(Split<TG>::apply(rw_lo, xj + xoff_lo, iqs_lo),
                                                 Split<TG>::apply(rw_hi, xj + xoff_hi, iqs_hi));
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
                             asm volatile("" : "+v"(v));
 #endif
 #pragma unroll
@@ -8401,7 +8401,7 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
     };
     const int kitems = nb * F::ipb;
     const bool use_sub16 = NT == 256 && kSplit<TG> && (kitems == 80 || (NV64_SUB16 && (TG == 40 || kSub64Gu<TG>) && kitems == 64) || (SUB16_64 && (kitems == 64 || kitems == 128)));
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 1210
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH == 1210
     // The sub16 pass pairs 16 gate rows with the corresponding 16 up rows.
     auto hint = [&](int p) {
         if constexpr (TG == 16 || TG == 18 || TG == 21 || TG == 22 || TG == 23) {
@@ -8456,7 +8456,7 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
             const int sub = tid >> 4;
             const int t16 = tid & 15;
             for (int p = 0; p < 2; ++p) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 1210
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH == 1210
                 if (c0 == e0 && p == 0) { hint(1); hint(3); }
 #endif
                 const int i0 = p * 16 + sub;
@@ -8516,7 +8516,7 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
             }
         } else {
             for (int p = 0; p < kPasses; ++p) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 1210
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH == 1210
                 if (c0 == e0) hint(p + 1);
 #endif
                 const int i0 = p * (2 * kWarps) + warp, i1 = i0 + kWarps;
@@ -8587,7 +8587,7 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
             if constexpr (SUB16_64) {
                 xi = rdna23_swiglu_prod(gg, uu);
             } else {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
                 xi = (gg / (1.0f + __expf(-gg))) * uu;
 #else
                 xi = __fmul_rn(gg / (1.0f + __expf(-gg)), uu);
@@ -8612,7 +8612,7 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
 //   - gfx1100 RX 7900 XT IQ2_XS: gen128 94.4 -> 96.9 tps (+2.6% decode, 128/128 bit-identical).
 // STRATA_GFX1151_EXP8=0 (or STRATA_GFX11_EXP8=0 / STRATA_GFX11_DEFAULTS=0 on discrete gfx11) keeps the old layout.
 bool gfx1151_exp8(int dev) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     return strata::kernels::hip_unsloth::hip_exp8_auto_enabled(dev);
 #else
     (void) dev;
@@ -8624,7 +8624,7 @@ int exp_mode() {
     static const int m = [] { const char* v = std::getenv("STRATA_EXP_MODE"); return v ? std::atoi(v) : -1; }();
     if (g_exp_mode >= 0) return g_exp_mode;
     if (m >= 0) return m;
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     return kExpModeDefault;
 #else
     // Mode 8 keeps the grid and the group's activations in shared memory with SwiGLU + q8_1 fused.  Volta can opt in;
@@ -8664,7 +8664,7 @@ int exp_mode() {
 }
 #endif
 int g_exp_phase = 0;   // the bench: 0 all, 1 gate/up + swiglu + quantize only, 2 down only, 3 gate/up only
-#if STRATA_EXP_LAYOUTS && !defined(__HIPCC__)
+#if STRATA_EXP_LAYOUTS && !defined(STRATA_COMPILER_HIP)
 // The down projection's mode on Turing's default: mode 4 is slower than the CUDA layout once groups have 3+ entries
 // (12 x 3: 36.5 -> 40.8 us, 16 x 4: 56.9 -> 68.9) - windows of 4+ tokens (cap_groups > 30) keep mode 0 there.
 int sm75_down_em(int em0, int64_t cap_groups) {
@@ -8701,7 +8701,7 @@ int i8_switch_raw() {
 int i8_switch_state() { return strata::kernels::i8_switch_effective(i8_switch_raw(), g_i8_mmq_free.load(std::memory_order_relaxed)); }
 // the current device's gcnArchName, read once per device (a HIP card; "" on a CUDA card)
 const char* i8_device_gcn() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static std::mutex mu;
     static char names[16][64];
     static bool done[16];
@@ -8726,7 +8726,7 @@ struct I8Volta {
     bool pascal_grid = false;
 };
 I8Volta i8_volta() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return {};
 #else
     static const bool volta = strata::kernels::i8_volta_rule_on(strata::kernels::i8_switch_parse(std::getenv("STRATA_I8_SM70")));
@@ -8763,7 +8763,7 @@ NativeExpertI8Launch native_expert_i8_last_launch() noexcept {
 }
 
 int native_expert_i8_probe_launch(size_t bytes) noexcept {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     return i8_smem_launches(bytes) ? 1 : 0;
 #else
     (void) bytes;
@@ -8784,7 +8784,7 @@ void native_expert_i8_set_mmq_free() noexcept { g_i8_mmq_free.store(true, std::m
 // card and a HIP card: false (no size limit).
 bool native_expert_i8_floor_gated() noexcept {
     if (i8_switch_raw() != -1 || !g_i8_mmq_free.load(std::memory_order_relaxed)) return false;   // before any device query
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     int dev = 0, major = 0, minor = 0;
     if (cudaGetDevice(&dev) != cudaSuccess) return false;
     cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev);
@@ -8801,7 +8801,7 @@ int native_expert_i8_few_rows_limit() noexcept {
     static const char* const text = std::getenv("STRATA_I8_FEWROWS");
     if (i8_switch_state() == 0) return 0;
     int major = 0, minor = 0;
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     int dev = 0;
     if (cudaGetDevice(&dev) == cudaSuccess) {
         cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev);
@@ -8818,7 +8818,7 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
 
 bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
 #ifdef STRATA_Q4_OPT   // qwen4-opt: Q4_K (type 12) as the down type, needs a whole number of 256-value super-blocks like Q5_K / Q6_K, and STRATA_Q4_OPT != 0
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool explicit_q4_opt = std::getenv("STRATA_Q4_OPT") != nullptr;
     // (q4_opt_lossy: q4_opt_enabled() but not under STRATA_HALO_Q4_EXACT=1 on the Strix Halo)
     const bool q4_d12_ok = strata::core::q4_opt_lossy() && (!strata::core::rdna23_exact() || explicit_q4_opt);
@@ -8886,7 +8886,7 @@ void native_expert_i8(const NativeExpertLayout& L, const unsigned long long* grp
     if (tm <= 0) tm = (avg >= 96 && b_ok) ? 8 : (int) std::max<int64_t>(2, std::min<int64_t>(4, (avg + 8) / 16));
     const I8Volta vo = i8_volta();
     // tile 5: the Volta tensor-core form (i8h_volta.cuh; bit-identical output), on a compute capability 7.0 card for the formats it covers
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     const bool h_ok = false;   // (i8h_volta.cuh is CUDA only: i8_volta() is off on HIP)
 #else
     const bool h_ok = vo.on && i8h_type(L.gu_type) && i8h_type(L.d_type) && L.n_ff % 32 == 0 && L.n_embd % 64 == 0;
@@ -8988,7 +8988,7 @@ bool native_expert_expdec_takes(const NativeExpertLayout& L, bool& gu, bool& dow
     return gu || down;
 }
 
-#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(STRATA_COMPILER_HIP)
 static bool sh9_dev_cc_ok() {
     static std::atomic<int> per_dev[64]{};
     int dev = 0;
@@ -9062,7 +9062,7 @@ static bool kqp_sh9_active() {
 #endif
 
 bool native_expert_sh9_enabled() {
-#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(STRATA_COMPILER_HIP)
     if (!sh9_dev_cc_ok()) return false;   // kernel bodies are guarded for __CUDA_ARCH__ >= 750 (Pascal/Volta safe)
     const int env_tri = native_expert_sh9_env_tri();
     if (env_tri >= 0) return env_tri != 0;
@@ -9073,7 +9073,7 @@ bool native_expert_sh9_enabled() {
 }
 
 bool native_expert_sh9_supported(int gu_type, int d_type, int64_t n_embd, int64_t n_ff) {
-#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(STRATA_COMPILER_HIP)
     if (!sh9_dev_cc_ok()) return false;   // kernel bodies are guarded for __CUDA_ARCH__ >= 750 (Pascal/Volta safe)
     const bool kqp_en = kqp_sh9_active();
     const bool iq_en = iq3_sh9_env();
@@ -9099,7 +9099,7 @@ bool native_expert_grouped_sh9(const NativeExpertLayout& L, const unsigned long 
                                int64_t cap_groups, int64_t cap_entries, const void* x_q8_1, void* scratch, float* out,
                                const void* sh_gate, const void* sh_up, const void* sh_down, void* sh_hq, float* sh_out,
                                int sh_ntok, void* stream) {
-#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(STRATA_COMPILER_HIP)
     const int max_sh_ntok = kqp_sh9_active() ? 16 : 8;
     if (!native_expert_sh9_supported(L.gu_type, L.d_type, L.n_embd, L.n_ff) || L.had_block != 0 || L.tail_off != 0 ||
         nib_layout(L) || cap_groups <= 0 || cap_entries <= 0 || sh_ntok < 1 || sh_ntok > max_sh_ntok ||
@@ -9162,16 +9162,16 @@ bool native_expert_grouped_sh9(const NativeExpertLayout& L, const unsigned long 
 #endif
 }
 
-#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
 #include "moe_tc_kq_w64.cuh"
 #endif
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 // ============================================================================
 // gfx1201 Wave32 16x16x16 INT8 WMMA Grouped IQ3_S MoE (up to 16 tokens/expert in ONE weight pass!)
 // Eliminates LDS_NT=4 2x-4x repeated weight reads on hot experts and replaces scalar dp4a with WMMA.
 // ============================================================================
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
 #define R97_MOE_HAS_WMMA 1
 using r97_moe_i8x8_t  = int __attribute__((ext_vector_type(2)));
 using r97_moe_i32x8_t = int __attribute__((ext_vector_type(8)));
@@ -9501,7 +9501,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
             return;
         }
     }
-#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
     // Spec K7-2 + KQP multiplicity-bucketed MoE scheduler (T=8..64, all 7 GSQ-RCO/K-quant formats).
     bool w64_tc_gu_done = false;
     bool w64_tc_hot_gu = false;
@@ -9569,7 +9569,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
     static const bool v2k = [] {
         const char* v = std::getenv("STRATA_EXPERT_V2K");
         if (v != nullptr && v[0] != '\0') return v[0] == '1';
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
         int dev = 0;
         cudaDeviceProp p;
         const bool ok = cudaGetDevice(&dev) == cudaSuccess && cudaGetDeviceProperties(&p, dev) == cudaSuccess;
@@ -9627,13 +9627,13 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
     const int gu_rows = gu_sub16_rows ? 16 : GU_ROWS;
     const dim3 ggu((unsigned) ((2 * L.n_ff + gu_rows - 1) / gu_rows), (unsigned) gy);
 #if STRATA_EXP_LAYOUTS
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     const int em0 = exp_mode();
 #else
     // CUDA: the AMD layouts launch a block row per possible group, so a call that strides (a verify window's PCIe
     // call, grid_groups 1..cap) keeps the CUDA layout: V100, 0 groups 11.3 vs 6.5 us, 1 group of 2 29.6 vs 21.3
     const int em0 = (grid_groups > 0 && grid_groups < cap_groups) ? 0 : exp_mode();
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
     // Opt-in IQ3_S / IQ3_XXS / IQ2_S / IQ4_XS NT=512 GU + sub8_512 Down for routed-only (non-sh9) layers (STRATA_IQ3_SH9=1).
     if (!v1 && !nib_layout(L) && L.had_block == 0 && L.tail_off == 0 && em0 == 8 && g_exp_phase == 0 &&
         L.n_embd == 2048 && L.n_ff == 512 && iq3_sh9_env() && iq3_sh9_nt512_ok(true) && sh9_dev_cc_ok() &&
@@ -9705,7 +9705,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
                                                                 || L.gu_type == 14
 #endif
                                                                 );   // K-quant / Q8_0 gate-up of Qwen4's width: 16 warps a block (STRATA_GU_NT512=1)
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
         if (w64_tc_hot_gu) {
             const int cold_y_cap = w64_kqp_bucketed ? 128 : 96;
             const dim3 gl_cold((unsigned) (L.n_ff / 32), (unsigned) (w64_cold_idx ? (cap_groups < cold_y_cap ? cap_groups : cold_y_cap) : cap_groups));
@@ -9744,7 +9744,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
                    (L.gu_type == 10 || L.gu_type == 11 || L.gu_type == 12 || L.gu_type == 13 || L.gu_type == 23 || L.gu_type == 42)) {
         // KQP AMD bit-exact 2-3 CTA/CU LNT=8 dual-row 16-lane sub-warp GU + 0-ULP INT8 WMMA for hot buckets (cnt >= min_cnt).
         const size_t sh8 = (size_t) 8 * (size_t) (L.n_embd / 32) * sizeof(block_q8_1);
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
         const int raw_min = strata::core::kqp_amd_wmma_moe_min();
         const int wmma_min = raw_min <= 1 ? 1 : raw_min == 2 ? 2 : raw_min == 3 ? 3 : raw_min <= 4 ? 4 : raw_min <= 6 ? 6 : 8;
         const bool use_wmma_gu = strata::core::kqp_amd_wmma_moe() && L.had_block == 0 && L.tail_off == 0 &&
@@ -9795,28 +9795,28 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
         const size_t sh8 = (size_t) 8 * (size_t) (L.n_embd / 32) * sizeof(block_q8_1);
         switch (L.gu_type) {
             case 16:
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
                 if (strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_MOE_GU_R97", true) && L.n_embd == 2048 && L.tail_off == 0) {
                     native_gu_iq3_r97_kernel<16, 1, 99999, 8><<<gl, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
                 } else
 #endif
                 native_gu_fused_kernel<16, 256, false, false, true, 8><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
             case 17:
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
                 if (strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_MOE_GU_R97", true) && L.n_embd == 2048 && L.tail_off == 0) {
                     native_gu_iq3_r97_kernel<17, 1, 99999, 8><<<gl, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
                 } else
 #endif
                 native_gu_fused_kernel<17, 256, false, false, true, 8><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
             case 18:
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
                 if (strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_MOE_GU_R97", true) && L.n_embd == 2048 && L.tail_off == 0) {
                     native_gu_iq3_r97_kernel<18, 1, 99999, 8><<<gl, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
                 } else
 #endif
                 native_gu_fused_kernel<18, 256, false, false, true, 8><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
             case 21:
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
                 if (((strata::core::r9700_q4_moe_wmma() && cap_entries >= strata::core::r9700_q4_moe_wmma_min_e()) ||
                      (strata::core::r9700_q4_active() && !strata::core::r9700_q4_exact() &&
                       strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_MOE_WMMA_T64", true) && cap_entries >= 320)) &&
@@ -9851,7 +9851,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
             case 19: STRATA_GU_FUSED_PDL(19); break;   // (gate/up type 19 is fused only since owner/gpu-rtxpro6000: its own launch, not the <22> default)
             case 20: native_gu_fused_kernel<20, 256, false, false, true><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
             case 21:
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
                 if (((strata::core::r9700_q4_moe_wmma() && cap_entries >= strata::core::r9700_q4_moe_wmma_min_e()) ||
                      (strata::core::r9700_q4_active() && !strata::core::r9700_q4_exact() &&
                       strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_MOE_WMMA_T64", true) && cap_entries >= 320)) &&
@@ -9867,7 +9867,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
             default: native_gu_fused_kernel<22, 256, false, false, true><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
         }
         } else {
-#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_HIP)
         // iq_sub64_on: the IQ gate/up types' 64-call rows (n_embd 2048) as 16-lane row pairs (NV64_SUB16)
         const bool sub64 = iq_sub64_gu(L);
 #define STRATA_GU_FUSED_IQ(T) \
@@ -9899,7 +9899,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
             case 23: STRATA_GU_FUSED_PDL(23); break;
             case 29: STRATA_GU_FUSED_IQ(29); break;
             case 40: {
-#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_HIP)
                 static const bool sub16 = [] { const char* v = std::getenv("STRATA_NVFP4_GU_SUB16"); return !v || v[0] != '0'; }();
                 if (sub16 && L.n_embd == 2048 && L.n_ff == 512)
                     launch_pdl(native_gu_fused_kernel<40, 256, false, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_tok, X, L, hq, (const int32_t*) nullptr);
@@ -9996,7 +9996,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
     check("native_expert_grouped/gu");
     if (g_exp_phase == 3) return;   // the bench: gate/up only
     const long long nh = (long long) cap_entries * L.n_ff;
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     // gfx906: the separate SwiGLU and q8_1 passes stay the default (the A/B baseline); the RDNA one-pass
     // kernel (bitwise the same) with STRATA_HIP_SWIGLU_FUSED=1
     static const bool sw_fused = env_on("STRATA_HIP_SWIGLU_FUSED");
@@ -10053,7 +10053,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
 #define STRATA_DOWN_LDS_PDL(T) launch_pdl(native_down_lds_kernel<T>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr)
 #define STRATA_DOWN_LDS_PDL_H(T) launch_pdl(native_down_lds_kernel<T, 256, false, false, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr)
 #define STRATA_DOWN_LDS_PDL_512(T) launch_pdl(native_down_lds_kernel<T, 512>, gl, dim3(512), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr)
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
         if (w64_tc_hot_dn) {
             const int cold_y_cap = w64_kqp_bucketed ? 128 : 96;
             const dim3 gl_cold((unsigned) ((L.n_embd + LDS_RB - 1) / LDS_RB),
@@ -10093,7 +10093,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
 #endif
                 default: break;
             }
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
         } else if (iq3_sh9_env() && iq3_sh9_nt512_ok(true) && sh9_dev_cc_ok() && L.n_embd == 2048 && L.n_ff == 512 &&
                    cap_groups > 8 && moe_sh9_iq_type_ok(L.d_type)) {
             switch (L.d_type) {
@@ -10107,7 +10107,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
         } else {
         const int halo_sub512 = (strata::core::halo_q4_fast() || strata::core::r9700_q4_active() || strata::core::kqp_amd_dec()) ? 1 : 0;
         const bool kqp_sub8 = strata::core::kqp_amd_dec() && L.n_ff == 512;
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
         const int raw_min_d = strata::core::kqp_amd_wmma_moe_min();
         const int wmma_min_d = raw_min_d <= 1 ? 1 : raw_min_d == 2 ? 2 : raw_min_d == 3 ? 3 : raw_min_d <= 4 ? 4 : raw_min_d <= 6 ? 6 : 8;
         const bool use_wmma_dn = strata::core::kqp_amd_wmma_moe() && L.n_ff == 512 && L.had_block == 0 && L.tail_off == 0 &&
@@ -10149,7 +10149,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
         } else {
 #endif
 #define STRATA_DOWN_LDS_PDL_S8(T) launch_pdl(native_down_lds_kernel<T, 256, false, false, false, LDS_NT, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr)
-#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_HIP)
         // iq_sub64_on: the IQ down types' 16-call rows (FF 512) as 8-lane rows (NV16_SUB8; the same 64-row blocks)
         const bool sub64 = iq_sub64_d(L);
 #define STRATA_DOWN_LDS_IQ(T) \
@@ -10172,7 +10172,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
             case 18: STRATA_DOWN_LDS_IQ(18); break;
             case 20: STRATA_DOWN_LDS_PDL(20); break;
             case 21: {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
                 if (((strata::core::r9700_q4_moe_wmma() && cap_entries >= strata::core::r9700_q4_moe_wmma_min_e()) ||
                      (strata::core::r9700_q4_active() && !strata::core::r9700_q4_exact() &&
                       strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_MOE_WMMA_T64", true) && cap_entries >= 320)) &&
@@ -10204,7 +10204,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
             case 22: STRATA_DOWN_LDS_IQ(22); break;
             case 23: if (kqp_sub8) STRATA_DOWN_LDS_PDL_S8(23); else STRATA_DOWN_LDS_PDL(23); break;
             case 40: {
-#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_HIP)
                 static const bool sub8 = [] { const char* v = std::getenv("STRATA_NVFP4_DOWN_SUB8"); return !v || v[0] != '0'; }();
                 if (sub8 && L.n_ff == 512)
                     launch_pdl(native_down_lds_kernel<40, 256, false, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr);
@@ -10217,7 +10217,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
         }
 #undef STRATA_DOWN_LDS_IQ
 #undef STRATA_DOWN_LDS_PDL_S8
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
         }
 #endif
         }
@@ -10257,7 +10257,7 @@ bool native_expert_grouped_atomic_r97(const NativeExpertLayout& L, const unsigne
                                       const int32_t* ent_dst, const int32_t* ent_tok, const float* ent_w,
                                       int64_t cap_groups, int64_t cap_entries, const void* x_q8_1,
                                       void* scratch, float* bo_out, void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (!strata::core::r9700_q4_active() || strata::core::r9700_q4_exact()) return false;
     if (L.had_block != 0 || L.tail_off != 0 || L.n_embd != 2048 || L.n_ff != 512) return false;
     if (L.d_type != 21 && L.d_type != 18 && L.d_type != 22) return false;
@@ -10487,7 +10487,7 @@ int hash_slots(const LayerVram& L, const unsigned long long* slot_ptrs, int64_t 
 // ---- Volta prompt experts (STRATA_PF_WMMA): a group's experts as one launch of FP16 tensor-core tiles, the weights
 // dequantized into shared memory by dq_dispatch (the FP16 path's own formulas), the activations FP16, FP32 sums.
 // Replaces MMQ's dp4a products on sm_70, and the FP16 path's dequantize-to-global + one cuBLAS call per expert.
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #include <mma.h>
 namespace strata::kernels {
 namespace {
@@ -10502,7 +10502,7 @@ __global__ void __launch_bounds__(WG_THREADS) gemm_iq_f16_grouped_kernel(int ty,
                                                                          const __half* __restrict__ X, int ldx,
                                                                          const int32_t* __restrict__ bounds, int ch_per_e,
                                                                          float* __restrict__ Y, int ldy) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700   // the sm_60 pass of a multi-arch build has no nvcuda::wmma (the host never launches these there)
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700   // the sm_60 pass of a multi-arch build has no nvcuda::wmma (the host never launches these there)
     using namespace nvcuda;
     constexpr int LDW = WK + 8, LDX = WG_XK + 8;
     extern __shared__ __align__(16) unsigned char wg_smem[];
@@ -10717,7 +10717,7 @@ __global__ void __launch_bounds__(W2_NT, 2) gemm_iq_f16_w2_kernel(const uint8_t*
                                                                   int K, const __half* __restrict__ X, int ldx,
                                                                   const int32_t* __restrict__ bounds, int ch_per_e,
                                                                   float* __restrict__ Y, int ldy) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700   // the sm_60 pass of a multi-arch build has no nvcuda::wmma (the host never launches these there)
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700   // the sm_60 pass of a multi-arch build has no nvcuda::wmma (the host never launches these there)
     using namespace nvcuda;
     using tr = w2_traits<TY>;
     constexpr int NL = w2_nl<TY>(), NSUB = tr::raw_k / W2_KT;

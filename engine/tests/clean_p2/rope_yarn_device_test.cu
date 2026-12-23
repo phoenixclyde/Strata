@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #include <hip/hip_runtime.h>
 #define cudaMalloc hipMalloc
 #define cudaMemcpy hipMemcpy

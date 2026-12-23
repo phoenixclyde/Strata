@@ -405,7 +405,7 @@ int main() {
     {   // for the log: what the device reports (the call's own limit is one of its own to find: i8_smem_limit)
         int dev = 0, a = 0, b = 0, mj = 0, mn = 0;
         cudaGetDevice(&dev);
-#if defined(__HIPCC__) || defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_BUILD_HIP)
         cudaDeviceGetAttribute(&a, hipDeviceAttributeMaxSharedMemoryPerBlock, dev);
 #else
         cudaDeviceGetAttribute(&a, cudaDevAttrMaxSharedMemoryPerBlock, dev);

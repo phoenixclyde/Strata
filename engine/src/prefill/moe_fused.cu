@@ -68,7 +68,7 @@ __host__ __device__ __forceinline__ int perm32(int k) { return 8 * (k & 3) + 4 *
 // where value k of a 32-value half-block is stored: perm32 for the CUDA kernel; on HIP the gfx11 WMMA kernel's order
 // (value 4b + t of a 16-value word at 4t + b: see expert_w11_kernel)
 __host__ __device__ __forceinline__ int act_pos(int k) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return (k & 16) | ((k & 3) << 2) | ((k >> 2) & 3);
 #else
     return perm32(k);
@@ -207,7 +207,7 @@ __global__ void place_kernel(const int32_t* __restrict__ ids, int64_t n, int k, 
 }
 
 // ---- the expert products
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
 __device__ __forceinline__ void cp16(void* dst, const void* src) {
     asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n" ::"r"((unsigned) __cvta_generic_to_shared(dst)),
                  "l"(src));
@@ -224,7 +224,7 @@ __device__ __forceinline__ void mma_s8(int (&d)[4], const uint32_t (&a)[4], uint
         : "=r"(d[0]), "=r"(d[1]), "=r"(d[2]), "=r"(d[3])
         : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b0), "r"(b1), "r"(0));
 }
-#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 750
+#elif defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 750
 // Turing (STRATA_PF_FUSED_SM75): no cp.async - the stages are filled by plain copies (the same bytes; the barriers
 // around them stay) - and no m16n8k32 with s8 operands: it is four m8n8k16, rows g / g + 8 by k 0-15 / 16-31 (the
 // m16n8k32 fragments: a[0] / a[1] rows g / g + 8 at k 4 tig.., a[2] / a[3] the same at k 16 + 4 tig.., b0 / b1 the
@@ -256,7 +256,7 @@ template <bool GU>
 __global__ void __launch_bounds__(THREADS, 1)
 expert_kernel(const Batch b, const Tables tb, const uint8_t* __restrict__ act, const int32_t* __restrict__ src,
               uint8_t* __restrict__ out, float* __restrict__ dm) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 750
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 750
     constexpr int NKB = GU ? SC_GU : SC_D;            // 64-weight blocks along K
     constexpr int NFB = (GU ? GU_ROWS : D_ROWS) / WROWS;   // weight-row blocks per tile
     static_assert(GU_ROWS % WROWS == 0 && D_ROWS % WROWS == 0, "the Strata Q2 expert kernel: weight rows are whole work items of 256");
@@ -412,7 +412,7 @@ expert_kernel(const Batch b, const Tables tb, const uint8_t* __restrict__ act, c
 #endif
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 // ---- Aurora (S23): the same products on gfx11 (RDNA3 / RDNA3.5) matrix cores, v_wmma_i32_16x16x16_iu8 (wave32).
 // Fragments (gfx11): A lane l holds the 16 k of row l % 16 (lanes 16..31 repeat lanes 0..15), B lane l the 16 k of
 // column l % 16, C/D lane l holds D[2i + l / 16][l % 16], i = 0..7.  A = 16 weight rows, B = 16 tile rows (tokens):
@@ -632,7 +632,7 @@ struct DevInfo {
 std::mutex g_mu;
 DevInfo g_dev[32];
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 // Resident blocks per multiprocessor for the gfx11 WMMA prompt-expert kernels' persistent grids.  HIP counts a gfx11
 // WGP (two CUs, which these kernels use as one in the default WGP mode) as one multiprocessor, and the occupancy query
 // answers 1 block for these kernels where 2 run side by side - so the grid was half the GPU's room.  gfx1151 (20
@@ -653,11 +653,11 @@ const DevInfo& dev_info() {
     DevInfo& d = g_dev[dev & 31];
     if (d.done) return d;
     d.done = true;
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     // gfx906 reports compute capability 9.0 through HIP, but the mma.sync bodies above are CUDA sm_80+ only and
     // empty in a hipcc build: never available here (the prompt path keeps its own expert GEMMs)
     return d;
-#elif defined(__HIPCC__)
+#elif defined(STRATA_COMPILER_HIP)
     {   // gfx11 (RDNA3 / RDNA3.5) with this build's code for it: the WMMA kernels
         cudaDeviceProp prop;
         cudaDeviceGetAttribute(&d.sms, cudaDevAttrMultiProcessorCount, dev);
@@ -712,7 +712,7 @@ bool available() { return dev_info().cc >= 75; }
 bool enabled() {
     static const bool env = [] {
         const char* v = std::getenv("STRATA_PF_FUSED");
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         return v != nullptr && v[0] == '1';   // Aurora: the gfx11 WMMA kernels are opt-in (STRATA_PF_FUSED=1)
 #else
         return v == nullptr || v[0] != '0';
@@ -776,7 +776,7 @@ void experts(const Batch& b, int n_expert, int64_t n, const void* scratch, const
     const Tables tb = tables(const_cast<void*>(scratch), n_expert);
     // the most tiles the batch can have: every row in it, plus a partial tile per expert
     const int64_t tiles = (n + kTileRows - 1) / kTileRows + (b.e1 - b.e0);
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     const unsigned g_gu = (unsigned) std::min<int64_t>(tiles * (GU_ROWS / W_ROWS), (int64_t) d.sms * wgp_blocks(d.occ_gu));
     const unsigned g_d = (unsigned) std::min<int64_t>(tiles * (D_ROWS / W_ROWS), (int64_t) d.sms * wgp_blocks(d.occ_d));
     expert_w11_kernel<true><<<g_gu, W_THREADS, 0, s>>>(b, tb, (const uint8_t*) xa, src, (uint8_t*) ha, nullptr);

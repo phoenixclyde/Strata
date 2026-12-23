@@ -24,7 +24,7 @@ bool off(const char* name) {
 }
 
 constexpr bool is_hip_build() {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
     return true;
 #else
     return false;

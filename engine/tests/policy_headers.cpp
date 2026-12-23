@@ -13,6 +13,6 @@ bool allowed(const strata::execution::RuntimePolicy& config,const strata::memory
 #ifdef __HIP__
 __attribute__((device)) int hip_device_headers(){return sizeof(strata::execution::RuntimePolicy);}
 #endif
-#ifdef __CUDACC__
+#ifdef STRATA_COMPILER_CUDA
 __device__ int cuda_device_headers(){return sizeof(strata::execution::RuntimePolicy);}
 #endif

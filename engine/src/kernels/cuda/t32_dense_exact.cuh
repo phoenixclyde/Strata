@@ -11,7 +11,7 @@
 
 namespace {
 
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && \
+#if !defined(STRATA_BUILD_HIP) && \
     !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(SYCL_LANGUAGE_VERSION) && \
     (STRATA_VERIFY_MAX_T > 16)
 
@@ -20,7 +20,7 @@ namespace {
     return mode;
 }
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
 __device__ __forceinline__ float t32_smem_fp16(const uint8_t* p) {
     const uint16_t bits = *reinterpret_cast<const uint16_t*>(p);
     return __half2float(__ushort_as_half(bits));
@@ -67,7 +67,7 @@ q8_0_tc_exact_w32_fast_kernel(const uint8_t* __restrict__ w0, float* y0, int n0,
                               const Q81Block* xq_,
                               int n_in,
                               int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     using namespace t32_dense_exact;
     const int tid = int(threadIdx.x);
     const int warp = tid >> 5;   // 0..15
@@ -345,7 +345,7 @@ q6k_tc_exact_w32_kernel(const uint8_t* __restrict__ weights,
                         int n_in,
                         int n_out,
                         int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     using namespace t32_dense_exact;
     const int tid = int(threadIdx.x);
     const int warp = tid >> 5;   // 0..15

@@ -11,7 +11,7 @@
 // void** overload does not bind `hipMalloc(&uint8_ptr)`; and hipMemset has no CUDA counterpart under that name.
 #pragma once
 
-#if defined(__HIP_PLATFORM_AMD__) || defined(__HIPCC__)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_COMPILER_HIP)
 #include <hip/hip_runtime.h>
 #else
 #include <cuda_runtime.h>

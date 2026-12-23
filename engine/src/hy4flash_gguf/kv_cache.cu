@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <string>
 
-#if defined(__HIP_PLATFORM_AMD__) || defined(STRATA_USE_HIP)
+#if defined(__HIP_PLATFORM_AMD__) || defined(STRATA_BUILD_WAVE32)
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #else

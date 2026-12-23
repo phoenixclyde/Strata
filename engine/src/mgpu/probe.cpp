@@ -98,7 +98,7 @@ void probe_static(int ordinal, DeviceInfo& d, std::vector<std::string>& warn) {
     (void) cudaGetLastError();
     if (cudaDeviceGetAttribute(&v, cudaDevAttrIntegrated, ordinal) == cudaSuccess) d.uma = v != 0;
     (void) cudaGetLastError();
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     std::string arch = prop.gcnArchName;
     arch = arch.substr(0, arch.find(':'));
     d.arch_name = arch;
@@ -384,7 +384,7 @@ void probe_pair(PairCtx& c) {
 
     // the topology rule of #2666 (CUDA; the engine's HIP build compiles it out and so does this): no shared PCIe bridge and no native atomics = unsafe
     bool safe = true;
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
     if (!(fij.atomics && fji.atomics)) {
         const int shared = common_bridges(di.pci_bdf, dj.pci_bdf);
         if (shared == 0) safe = false;
@@ -482,7 +482,7 @@ DeviceSet probe(const ProbeOptions& opt) {
         if (opt.measure) probe_measure(d, opt, warn);
         devs.push_back(std::move(d));
     }
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     const Backend be = Backend::Hip;
 #else
     const Backend be = Backend::Cuda;
@@ -492,7 +492,7 @@ DeviceSet probe(const ProbeOptions& opt) {
     cudaRuntimeGetVersion(&rv);
     cudaDriverGetVersion(&dv);
     (void) cudaGetLastError();
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     set.driver = "HIP runtime " + std::to_string(rv) + ", driver " + std::to_string(dv);
 #else
     set.driver = "CUDA runtime " + fmt_ver(rv) + ", driver " + fmt_ver(dv);

@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <cstring>
 
-#if defined(__CUDACC__) && !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__) && !defined(GGML_USE_HIP)
+#if defined(STRATA_COMPILER_CUDA) && !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_BUILD_HIP)
 #include <cuda_runtime.h>
 #define STRATA_SM120_HD __host__ __device__ __forceinline__
 #define STRATA_SM120_DEV __device__ __forceinline__
@@ -37,7 +37,7 @@ using strata::core::choose_qwen4_sm120_tile;
 /// Covers worst-case Qwen4 INT8 m16n8k32 K=256 sums (127 * 127 * 256 = 4,129,024 < 4,194,304) with 0 ULP error,
 /// bypassing GeForce Blackwell's quarter-rate I2F.F32.S32 pipe.
 STRATA_SM120_HD float i32_to_f32_fast_0x4B400000(int32_t x) {
-#if defined(__CUDA_ARCH__) && STRATA_SM120_IS_CUDA
+#if defined(STRATA_CUDA_ARCH) && STRATA_SM120_IS_CUDA
     return __int_as_float(x + 0x4B400000) - 12582912.0f;
 #else
     const uint32_t biased = static_cast<uint32_t>(x + 0x4B400000);
@@ -49,7 +49,7 @@ STRATA_SM120_HD float i32_to_f32_fast_0x4B400000(int32_t x) {
 
 /// Portable host + CUDA byte-permutation helper (maps to PTX prmt.b32 on device).
 STRATA_SM120_HD uint32_t byte_perm_u32(uint32_t a, uint32_t b, uint32_t sel) {
-#if defined(__CUDA_ARCH__) && STRATA_SM120_IS_CUDA
+#if defined(STRATA_CUDA_ARCH) && STRATA_SM120_IS_CUDA
     return __byte_perm(a, b, sel);
 #else
     uint8_t bytes[8];
@@ -91,7 +91,7 @@ STRATA_SM120_HD uint32_t prmt_lut16_s8x4(uint32_t idx_bytes_0_to_15, const uint3
 /// so ptxas cannot sink constant weight loads past the barrier.
 STRATA_SM120_DEV uint32_t pdl_wait_fenced(uint32_t preloaded_weight_word) {
     uint32_t keep = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
     asm volatile("" : "+r"(keep) : "r"(preloaded_weight_word));
     asm volatile("griddepcontrol.wait;\n" ::: "memory");
 #else
@@ -102,7 +102,7 @@ STRATA_SM120_DEV uint32_t pdl_wait_fenced(uint32_t preloaded_weight_word) {
 
 /// Signal dependent PDL kernels that they may begin overlapping constant weight loads.
 STRATA_SM120_DEV void pdl_launch_dependents() {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
     asm volatile("griddepcontrol.launch_dependents;\n" ::: "memory");
 #endif
 }
@@ -110,13 +110,13 @@ STRATA_SM120_DEV void pdl_launch_dependents() {
 /// Streamed 16-byte global weight load with L2 evict-first cache policy so large MoE scans do not thrash pinned L2 state.
 STRATA_SM120_DEV uint4 ld_global_evict_first_v4(const void* ptr) {
     uint4 out;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900) && (__CUDACC_VER_MAJOR__ > 13 || (__CUDACC_VER_MAJOR__ == 13 && __CUDACC_VER_MINOR__ >= 0))
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900) && (__CUDACC_VER_MAJOR__ > 13 || (__CUDACC_VER_MAJOR__ == 13 && __CUDACC_VER_MINOR__ >= 0))
     uint64_t policy;
     asm volatile("createpolicy.fractional.L2::evict_first.b64 %0, 1.0;\n" : "=l"(policy));
     asm volatile("ld.global.nc.L1::no_allocate.L2::cache_hint.v4.u32 {%0,%1,%2,%3}, [%4], %5;\n"
                  : "=r"(out.x), "=r"(out.y), "=r"(out.z), "=r"(out.w)
                  : "l"(ptr), "l"(policy));
-#elif defined(__CUDA_ARCH__)
+#elif defined(STRATA_CUDA_ARCH)
     out = __ldcs(reinterpret_cast<const uint4*>(ptr));
 #else
     std::memcpy(&out, ptr, sizeof(out));
@@ -127,7 +127,7 @@ STRATA_SM120_DEV uint4 ld_global_evict_first_v4(const void* ptr) {
 /// Native sm_80..sm_120 INT8 Tensor Core m16n8k32 MMA (full-rate on Blackwell).
 STRATA_SM120_DEV void sm120_mma_s8_m16n8k32(
     int32_t (&d)[4], const uint32_t (&a)[4], const uint32_t (&b)[2], const int32_t (&c)[4]) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     asm volatile(
         "mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 "
         "{%0, %1, %2, %3}, {%4, %5, %6, %7}, {%8, %9}, {%10, %11, %12, %13};\n"

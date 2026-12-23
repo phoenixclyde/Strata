@@ -6,7 +6,7 @@
 
 // A pause inside a single-thread doorbell wait. __nanosleep exists from sm_70; on sm_6x the loop simply spins (correct,
 // merely busier), which keeps the cuda12 package that serves Pascal buildable.
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 700
 #define STRATA_HY4_NAP(ns) ((void) 0)
 #else
 #define STRATA_HY4_NAP(ns) __nanosleep(ns)

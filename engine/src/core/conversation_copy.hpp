@@ -43,7 +43,7 @@ struct CopyHandlePool {
     std::mutex mu;
     std::vector<std::vector<cudaStream_t>> streams;   // free ones, by device
     std::vector<std::vector<cudaEvent_t>> events;
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     std::vector<void*> hip_bounces;                   // pooled 2 MiB pinned bounce buffers for pageable host <-> GPU copies (#10402)
 #endif
     long streams_created = 0, events_created = 0;
@@ -67,7 +67,7 @@ inline long copy_events_created() {
 struct ThreadCopyHandles {
     std::vector<cudaStream_t> streams;   // by device, nullptr = none yet
     std::vector<cudaEvent_t> events;
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     void* hip_bounce = nullptr;
 #endif
     ThreadCopyHandles() = default;
@@ -82,7 +82,7 @@ struct ThreadCopyHandles {
             if (streams[d]) p.streams[d].push_back(streams[d]);
         for (size_t d = 0; d < events.size(); ++d)
             if (events[d]) p.events[d].push_back(events[d]);
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
         if (hip_bounce) p.hip_bounces.push_back(hip_bounce);
 #endif
     }
@@ -153,7 +153,7 @@ inline void background_thread_placement() {
 #endif
 }
 
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 /// #10402: ROCm 7.x multi-GPU SDMA1 faults (PERMISSION_FAULTS: 0x3) when hipMemcpyAsync(..., hipMemcpyDefault)
 /// copies directly between unregistered pageable host memory (e.g. parked ConversationBuffer mmap/heap) and a
 /// non-zero GPU (or across 2 MiB VMM elastic KV chunks). Stage pageable host <-> device transfers through a
@@ -187,7 +187,7 @@ inline cudaError_t copy_nonblocking(void* dst, const void* src, size_t bytes, bo
     cudaStream_t s = nullptr;
     cudaError_t e = private_stream(s);
     if (e != cudaSuccess) return e;
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     if (bytes > 0) {
         hipPointerAttribute_t da{}, sa{};
         const hipError_t drc = hipPointerGetAttributes(&da, dst);

@@ -93,7 +93,7 @@ void gdn_step_norm_groups(const GdnGroups& groups, const float* h, int conv_chan
 void gdn_step_norm_groups_q8(const GdnGroups& groups, const float* h, int conv_channels, const float* gate, const float* beta,
                              const float* z, const float* gamma, float eps, float* y, int h_k, int h_v, bool commit,
                              void* stream, bool state_only, void* xq_out);
-#if !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_USE_SYCL)
+#if !defined(STRATA_GPU_METAL) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_USE_SYCL)
 /// Grouped gdn_conv_commit over up to kVerifyMaxT slot groups in one launch (grid.y = group; bit-identical to
 /// per-slot gdn_conv_commit).  Group i commits *groups.keep[i] rows from qkv + groups.first[i] * channels into
 /// groups.state[i] + conv_off.

@@ -1,6 +1,6 @@
 // src/prefill/gemm.cu - see include/strata/prefill/gemm.hpp.
 #include "strata/prefill/gemm.hpp"
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #include "dense_dp4a.cuh"
 #endif
 #include "strata/kernels/dequant_bf16.hpp"
@@ -10,13 +10,13 @@
 #if defined(STRATA_HALO_Q4_BUILD)
 #include "strata/core/halo_q4.hpp"
 #endif
-#if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
+#if defined(STRATA_PREFILL_MMQ) && defined(STRATA_COMPILER_HIP)
 #include "strata/prefill/mmq_ids_margin.hpp"
 #include "strata/prefill/moe_mmq.hpp"
 #include "strata/kernels/native_mmvq.hpp"   // native_q8_0_is_inplace
 #endif
 
-#ifdef STRATA_USE_HIP
+#if defined(STRATA_BUILD_WAVE32)
 #include "wmma_gemm.h"
 #endif
 
@@ -27,14 +27,14 @@
 // the <<<>>> launch). In a HIP build those come from platform/hip_compat/strata_hip.h, which
 // <cuda_runtime.h> pulls in - so included before it, the file does not compile in ANY HIP build.
 #include "gemm_r9700.inc"
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #ifdef STRATA_RTX30_CUDA
 #include "strata/core/rtx30_q4.hpp"
 #include "strata/kernels/dense_i8_tc.hpp"
 #endif  // STRATA_RTX30_CUDA
 #include "strata/prefill/dense_fp4_tc.hpp"
 #endif
-#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUBLASLT_MXFP8)
 #ifdef STRATA_RTX30_CUDA
 #include "gemm_ampere_i8.cuh"
 #endif  // STRATA_RTX30_CUDA
@@ -44,7 +44,7 @@
 #include <algorithm>
 #include <atomic>
 
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
 // The HIP compatibility shim maps CUDA shuffle spellings to Strata helpers.
 // hipBLASLt's public headers declare native HIP shuffle functions, so keep
 // those declarations from being macro-expanded in this translation unit.
@@ -64,7 +64,7 @@
 #include <cstring>
 #include <memory>
 
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
 #include "hipblaslt_tuning.hpp"
 #include <filesystem>
 #if defined(_WIN32)
@@ -85,7 +85,7 @@
 #include <set>
 #include <tuple>
 #endif
-#if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_ROCBLAS_AVAILABLE)
 #include "rocblas_tuning.hpp"
 #include "strata/core/amd_community.hpp"
 #include <hip/hip_runtime_api.h>
@@ -97,13 +97,13 @@
 #include <tuple>
 #endif
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #include <hip/hip_fp16.h>
 #endif
 
 namespace strata::prefill {
 namespace {
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
 // Per-row symmetric FP16 -> INT8 quantization + in-place INT32 -> FP32 rescale for STRATA_PF_GEMM_W8A8=1.
 __device__ __forceinline__ unsigned f16x2_nonfinite(uint32_t u) {
     return (((u & 0x7C00u) == 0x7C00u) || ((u & 0x7C000000u) == 0x7C000000u)) ? 1u : 0u;
@@ -321,7 +321,7 @@ bool run_w8a8_f16(cublasHandle_t handle, cudaStream_t stream, const uint16_t* X,
     return run_w8a8_f16_prequant(handle, stream, X_i8, X_scale, W_i8, W_scale, Y, T, N, K, ldy);
 }
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 // STRATA_F16_RANGE (gemm_set_f16_range): the largest |value| and the count beyond 65504 / non-finite, for the BF16
 // weights converted to FP16 (slot 0, bf16_to_f16_rows) and the FP16 GEMM outputs widened (slot 1, widen_rows_f16 -
 // an output rocBLAS wrote as FP16 is Inf there, not saturated).  As the activation counter in kernels.cu.
@@ -365,7 +365,7 @@ __global__ void bf16_to_f16_rows(const uint16_t* __restrict__ s, __half* __restr
 }  // namespace
 
 void gemm_set_f16_range(bool on) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     const int v = on ? 1 : 0;
     if (cudaMemcpyToSymbol(g_f16_range_on_g, &v, sizeof v) != cudaSuccess) {
         std::fprintf(stderr, "prefill gemm: setting the FP16 range check failed: %s\n", cudaGetErrorString(cudaGetLastError()));
@@ -376,7 +376,7 @@ void gemm_set_f16_range(bool on) {
 #endif
 }
 bool gemm_f16_range_read(float max_abs[2], unsigned long long over[2], bool reset) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     unsigned bits[2] = {0, 0}; unsigned long long o[2] = {0, 0};
     if (cudaMemcpyFromSymbol(bits, g_f16_range_max_g, sizeof bits) != cudaSuccess ||
         cudaMemcpyFromSymbol(o, g_f16_range_over_g, sizeof o) != cudaSuccess) { cudaGetLastError(); return false; }
@@ -406,7 +406,7 @@ void ck(cublasStatus_t s, const char* what) {
 // check turns into an exit. The multiply has finished, so that one stale error is cleared after a GEMM that succeeded;
 // any other error still stops the engine. Windows only: on Linux a stale hipErrorInvalidValue is a real error from
 // an earlier call and keeps being reported. A no-op everywhere else (CUDA compiles none of it).
-#if defined(__HIPCC__) && defined(_WIN32)
+#if defined(STRATA_COMPILER_HIP) && defined(_WIN32)
 void absorb_hipblas_sticky(const char* what) {
     const hipError_t sticky = hipGetLastError();
     if (sticky == hipSuccess || sticky == hipErrorInvalidValue) return;
@@ -423,7 +423,7 @@ void note(cublasStatus_t s, const char* what) {
     if (s != CUBLAS_STATUS_SUCCESS) std::fprintf(stderr, "prefill gemm: %s: cuBLAS status %d (continuing)\n", what, (int) s);
 }
 
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
 struct HipLtCallKey {
     strata::prefill::hipblaslt::InputType type;
     int t;
@@ -882,7 +882,7 @@ bool try_hipblaslt_bf16_out(void* opaque_state, const uint16_t* x, const uint16_
 }
 #endif
 
-#if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_ROCBLAS_AVAILABLE)
 // The rocBLAS solution table of f16_inplace (STRATA_ROCBLAS_TUNING: a table file, or a directory holding
 // <arch>-rocblas-<version>.txt for this card and rocBLAS build; src/prefill/rocblas_tuning.hpp).  rocBLAS's own
 // pick for some shapes is up to 6x slower than the best kernel it holds for them (gfx1030: tools/hip/tune_rocblas.cpp).
@@ -1022,7 +1022,7 @@ bool try_rocblas_f16o(void* opaque_state, const uint16_t* X, const uint16_t* W, 
 }  // namespace
 
 bool prompt_f16() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     constexpr int kMaxDev = 64;
     static std::atomic<int8_t> cached[kMaxDev] = {};   // 0 unknown, 1 off, 2 on
     int dev = 0;
@@ -1078,7 +1078,7 @@ const uint16_t* Gemm::unpad_x(const uint16_t* X, int64_t T, int64_t K, int64_t l
 }
 
 bool gemm_dequant_side() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static const bool on = [] { const char* v = std::getenv("STRATA_DEQUANT_SIDE"); return v && v[0] == '1'; }();
@@ -1089,7 +1089,7 @@ bool gemm_dequant_side() {
 Gemm::~Gemm() {
     for (W16Entry& e : w16_) if (e.d) (void) cudaFree(e.d);
     for (WCatEntry& e : wcat_) if (e.d) (void) cudaFree(e.d);
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
     for (W8A8Entry& e : w8a8_) if (e.wi8) (void) cudaFree(e.wi8);
     if (w8a8_x_buf_) (void) cudaFree(w8a8_x_buf_);
 #endif
@@ -1098,17 +1098,17 @@ Gemm::~Gemm() {
     for (void* e : side_free_)
         if (e) (void) cudaEventDestroy((cudaEvent_t) e);
     if (side_stream_) (void) cudaStreamDestroy((cudaStream_t) side_stream_);
-#if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
+#if defined(STRATA_PREFILL_MMQ) && defined(STRATA_COMPILER_HIP)
     delete static_cast<strata::prefill::mmq::Context*>(mmq_ctx_);
     if (mmq_buf_) cudaFree(mmq_buf_);
 #endif
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
     delete static_cast<HipLtState*>(hipblaslt_state_);
 #endif
-#if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_ROCBLAS_AVAILABLE)
     delete static_cast<RocBlasState*>(rocblas_state_);
 #endif
-#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUBLASLT_MXFP8)
     delete static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_);
 #ifdef STRATA_RTX30_CUDA
     delete static_cast<strata::prefill::ampere_i8::State*>(ampere_i8_state_);
@@ -1145,10 +1145,10 @@ bool Gemm::init_external(void* stream, uint16_t* scratch, int64_t scratch_elems,
     note(cublasSetMathMode(h, CUBLAS_DEFAULT_MATH), "cublasSetMathMode");
     scratch_ = scratch;
     scratch_elems_ = scratch_elems;
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws_bytes).release();
 #endif
-#if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_ROCBLAS_AVAILABLE)
     rocblas_state_ = create_rocblas_state(stream).release();
 #endif
     return true;
@@ -1158,10 +1158,10 @@ bool Gemm::init_external(void* stream, uint16_t* scratch, int64_t scratch_elems,
 void Gemm::invalidate_x_cache() {
     ++x_epoch_;
     q81_x_ = nullptr;
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
     w8a8_x_ptr_ = nullptr;
 #endif
-#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUBLASLT_MXFP8)
     if (ampere_i8_state_) {
         static_cast<strata::prefill::ampere_i8::State*>(ampere_i8_state_)->invalidate_x();
     }
@@ -1175,7 +1175,7 @@ void Gemm::set_stream(void* stream, void* side_override) {
 #ifdef STRATA_RTX30_CUDA
     invalidate_x_cache();
 #endif  // STRATA_RTX30_CUDA
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
     if (handle_ != nullptr) {
         auto h = (cublasHandle_t) handle_;
         note(cublasSetStream(h, (cudaStream_t) stream), "cublasSetStream");
@@ -1194,14 +1194,14 @@ void Gemm::rebind(uint16_t* scratch, int64_t scratch_elems, void* workspace, siz
     invalidate_x_cache();
 #endif  // STRATA_RTX30_CUDA
     cublasSetWorkspace((cublasHandle_t) handle_, workspace_, ws_bytes);
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
     if (hipblaslt_state_) {
         auto* state = static_cast<HipLtState*>(hipblaslt_state_);
         state->workspace = workspace_;
         state->workspace_bytes = ws_bytes;
     }
 #endif
-#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUBLASLT_MXFP8)
     if (mxfp8_state_) {
         static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_)->rebind_ws(workspace_, ws_bytes);
     }
@@ -1264,10 +1264,10 @@ bool Gemm::init(void* stream, int64_t scratch_elems, std::string& err) {
     ws_bytes_ = ws;
     note(cublasSetWorkspace(h, workspace_, ws), "cublasSetWorkspace");
     note(cublasSetMathMode(h, CUBLAS_DEFAULT_MATH), "cublasSetMathMode");
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws).release();
 #endif
-#if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_ROCBLAS_AVAILABLE)
     rocblas_state_ = create_rocblas_state(stream).release();
 #endif
     if (scratch_elems > 0) {
@@ -1281,7 +1281,7 @@ bool Gemm::init(void* stream, int64_t scratch_elems, std::string& err) {
     return true;
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // ---- below sm_80: BF16 GEMMs without BF16 tensor cores (PR #655, #540, #395) ----------------------------------------
 // Turing and Volta have no BF16 tensor cores: cublasGemmEx on CUDA_R_16BF inputs falls back to a SIMT fp32 kernel
 // (magma_sgemmEx), a fifth of a 4K prompt on an RTX 2080 Ti (#655) and ~10% of a V100's prompt (#540).  BF16 -> FP16
@@ -1547,7 +1547,7 @@ int hgemm_sm60_moe_splitk(int mode, int64_t T, int64_t N, int64_t K) {
 #endif
 }  // namespace
 #endif
-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_EXPERIMENTAL_SM60)
 void gemm_set_dense_f32(int mode) { g_dense_f32 = mode; }
 #else
 void gemm_set_dense_f32(int) {}
@@ -1557,7 +1557,7 @@ void gemm_set_dense_f32(int) {}
 #endif
 
 bool Gemm::bf16_hcd_exact(const uint16_t* X, int64_t ldx, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K) {
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
     static std::atomic<bool> told{false};
     if (!hipblaslt_state_ || N != 320 || K != 10240 || T < 1) {
         if (N == 320 && K == 10240 && !told.exchange(true))
@@ -1583,7 +1583,7 @@ bool Gemm::bf16_hcd_exact(const uint16_t* X, int64_t ldx, const uint16_t* W, flo
 #endif
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 // ---- RDNA2 (gfx103x): the prompt path's GEMMs as FP32 SGEMMs ------------------------------------------------------
 // The GEMMs here take 16-bit inputs (FP16 or BF16) and write FP32 (rocBLAS's "HS" / "BS" types).  The rocBLAS the engine
 // ships has tuned gfx1030 kernels for FP16 -> FP16 ("HH"), int8 and FP32 -> FP32 ("SS") only: every 16-bit-input,
@@ -1675,7 +1675,7 @@ bool Gemm::rdna2_sgemm(const uint16_t* X, const uint16_t* W, float* Y, int64_t T
 #endif
 
 bool Gemm::bf16_converts_x() const {
-#if defined(__HIPCC__) || defined(STRATA_EXPERIMENTAL_SM60)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_EXPERIMENTAL_SM60)
     return false;
 #else
     return bf16_path() == 1;
@@ -1690,7 +1690,7 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
     if (T <= 0 || N <= 0) return;
     if (ldy <= 0) ldy = N;
     if (ldx <= K) ldx = 0;
-#ifdef STRATA_USE_HIP
+#if defined(STRATA_BUILD_WAVE32)
     // #313 (opt-in STRATA_WMMA_GEMM=1; STRATA_WMMA_BF16=0 excludes bf16): RDNA3 / RDNA3.5 WMMA dense GEMM, before
     // hipBLASLt; it returns false for shapes it does not take (and off gfx11) and this falls through
     static const bool wmma_on = [] { const char* v = std::getenv("STRATA_WMMA_GEMM"); return v && v[0] != 0 && v[0] != '0'; }();
@@ -1700,7 +1700,7 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
         return;
     }
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (f16_io_) {   // X is the FP16 image (set_act_f16); W goes through the dequantization scratch as FP16
         // the only accumulating BF16 product is the BF16X2 low part, which bf16x2_mode() turns off with this path
         if (beta != 0.0f) { std::fprintf(stderr, "prefill gemm: an accumulating BF16 GEMM on the FP16 prompt path\n"); std::exit(1); }
@@ -1715,18 +1715,18 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
     }
 #endif
     const float alpha = 1.0f;
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
     if (try_hipblaslt(hipblaslt_state_, strata::prefill::hipblaslt::InputType::bf16, X, W, Y, T, N, K, ldy,
                       beta, stream_, ldx)) {
         STRATA_ABSORB_HIPBLAS_STICKY("hipBLASLt bf16");
         return;
     }
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     // a padded X (STRATA_PF_PAD, ldx > K) keeps the native call: the widening copies contiguous rows
     if (ldx == 0 && rdna2_sgemm(X, W, Y, T, N, K, ldy, beta, true)) return;
 #endif
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #if defined(STRATA_EXPERIMENTAL_SM60)
     constexpr bool kPascalPath = true;
 #else
@@ -1789,7 +1789,7 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
         }
     }
 #endif
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (x_f16) {   // not the tensor-core path after all (one output row, or no room): X back to BF16, a slice at a time
         const int64_t x_rows = std::max<int64_t>(1, std::min<int64_t>(T, kXSliceElems / K));
         if (!grow(tc_x_, tc_x_elems_, x_rows * K)) {
@@ -1805,7 +1805,7 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
         return;
     }
 #endif
-#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUBLASLT_MXFP8)
     if ((ldx == 0 || ldx == K) && T >= 128 && N >= 128 && K >= 128 && (N & 15) == 0 && (K & 31) == 0 &&
         strata::prefill::mxfp8::enabled()) {
         auto* ms = static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_);
@@ -1846,7 +1846,7 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
     }
 #endif  // STRATA_RTX30_CUDA
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (!x_f16 && N >= 8192 && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_GEMM_BF16", true) &&
         r9700_gemm::try_launch<true>(X, ldx ? ldx : K, W, Y, ldy, T, N, K, beta, stream_)) return;
 #endif
@@ -1860,7 +1860,7 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
 
 bool Gemm::bf16_mxfp8_prequant(const uint8_t* X_fp8, const uint8_t* X_sf, const uint16_t* W, float* Y,
                                int64_t T, int64_t N, int64_t K, int64_t ldy, float beta) {
-#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUBLASLT_MXFP8)
     if (T < 256 || N < 128 || K < 256 || (N & 15) != 0 || (K & 31) != 0 || !strata::prefill::mxfp8::enabled())
         return false;
     auto* ms = static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_);
@@ -1901,7 +1901,7 @@ void Gemm::f16_with_handle(void* h, const uint16_t* X, const uint16_t* W, float*
 }
 void* Gemm::ensure_handle_nows() {
     if (handle_nows_) return handle_nows_;
-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_EXPERIMENTAL_SM60)
     cublasHandle_t h0 = nullptr;
     if (cublasCreate(&h0) == CUBLAS_STATUS_SUCCESS) {
         note(cublasSetStream(h0, (cudaStream_t) stream_), "cublasSetStream (nows)");
@@ -1922,10 +1922,10 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
                     float beta, bool from_native) {
     if (T <= 0 || N <= 0) return;
     if (ldy <= 0) ldy = N;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (!f16_io_ && r9700_gemm::try_launch<false>(X, K, W, Y, ldy, T, N, K, beta, stream_)) return;
 #endif
-#ifdef STRATA_USE_HIP
+#if defined(STRATA_BUILD_WAVE32)
     // #313 (opt-in STRATA_WMMA_GEMM=1): RDNA3 / RDNA3.5 WMMA dense GEMM, before hipBLASLt (falls through when false)
     static const bool wmma_on = [] { const char* v = std::getenv("STRATA_WMMA_GEMM"); return v && v[0] != 0 && v[0] != '0'; }();
     static const bool pf_on = [] { const char* v = std::getenv("STRATA_PF_GEMM"); return v && v[0] == '1'; }();
@@ -1936,11 +1936,11 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
         return;
     }
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (f16_io_ && beta == 0.0f) { f16_inplace(X, W, Y, T, N, K, ldy); return; }
 #endif
     const float alpha = 1.0f;
-#if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
+#if defined(STRATA_COMPILER_HIP) && defined(STRATA_HIPBLASLT_AVAILABLE)
     if ((!strata::core::r9700_pf_active() || K <= 2048 || std::getenv("STRATA_HIPBLASLT_TUNING") != nullptr || (strata::core::r9700_pf_fast() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_LT", true))) &&
         try_hipblaslt(hipblaslt_state_, strata::prefill::hipblaslt::InputType::f16, X, W, Y, T, N, K, ldy,
                       beta, stream_)) {
@@ -1948,7 +1948,7 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
         return;
     }
 #endif
-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_EXPERIMENTAL_SM60)
     // Tesla P100 (sm_60 only), opt-in STRATA_HGEMM_SM60=1|2|3: native 18.7 TFLOPS HFMA2 cublasHgemm
     if (const int hm = beta == 0.0f ? hgemm_sm60_mode() : 0;
         hm > 0 && N <= 16384 && (N & 7) == 0 && (ldy & 3) == 0 && ((uintptr_t) Y & 15u) == 0) {
@@ -2041,10 +2041,10 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
         cudaGetLastError();   // no room for the copies: the FP16 call below
     }
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (rdna2_sgemm(X, W, Y, T, N, K, ldy, beta, false)) return;
 #endif
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     const auto f16_gemm = [&](cublasGemmAlgo_t algo) {
         return cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &alpha,
                             W, CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &beta, Y, CUDA_R_32F, (int) ldy,
@@ -2073,7 +2073,7 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
     STRATA_ABSORB_HIPBLAS_STICKY("cublasGemmEx f16");
 }
 
-#if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
+#if defined(STRATA_PREFILL_MMQ) && defined(STRATA_COMPILER_HIP)
 bool Gemm::native_mmq(const uint16_t* X, int type, const void* W, float* Y, int64_t T, int64_t N, int64_t K,
                       int64_t ldy) {
     namespace mmq = strata::prefill::mmq;
@@ -2146,7 +2146,7 @@ bool Gemm::native_mmq(const uint16_t* X, int type, const void* W, float* Y, int6
 }
 #endif
 void Gemm::f16_inplace(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     const float one = 1.0f, zero = 0.0f;
     bool done = false;
 #if defined(STRATA_ROCBLAS_AVAILABLE)
@@ -2174,7 +2174,7 @@ void Gemm::f16_inplace(const uint16_t* X, const uint16_t* W, float* Y, int64_t T
 #endif
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 __global__ void f16_to_bf16_inplace_r9700_kernel(uint16_t* __restrict__ p, int64_t n) {
     const int64_t i = ((int64_t) blockIdx.x * blockDim.x + threadIdx.x) * 4;
     if (i + 3 < n) {
@@ -2203,7 +2203,7 @@ __global__ void f16_to_bf16_inplace_r9700_kernel(uint16_t* __restrict__ p, int64
 
 void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float* Y, int64_t T, int64_t N, int64_t K,
                   int64_t ldy, float beta, int64_t ldx, const uint16_t* X_bf16) {
-#ifdef STRATA_USE_HIP
+#if defined(STRATA_BUILD_WAVE32)
     // S23 (opt-in STRATA_PF_PAD=1, with STRATA_PF_GEMM=1 on chunks of STRATA_PF_SWITCH_MIN_T+ tokens): the weight
     // dequantized into the scratch with row stride K + 64 halves, so no 4 KB-multiple stride camps on the memory
     // channels (gemm_probe8: K 6144 19 -> 29 TFLOPS from W alone, 35 with X padded too).  Bitwise the same products.
@@ -2222,7 +2222,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
     }
 #endif
     if (ldx > 0 && ldx != K) {
-#ifdef STRATA_USE_HIP
+#if defined(STRATA_BUILD_WAVE32)
         // X arrived padded but the weight cannot be (an i-quant without a strided dequant, or the scratch is too
         // small for N x (K + 64)): the weight unpadded, X read at its stride - the same products, the same bits
         const int64_t rows = scratch_elems_ / K;
@@ -2248,23 +2248,23 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
                              "copied unpadded (no device memory)\n", (long long) ldx, (long long) K);
         std::exit(1);
     }
-#if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
+#if defined(STRATA_PREFILL_MMQ) && defined(STRATA_COMPILER_HIP)
     if (beta == 0.0f && (ldx == 0 || ldx == K) && native_mmq(X, ggml_type, W_blocks, Y, T, N, K, ldy)) return;
 #endif
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (strata::prefill::dense_dp4a::try_run(X, ggml_type, W_blocks, Y, T, N, K, ldy, beta, ldx,
                                              scratch_, scratch_elems_, stream_)) {
         if (side_scratch_) (void) cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_);
         return;
     }
 #endif
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (ggml_type == 40 && (ldx == 0 || ldx == K) &&
         strata::prefill::dense_fp4_tc::gemm_f16_nvfp4(X, W_blocks, Y, T, N, K, ldy, beta, stream_)) {
         return;
     }
 #endif
-#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUBLASLT_MXFP8)
     if ((ldx == 0 || ldx == K) && T >= 128 && N >= 128 && K >= 128 && (N & 15) == 0 && (K & 31) == 0 &&
         N * K <= scratch_elems_ && strata::prefill::mxfp8::enabled()) {
         auto* ms = static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_);
@@ -2410,7 +2410,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
     }
 #endif  // STRATA_RTX30_CUDA
 #endif
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
     static const int w8a8_mode = [] {
         const char* v = std::getenv("STRATA_PF_GEMM_W8A8");
         return v ? std::atoi(v) : 0;
@@ -2583,9 +2583,9 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
         }
     }
 #endif
-#if !defined(STRATA_USE_HIP) || defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
     // R9700 (gfx1201, STRATA_R9700_Q4=1): unlock bit-exact FP16 dense weight cache (keeps >= 4 GiB free VRAM for 128K KV/verify!).
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     int r97_w16_dev = 0;
     const bool r97_w16_on = (cudaGetDevice(&r97_w16_dev) == cudaSuccess) &&
                             strata::core::r9700_pf_active(r97_w16_dev) &&
@@ -2624,7 +2624,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
             // (largest attn_q, 31.5 M) fits it, so cached and uncached are the same GEMM on the same FP16 values (gemm_w16_parity: the engine's scratch,
             // shapes and types, bitwise).  Round0212 item 7: on when the engine says so (set_w16_auto_default: Linux CUDA with batch slots), else off
             // as in v0.2.9.  It takes only VRAM beyond kW16AutoReserve, so a card whose expert cache fills it caches nothing.  =0 turns it off.
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
             const bool r97_w16 = strata::core::r9700_pf_active() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_W16_CACHE", true);
             w16_budget_ = (w16_auto_default_().load() || r97_w16) ? (16ll << 30) : 0;
 #ifdef STRATA_RTX30_CUDA
@@ -2657,7 +2657,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
         }
     }
 #ifdef STRATA_RTX30_CUDA
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     const bool w16_fits = true;   // the scratch-size condition below is an RTX 30 (STRATA_RTX30_Q4) rule only: every other path keeps its old condition
 #else
     const bool w16_fits = !strata::core::rtx30_q4_active() || N * K <= scratch_elems_;
@@ -2667,7 +2667,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
     if (w16_budget_ > 0 && !side_scratch_) {
 #endif  // STRATA_RTX30_CUDA
         const int64_t bytes = N * K * 2;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         static const bool r97_w16_bf16_sub = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_W16_BF16", false);
         const bool want_bf16 = (X_bf16 != nullptr) && !f16_io_ && (ldx <= K) && r97_w16_bf16_sub && strata::core::r9700_pf_fast();
 #else
@@ -2681,7 +2681,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
             if (cudaMemGetInfo(&fb, &tb) == cudaSuccess && fb > (size_t) bytes + (size_t) w16_reserve_ &&
                 cudaMalloc((void**) &cw, (size_t) bytes) == cudaSuccess) {
                 strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, cw, stream_);
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
                 if (want_bf16) {
                     const int64_t ne = N * K;
                     f16_to_bf16_inplace_r9700_kernel<<<(unsigned) (((ne + 3) / 4 + 255) / 256), 256, 0, (cudaStream_t) stream_>>>(cw, ne);
@@ -2744,7 +2744,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
 
 bool Gemm::bf16_cat2(const uint16_t* X, const uint16_t* W1, const uint16_t* W2, float* Y,
                      int64_t T, int64_t N1, int64_t N2, int64_t K) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool on = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_FUSE_CAT", true);
     if (!on || f16_io_ || !X || !W1 || !W2 || !strata::core::r9700_pf_fast()) return false;
     uint16_t* cw = nullptr;
@@ -2769,7 +2769,7 @@ bool Gemm::bf16_cat2(const uint16_t* X, const uint16_t* W1, const uint16_t* W2, 
 
 bool Gemm::native_bf16_cat2(const uint16_t* X_bf16, int t1, const void* W1, int t2, const void* W2, float* Y,
                             int64_t T, int64_t N1, int64_t N2, int64_t K) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool on = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_FUSE_CAT", true);
     static const bool wbf = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_W16_BF16", false);
     if (!on || !wbf || f16_io_ || !X_bf16 || !W1 || !W2 || !strata::core::r9700_pf_fast()) return false;
@@ -2798,7 +2798,7 @@ bool Gemm::native_bf16_cat2(const uint16_t* X_bf16, int t1, const void* W1, int 
 bool Gemm::native_bf16_cat_rsh(const uint16_t* X_bf16, const uint16_t* W_route, int t_g, const void* W_gate,
                                int t_u, const void* W_up, const uint16_t* W_sg, float* Y,
                                int64_t T, int64_t N_route, int64_t N_ff, int64_t N_sg_pad, int64_t K) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool on = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_FUSE_CAT", true);
     static const bool wbf = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_W16_BF16", false);
     if (!on || !wbf || f16_io_ || !X_bf16 || !W_route || !W_gate || !W_up || (N_sg_pad > 0 && !W_sg) ||
@@ -2844,7 +2844,7 @@ bool Gemm::native_bf16_cat_rsh(const uint16_t* X_bf16, const uint16_t* W_route, 
 }
 
 bool Gemm::bf16_out(const uint16_t* X, const uint16_t* W, uint16_t* Y_bf16, int64_t T, int64_t N, int64_t K) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (T <= 0 || N <= 0 || K <= 0 || !X || !W || !Y_bf16 || f16_io_ || !strata::core::r9700_pf_fast()) return false;
 #if defined(STRATA_HIPBLASLT_AVAILABLE)   // try_hipblaslt_bf16_out is compiled only with hipBLASLt (see the guard above)
     if (try_hipblaslt_bf16_out(hipblaslt_state_, X, W, Y_bf16, T, N, K, stream_)) return true;
@@ -2865,7 +2865,7 @@ bool Gemm::bf16_out(const uint16_t* X, const uint16_t* W, uint16_t* Y_bf16, int6
 
 bool Gemm::native_bf16_out(const uint16_t* X_bf16, int ggml_type, const void* W_blocks, uint16_t* Y_bf16,
                            int64_t T, int64_t N, int64_t K) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool wbf = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_W16_BF16", false);
     if (!wbf || f16_io_ || !X_bf16 || !W_blocks || !Y_bf16 || !strata::core::r9700_pf_fast()) return false;
     uint16_t* cw = nullptr;
@@ -2898,7 +2898,7 @@ bool Gemm::native_bf16_out(const uint16_t* X_bf16, int ggml_type, const void* W_
 }
 
 bool Gemm::w16_bf16_cached(const void* p1, const void* p2, const void* p3) const {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const bool wbf = strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_W16_BF16", false);
     if (!wbf || f16_io_ || !strata::core::r9700_pf_fast()) return false;
     auto has_one = [&](const void* ptr) -> bool {

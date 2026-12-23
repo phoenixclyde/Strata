@@ -283,7 +283,7 @@ void fixture(int format, int experts, bool zero_qsa, bool ple) {
 #endif
 }
 
-#if defined(CONVERSATION_TEST_TRANSFERS) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
+#if defined(CONVERSATION_TEST_TRANSFERS) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
 void swap_transfer_failure() {
     ModelGeometry g;
     g.n_layers=4; g.n_expert=256; g.ssm_state_size=2; g.ssm_v_heads=2; g.ssm_conv_channels=8;
@@ -472,7 +472,7 @@ void swap_transfer_failure() {
 }
 
 int main() {
-#if defined(CONVERSATION_TEST_TRANSFERS) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
+#if defined(CONVERSATION_TEST_TRANSFERS) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
     swap_transfer_failure();
 #endif
     for (int format : {0,1,2}) for (int experts : {256,512})

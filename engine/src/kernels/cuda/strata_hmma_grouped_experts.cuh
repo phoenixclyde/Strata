@@ -19,7 +19,7 @@
 // Included only from q4s_expert.cu under CUDA (!STRATA_USE_HIP && !__HIPCC__).
 #pragma once
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
 
 #include <cuda_fp16.h>
 #include <mma.h>
@@ -48,7 +48,7 @@ constexpr size_t smem_bytes() {
 }
 
 __device__ __forceinline__ void bar_arrive(int id, int count) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700
     asm volatile("bar.arrive %0, %1;" : : "r"(id), "r"(count) : "memory");
 #else
     (void) id; (void) count;
@@ -56,7 +56,7 @@ __device__ __forceinline__ void bar_arrive(int id, int count) {
 }
 
 __device__ __forceinline__ void bar_sync(int id, int count) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700
     asm volatile("bar.sync %0, %1;" : : "r"(id), "r"(count) : "memory");
 #else
     (void) id; (void) count;
@@ -100,7 +100,7 @@ k_q4s_hmma_4p8c(const unsigned long long* __restrict__ grp_ptr,
                 int rows, int K,
                 const uint32_t* __restrict__ e8p,
                 const uint32_t* __restrict__ trit) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ == 700 || __CUDA_ARCH__ == 750)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH == 700 || STRATA_CUDA_ARCH == 750)
     extern __shared__ __align__(128) uint8_t smem[];
     const int ti = static_cast<int>(blockIdx.y);
     if (ti >= ntiles[0]) return;

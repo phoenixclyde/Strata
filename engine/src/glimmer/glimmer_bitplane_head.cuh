@@ -89,7 +89,7 @@ inline bool is_beneficial_for_qtype(int qtype) noexcept {
 
 namespace detail {
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
 #define GLIMMER_BPHEAD_SM80 1
 #else
 #define GLIMMER_BPHEAD_SM80 0
@@ -129,7 +129,7 @@ __device__ __forceinline__ float neg_inf_f32() {
 }
 
 __device__ __forceinline__ int dp4a_s8(int a, int b, int c) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 610)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 610)
     return __dp4a(a, b, c);
 #else
     return c +
@@ -1126,7 +1126,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
     const uint8_t* rsrc = raw_w + static_cast<size_t>(row) * row_bytes;
     float sum = 0.0f;
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #else
 #pragma unroll 1
 #endif
@@ -1138,7 +1138,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint8_t* blk = rsrc + static_cast<size_t>(b) * 34u;
             const float dw = ld_f16_f32(blk);
             int dot = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1151,7 +1151,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint8_t* blk = rsrc + static_cast<size_t>(b) * 18u;
             const float dw = ld_f16_f32(blk);
             int dot = 0, sumq = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1171,7 +1171,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const float dw = ld_f16_f32(blk);
             const float mw = ld_f16_f32(blk + 2u);
             int dot = 0, sumq = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1191,7 +1191,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const float dw = ld_f16_f32(blk);
             const uint32_t qh = ld_u32_u(blk + 2u);
             int dot = 0, sumq = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1220,7 +1220,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const float mw = ld_f16_f32(blk + 2u);
             const uint32_t qh = ld_u32_u(blk + 4u);
             int dot = 0, sumq = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1255,7 +1255,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint8_t scb1 = __ldg(blk + 2 * ib + 1);
             const uint8_t* qp = blk + 16u + 32 * n;
             int dot0 = 0, sum0 = 0, dot1 = 0, sum1 = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1285,7 +1285,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const int hm_bit = 4 * n + s;
             const int q_sh = 2 * s;
             int dot0 = 0, dot1 = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1361,7 +1361,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint8_t* blk = rsrc + static_cast<size_t>(b) * 18u;
             const float dw = ld_f16_f32(blk);
             int dot = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1400,7 +1400,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint8_t sc4 = (ib & 1) ? (scb >> 4) : (scb & 0x0Fu);
             const float db = d * (1.0f + 2.0f * static_cast<float>(sc4));
             int dot = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1419,7 +1419,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint8_t* blk = rsrc + static_cast<size_t>(b) * 17u;
             const float dw = e8m0_half_dev(__ldg(blk));
             int dot = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1457,7 +1457,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint8_t* blk = rsrc + static_cast<size_t>(b64) * 18u;
             const float dw = ld_f16_f32(blk);
             int dot = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1476,7 +1476,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint32_t aux1 = ld_u32_u(blk + 6u + ib * 8);
             const float db = d * (0.5f + static_cast<float>(aux1 >> 28)) * 0.25f;
             int dot = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1497,7 +1497,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const float db0 = d * (0.5f + static_cast<float>(scb & 0x0Fu)) * 0.25f;
             const float db1 = d * (0.5f + static_cast<float>(scb >> 4)) * 0.25f;
             int dot0 = 0, dot1 = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1521,7 +1521,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const float db0 = d * (0.5f + static_cast<float>(scb & 0x0Fu)) * 0.25f;
             const float db1 = d * (0.5f + static_cast<float>(scb >> 4)) * 0.25f;
             int dot0 = 0, dot1 = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1544,7 +1544,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint32_t aux1 = ld_u32_u(blk + 66u + ib * 4);
             const float db = d * (0.5f + static_cast<float>(aux1 >> 28)) * 0.5f;
             int dot = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1566,7 +1566,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const float dl = d * static_cast<float>(2 * ((qhv >> 12) & 7u) + 1);
             const float delta = (qhv & 0x8000u) ? -0.125f : 0.125f;
             int dot = 0, sumq = 0;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1598,7 +1598,7 @@ __device__ __forceinline__ float exact_dot_row_warp(
             const uint16_t sc_ib = static_cast<uint16_t>(sc_pair >> (6 * (ib & 1)));
             const float dl0 = d * static_cast<float>(2 * (sc_ib & 7u) + 1);
             const float dl1 = d * static_cast<float>(2 * ((sc_ib >> 3) & 7u) + 1);
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1

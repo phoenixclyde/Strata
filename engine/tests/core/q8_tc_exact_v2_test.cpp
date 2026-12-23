@@ -604,7 +604,7 @@ bool vec_bit_equal(const std::vector<float>& a, const std::vector<float>& b) {
 // Test 1: Strict env parser + backend guard + eligibility matrix
 // ---------------------------------------------------------------------------
 void test_contract_and_eligibility() {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || \
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_BUILD_WAVE32) || defined(STRATA_BUILD_GFX906) || \
     defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL) || defined(SYCL_LANGUAGE_VERSION)
     check(!kBackendSupported, "non-CUDA backend must disable kBackendSupported");
     check(parse_mode("1") == 0, "non-CUDA parse_mode(\"1\") must be 0");

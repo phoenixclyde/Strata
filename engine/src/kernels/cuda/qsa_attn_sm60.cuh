@@ -14,7 +14,7 @@
 //   - Merge pass: 8 blocks/head x 32 threads (128 blocks on 56 SMs, 128B coalesced) with
 //     U=8 batched loads bounded by active splits n_act = min(n_splits, ceil(width/TILE_C)).
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 
 #include "strata/kernels/qsa_decode_attn.hpp"
 #include "strata/kernels/kv_q4.hpp"

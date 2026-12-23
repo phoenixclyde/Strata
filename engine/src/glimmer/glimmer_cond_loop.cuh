@@ -142,7 +142,7 @@ inline void host_store_release(volatile uint32_t* p, uint32_t v) noexcept {
 }
 
 __device__ __forceinline__ void dev_store_release_sys(volatile uint32_t* p, uint32_t v) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 600)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 600)
     atomicExch_system(const_cast<uint32_t*>(p), v);
 #else
     __threadfence_system();
@@ -151,7 +151,7 @@ __device__ __forceinline__ void dev_store_release_sys(volatile uint32_t* p, uint
 }
 
 __device__ __forceinline__ uint32_t dev_load_acquire_sys(const volatile uint32_t* p) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 600)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 600)
     return atomicAdd_system(const_cast<uint32_t*>(p), 0u);
 #else
     __threadfence_system();

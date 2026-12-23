@@ -77,7 +77,7 @@ __device__ __forceinline__ float pow2_ceil(float x) {
 // 32-bit loads)
 template <class T>
 __device__ __forceinline__ T ld_fresh(const T* p) {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     T v;
     const volatile uint32_t* s = (const volatile uint32_t*) p;
     uint32_t* d = (uint32_t*) &v;
@@ -1085,7 +1085,7 @@ __global__ void __launch_bounds__(kThreads) sparse_attn_packed_kernel(const floa
             const int n = min(kStage, nt - s0);
             stage(t0, s0, n);
             __syncthreads();
-#if !defined(STRATA_USE_HIP)   // (HIP leaves a loop with shuffles and a remainder rolled anyway)
+#if !defined(STRATA_BUILD_WAVE32)   // (HIP leaves a loop with shuffles and a remainder rolled anyway)
 #pragma unroll 2
 #endif
             for (int r = wr; r < n; r += W) {   // (two rows' chains at once)
@@ -1163,7 +1163,7 @@ __global__ void __launch_bounds__(kThreads) sparse_attn_packed_kernel(const floa
 // heads' softmaxes and their 512-dim outputs are its rows).  The QK and PV sums are the matrix cores' order, not
 // sparse_attn_packed_kernel's scalar lanes' - hence opt-in (DS4_FAST_ATTN).
 // (HIP only: the CUDA build keeps the scalar kernels, so this and the dispatch below compile out there.)
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
 constexpr int kFaHeads = 16;   // heads a tile (the matrix's rows)
 constexpr int kFaKeys = 16;    // keys a tile
 constexpr int kFaD = 512;      // the head dim
@@ -1492,7 +1492,7 @@ __global__ void markov_pick_kernel(const unsigned* slots, int nm, unsigned seq, 
     __shared__ int pick;
     if ((int) threadIdx.x < nm)
         while ((int) (*(volatile const unsigned*) (slots + (size_t) threadIdx.x * 4 + 2) - seq) < 0) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700
             __nanosleep(32);
 #endif
         }
@@ -1509,7 +1509,7 @@ __global__ void markov_pick_kernel(const unsigned* slots, int nm, unsigned seq, 
         *tok = bi;
     }
     __syncthreads();
-#if defined(STRATA_USE_HIP)   // (E is fixed once loaded: a plain load is as fresh)
+#if defined(STRATA_BUILD_WAVE32)   // (E is fixed once loaded: a plain load is as fresh)
     for (int i = threadIdx.x; i < R; i += blockDim.x) erow[i] = E[(size_t) pick * R + i];
 #else
     for (int i = threadIdx.x; i < R; i += blockDim.x) erow[i] = __ldcv(E + (size_t) pick * R + i);
@@ -1742,7 +1742,7 @@ __global__ void publish_kernel(Req* req, int T, unsigned seq, int na0, int na1) 
 __global__ void wait_seq_kernel(const unsigned* seq_ptr, unsigned seq) {
     if (threadIdx.x != 0) return;
     while (*(volatile const unsigned*) seq_ptr != seq) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700
         __nanosleep(200);
 #endif
     }
@@ -1783,7 +1783,7 @@ __global__ void __launch_bounds__(kThreads) xfer_put_kernel(const Xfer x, unsign
 
 __device__ __forceinline__ void wait_at_least(const unsigned* flag, unsigned seq) {
     while ((int) (*(volatile const unsigned*) flag - seq) < 0) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700
         __nanosleep(100);
 #endif
     }
@@ -2098,7 +2098,7 @@ bool split_enabled() {
 // KL 0.10833 against 0.10925 for the scalar path.  gfx1151 on Windows was the untested part; measured on Strix Halo 2026-10-28
 // (32K prompt, 2.00 bpw): 101.6 -> 70.8 s (+43.6%), the sparse-attention stage 38.3 -> 7.0 s, the same greedy first token
 // (27408,), so it joins the default there and stays opt-in on every other gfx11 part.
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
 bool device_is_gfx12() {
     static std::atomic<int> cache[64];   // 0 unknown, 1 no, 2 yes
     int dev = 0;
@@ -2151,7 +2151,7 @@ bool fast_attn_enabled() {
         const char* e = std::getenv("DS4_FAST_ATTN");
         return e == nullptr ? -1 : (std::atoi(e) != 0 ? 1 : 0);
     }();
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
 #if defined(_WIN32)
     return strata::ds4::fast_attn_default(env, device_is_gfx12(), device_is_gfx1151win(), strata::ds4::defaults_026(), device_is_gfx1100());
 #else
@@ -2559,7 +2559,7 @@ void sparse_attn(const float* q, const uint16_t* win, const void* ckv, const int
 #endif
         strata_ds4_launch(unpack_sel_kernel, dim3(cdiv(sel_stride, kStage), T), kThreads, 0, s, (const uint8_t*) ckv, sel, sel_stride, a,
                                                                                scr->cap, scr->rows);
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
         if (T == 1)   // (V100: the loads ahead pay for the decode's kernel at one query, not at more)
             strata_ds4_launch(sparse_attn_kernel<true, 8>, dim3(heads, T), kThreads, 0, s, q, win, scr->rows, nullptr, scr->cap, a, sink,
                                                                              heads, d, scale, out);
@@ -2571,7 +2571,7 @@ void sparse_attn(const float* q, const uint16_t* win, const void* ckv, const int
     }
     // DS4_FAST_ATTN=1: the chunked prompt's matrix-core path (16 heads a block, a 16-key tile).  The decode and the
     // verify windows keep the scalar kernels: one query's heads are not the matrix's rows there.
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     if (fast_attn_enabled() && a.gen != 0 && T >= kFaKeys && heads % kFaHeads == 0) {
         strata_ds4_launch(sparse_attn_wmma_kernel, dim3(heads / kFaHeads, T), kThreads, 0, s, q, win, (const uint8_t*) ckv, sel, sel_stride,
                                                                               a, sink, heads, scale, out);

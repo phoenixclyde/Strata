@@ -114,7 +114,7 @@ static int run_device(int dev) {
         CK(cudaGraphExecDestroy(exec));
         CK(cudaGraphDestroy(graph));
     }
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906) && !defined(STRATA_GPU_METAL)
     // 7. cuStreamWriteValue32 memop path: invalid arguments fail closed without poisoning device state
     CHECK(!strata::core::flag_b_memop_try_write(copy, (uint32_t*) flag_h, nullptr, 1));
     CHECK(!strata::core::flag_b_memop_try_write(copy, (uint32_t*) flag_h,

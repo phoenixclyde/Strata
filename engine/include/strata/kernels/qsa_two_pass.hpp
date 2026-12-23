@@ -35,7 +35,7 @@
 #include <cstdint>
 #include <cstring>
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 #define STRATA_TP_HD __host__ __device__
 #else
 #define STRATA_TP_HD

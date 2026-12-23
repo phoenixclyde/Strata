@@ -40,7 +40,7 @@ constexpr int kBn = 64;       // tokens (T) per CTA
 constexpr int kWStride = 48;  // 32B qs + 16B pad (conflict-free ldmatrix.x4)
 constexpr int kAStride = 48;
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200) && (__CUDA_ARCH__ < 1300) && \
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200) && (STRATA_CUDA_ARCH < 1300) && \
     (defined(__CUDA_ARCH_FEAT_SM120_ALL) || defined(__CUDA_ARCH_FEAT_SM121_ALL) || \
      defined(__CUDA_ARCH_SPECIFIC__) || defined(__CUDA_ARCH_FAMILY_SPECIFIC__)) && GLIMMER_FP4_TC_HAS_TOOLKIT
 #define GLIMMER_FP4_TC_DEV 1

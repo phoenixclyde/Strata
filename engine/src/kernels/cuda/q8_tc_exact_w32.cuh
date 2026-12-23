@@ -25,11 +25,11 @@
 
 namespace {
 
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && \
+#if !defined(STRATA_BUILD_HIP) && \
     !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(SYCL_LANGUAGE_VERSION) && \
     (STRATA_VERIFY_MAX_T > 16)
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
 __device__ __forceinline__ float q8_w32_smem_fp16(const uint8_t* p) {
     const uint16_t bits = *reinterpret_cast<const uint16_t*>(p);
     return __half2float(__ushort_as_half(bits));
@@ -72,7 +72,7 @@ q8_0_tc_exact_w32_kernel(const uint8_t* __restrict__ w0, float* y0, int n0, int 
                          const Q81Block* xq_,
                          int n_in,
                          int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     using namespace q8_tc_exact_w32;
     using L = Layout<BM>;
     constexpr int kNR = (BM == 16) ? 4 : 2;
@@ -519,7 +519,7 @@ static bool q8_tc_exact_w32_launch_impl(
     if (n1 > 0 && !q8_tc_exact_w32_ptr_local_vram(w1, dev)) return false;
     if (n2 > 0 && !q8_tc_exact_w32_ptr_local_vram(w2, dev)) return false;
 
-#if defined(STRATA_PAIRED_Q8_BUILD) && STRATA_VERIFY_MAX_T == 32 && !defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL)
+#if defined(STRATA_PAIRED_Q8_BUILD) && STRATA_VERIFY_MAX_T == 32 && !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_GPU_METAL)
     if(paired_active && pmode==1 && cuda_provider::paired_shape(n_in,ncols,n0,n1,n2) &&
        q8_tc_exact_w32_ptr_local_vram(y0,dev) && (!n1 || q8_tc_exact_w32_ptr_local_vram(y1,dev)) &&
        (!n2 || q8_tc_exact_w32_ptr_local_vram(y2,dev)) &&

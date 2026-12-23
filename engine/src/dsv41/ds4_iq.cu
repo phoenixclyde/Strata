@@ -12,7 +12,7 @@
 #include "ds4_experts_rule.hpp"
 
 #include <cuda_fp16.h>
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
 #include <mma.h>
 #endif
 
@@ -541,7 +541,7 @@ __device__ __forceinline__ void deq8(const uint8_t* __restrict__ row, int kb, in
 // The token kernels (gate_up_kernel / down_kernel) are bound by instructions per weight, not by memory, so on CUDA a type may
 // decode through a larger shared-memory table that folds more of the work into one lookup.  The arithmetic is unchanged
 // (the same integer codes into the same dp4a sums, the same F32 scales in the same order), so the results are the same bits.
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
 template <int T> struct Fast { static constexpr int WORDS = 0; };   // 0: this type decodes as decode<T>
 // IQ1_M: the 12-bit (neg, 11-bit grid index) -> its 8 int8 codes (iq1_codes with the sub-block delta's sign), 2 words
 template <> struct Fast<kIQ1_M> { static constexpr int WORDS = 8192; };
@@ -559,7 +559,7 @@ template <int T, bool F = true> constexpr int kTabWords = F && Fast<T>::WORDS > 
 
 // Persistent grids (blocks looping over work items) only for the types with a codebook worth keeping in the block (8 KiB and
 // more); the others run a block (tile, group) as before - their blocks leave at once when the group is empty.
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
 template <int T>
 constexpr bool kPersist = false;   // (HIP keeps the release grids)
 #else
@@ -571,7 +571,7 @@ template <int T, bool F = true>
 __device__ __forceinline__ void load_tab_fast(uint32_t* tab) {
     if constexpr (!F || Fast<T>::WORDS == 0) {
         load_tab<T>(tab);
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
     } else if constexpr (T == kIQ1_M) {   // a copy of the generated table (ds4_iq1m_codes.inc): 2048 x 16 bytes
         const uint4* src = (const uint4*) kIq1mCodes;
         uint4* dst = (uint4*) tab;
@@ -871,12 +871,12 @@ __global__ void __launch_bounds__(kThreads) set_kernel(const SetArgs a) {
     }
 }
 
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
 // the same on the tensor cores (sm_70+): 8 warps each 16 rows x 32 outputs, the tiles F16 in shared memory
 constexpr int kLdT = 40;
 template <int T, bool GATE_UP>
 __global__ void __launch_bounds__(kThreads) set_tc_kernel(const SetArgs a) {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 700
     namespace wm = nvcuda::wmma;
     struct Tiles {
         __half x[BM][kLdT], wg[BN][kLdT], wu[GATE_UP ? BN : 1][kLdT];
@@ -1257,7 +1257,7 @@ struct IqArchTune {
 };
 
 const IqArchTune& iq_arch_tune() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     static const IqArchTune kHip{0, 0, false, false, false, 0, 0, kLightRows};
     return kHip;
 #else
@@ -1408,7 +1408,7 @@ bool tc_ok() {   // per-arch Tensor Core gate (sm_70+); STRATA_DS4_NO_TC=1 keeps
 // its codebook loaded once; HIP keeps the full grid (one tile a block)
 template <auto Kernel>
 int resident_ctas() {   // (a static a kernel: the occupancy differs by the codebook's shared memory)
-#if defined(STRATA_USE_HIP) || defined(STRATA_METAL)
+#if defined(STRATA_BUILD_WAVE32) || defined(STRATA_METAL)
     return 1 << 30;
 #else
     static std::atomic<int> cache[16];
@@ -1466,10 +1466,10 @@ void dn_ne(const Args& a, int groups, int ne, cudaStream_t s) {
 #include "ds4_iq_hip.inc"
 template <int T, bool GU>
 void launch_set(const SetArgs& a, dim3 grid, cudaStream_t s) {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     if (hipk::launch<T, GU>(a, s)) return;   // (gfx12, STRATA_DS4_HIPK=1: the matrix-core tiles)
 #endif
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
     if (tc_ok()) {
         strata_ds4_launch(set_tc_kernel<T, GU>, grid, kThreads, 0, s, a);
         return;
@@ -1515,7 +1515,7 @@ bool light_on() {   // STRATA_DS4_NO_LIGHT=1: every set through the GEMM tiles
         return v[0] == '1' ? 0 : 1;
     }();
     if (env >= 0) return env != 0;
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     // RDNA2 (gfx103x, e.g. RX 6700 XT): light_kernel_rows<kQ1_0, 16, true> hits an AMDGPU
     // memory aperture fault during chunked prefill; set_kernel runs at identical throughput
     // (~79 tok/s pp4K, ~108 tok/s pp8K) with zero faults.
@@ -1594,7 +1594,7 @@ void mv_nc(const Jobs& J, int nj, int max_n, int max_c, cudaStream_t s) {
         }
     }
     const dim3 grid((unsigned) ((max_n + kWarps - 1) / kWarps), (unsigned) nj);
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     // gfx12 (HIP), Q2_K: the 1-column and the 4/16-column instantiations of this GEMV round a column one ulp apart on some outputs
     // (ds4_gguf_test --rows on p620 and r9700: about 0.4% of the outputs on random data; it depends on the call's column count class
     // only - not on the neighbours, the column's place, nor the int8 rounding of the activations; cause not found).  Every Q2_K call
@@ -1693,7 +1693,7 @@ __global__ void __launch_bounds__(kThreads) dq_rows_q5k_kernel(const uint8_t* __
     }
 }
 
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
 // Cleanroom FP16->FP32 WMMA Tensor Core GEMM (64x128x32 tile, double-buffered SMEM + reg-staged LDG/MMA overlap).
 // Computes y[r][c] = sum_k x16[r][k] * w16[c][k] (+ beta * y[r][c]) for r < rows, c < nc.
 // Used on GB10 (sm_121) under CUDA 12.x where libcublas lacks native sm_121 TC SASS (~9.8 TFLOPS fallback vs 36-50+ TFLOPS here).
@@ -1702,7 +1702,7 @@ __global__ void __launch_bounds__(kThreads) wmma_gemm_f16_f32_kernel(
     const uint16_t* __restrict__ x16, int ldx,
     float* __restrict__ y, int ldy,
     int rows, int nc, int K, float beta) {
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 700
     namespace wm = nvcuda::wmma;
     constexpr int kBM = 64;
     constexpr int kBN = 128;
@@ -1953,7 +1953,7 @@ __global__ void __launch_bounds__(kThreads) dq_rows_kernel(const uint8_t* __rest
 // forces it, and only for the types its staging serves (dq_old_ok); anywhere else DS4_DQ_OLD=0 forces kernel2 and DS4_DEFAULTS=026 /
 // DS4_DQ_OLD=1 keep 0.2.6's kernel.  The detection is the device's gcnArchName (HIP only; a CUDA build has no gfx11).
 static bool dq_device_is_gfx11() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     static std::atomic<int> cache[64];   // 0 unknown, 1 no, 2 yes
     int dev = 0;
     cudaGetDevice(&dev);
@@ -2133,7 +2133,7 @@ bool light_down(const SetArgs& a, cudaStream_t s) {
 }
 
 bool hipk_force(int mode) {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     hipk::force_mode().store(mode, std::memory_order_relaxed);
     return mode < 0 || hipk::ok_device() || mode == 0;
 #else
@@ -2142,7 +2142,7 @@ bool hipk_force(int mode) {
 #endif
 }
 long long hipk_launches() {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     return hipk::launches().load(std::memory_order_relaxed);
 #else
     return -1;
@@ -2326,7 +2326,7 @@ bool device_is_gb10() {
 
 bool gemm_f16_f32_wmma(const uint16_t* w16, int ldw, const uint16_t* x16, int ldx,
                        float* y, int ldy, int rows, int nc, int k, float beta, cudaStream_t s) {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     (void) w16; (void) ldw; (void) x16; (void) ldx; (void) y; (void) ldy;
     (void) rows; (void) nc; (void) k; (void) beta; (void) s;
     return false;

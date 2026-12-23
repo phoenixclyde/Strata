@@ -5,7 +5,7 @@
 // provenance notice and MIT licence (engine/third_party/ggml/LICENSE).
 #include <cstdint>
 
-#if defined(__CUDACC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_BUILD_HIP)
 #ifndef GGML_COMMON_IMPL_CUDA
 #define GGML_COMMON_IMPL_CUDA
 #endif
@@ -17,7 +17,7 @@
 
 namespace strata::nemochonk::iq {
 
-#if defined(__CUDACC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_BUILD_HIP)
 
 namespace dev {
 #include "strata/quant/strata-quant-common.h"
@@ -30,7 +30,7 @@ namespace dev {
 namespace {
 struct Iq1sGridAdapter {
     __device__ __forceinline__ uint2 load_u2(uint32_t idx) const {
-#if defined(__CUDA_ARCH__)
+#if defined(STRATA_CUDA_ARCH)
         const uint32_t g = __ldg(&dev::iq1s_grid_gpu[idx]);
         const uint32_t lo = __vsub4(g & 0x0F0F0F0Fu, 0x01010101u);
         const uint32_t hi = __vsub4((g >> 4) & 0x0F0F0F0Fu, 0x01010101u);
@@ -48,7 +48,7 @@ struct Iq1sGridAdapter {
 #endif
     }
     __device__ __forceinline__ uint32_t half_word(uint32_t idx, int half_w) const {
-#if defined(__CUDA_ARCH__)
+#if defined(STRATA_CUDA_ARCH)
         const uint32_t g = __ldg(&dev::iq1s_grid_gpu[idx]);
         return __vsub4((half_w ? (g >> 4) : g) & 0x0F0F0F0Fu, 0x01010101u);
 #else

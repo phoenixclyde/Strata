@@ -9,7 +9,7 @@
 // with exact stock native_mmvq warp-ascending + XOR-16,8,4,2,1 FP32 reduction trees.
 #pragma once
 
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
 #define KQP_DENSE_WMMA_GFX12 1
 #define KQP_DENSE_WMMA_GFX11 0
 #define KQP_DENSE_HAS_WMMA   1
@@ -26,7 +26,7 @@ __device__ __forceinline__ kqp_i32x8_t kqp_wmma_s8_4(int a4, int b4, kqp_i32x8_t
     const kqp_i8_frag_t fb = (hi == 0) ? kqp_i8_frag_t{b4, 0} : kqp_i8_frag_t{0, 0};
     return __builtin_amdgcn_wmma_i32_16x16x16_iu8_w32_gfx12(true, fa, true, fb, c, false);
 }
-#elif defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1100__) || defined(__gfx1101__) || \
+#elif defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1100__) || defined(__gfx1101__) || \
       defined(__gfx1102__) || defined(__gfx1103__) || defined(__gfx1150__) || defined(__gfx1151__) || defined(__gfx1152__))
 #define KQP_DENSE_WMMA_GFX12 0
 #define KQP_DENSE_WMMA_GFX11 1

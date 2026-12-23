@@ -14,7 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#if defined(__CUDACC__)
+#if defined(STRATA_COMPILER_CUDA)
 #define STRATA_T32_DENSE_EXACT_HD __host__ __device__
 #else
 #define STRATA_T32_DENSE_EXACT_HD
@@ -22,7 +22,7 @@
 
 namespace strata::kernels::t32_dense_exact {
 
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && \
+#if !defined(STRATA_BUILD_HIP) && \
     !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(SYCL_LANGUAGE_VERSION)
 inline constexpr bool kBackendSupported = true;
 #else

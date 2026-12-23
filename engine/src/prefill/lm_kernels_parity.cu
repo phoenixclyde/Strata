@@ -163,7 +163,7 @@ void check_scatter(int64_t tokens, int64_t rows, int max_per_tok, uint32_t seed)
     cudaFree(d_ur);
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 void check_write_tok(int64_t T, int64_t ldx, uint32_t seed) {
     std::mt19937 g(seed);
     std::normal_distribution<float> nd(0.0f, 1.0f);
@@ -433,7 +433,7 @@ int main(int argc, char** argv) {
     check_scatter(4096, 5000, 8, 3);    // several sub-chunks of a super-chunk
     check_scatter(8192, 8192, 1, 4);    // every token once
     check_scatter(300, 2400, 8, 5);     // every token at its limit
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     check_write_tok(64, D, 11);
     check_write_tok(513, D, 12);
     check_write_tok(513, D + 64, 13);

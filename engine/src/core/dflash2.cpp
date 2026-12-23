@@ -148,7 +148,7 @@ Dflash2Drafter::~Dflash2Drafter() {
     prof_report();
     prof_free();
     const OnDevice on_device(device_);
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     spec_ctx_cancel();
     if (cs2_ && !spec_ctx_timed_out_) cudaStreamSynchronize(cs2_);
     for (cudaGraphExec_t& e : ctx_exec_)
@@ -525,7 +525,7 @@ bool Dflash2Drafter::make_streams(std::string& err) {
     };
     int prio_lo = 0, prio_hi = 0;
     cudaError_t ce = cudaSuccess;
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     static const bool hi_prio = [] { const char* e = std::getenv("STRATA_DF2_PRIO"); return e && e[0] == '1'; }();
     if (hi_prio && hipDeviceGetStreamPriorityRange(&prio_lo, &prio_hi) != hipSuccess) {
         (void) hipGetLastError();
@@ -713,7 +713,7 @@ bool Dflash2Drafter::alloc(std::string& err) {
     sparse_kv_on_ = !blob_shared_ && ring_bf16_ && r9700_q4_draft_part("STRATA_R9700_Q4_DF2_SPARSE_KV", true);
     if (sparse_kv_on_) {
         int def_long_cap = 24576;
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_BUILD_HIP)
         // Preserve 100% expert residency on 24 GB consumer cards (RTX 4090 / 3090): 8192 BF16 slots = 80 MiB
         // (more than offset by the -158 MiB Q4_0 draft head savings!).
         {
@@ -962,7 +962,7 @@ bool Dflash2Drafter::bind(const WeightTable& wt, const NativeHead* head, const s
     if (dhead_ != nullptr && !dhead_shared_ && head_type_ == 14 && kernels::native_q6_k_packed_enabled()) {
         kernels::native_q6_k_pack(dhead_, (int) N_, (int) n_dvocab_, "dflash2 draft head");
     }
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
     // Dynamic Draft-Vocab Shortlist (base frequency vocab + 1,024 live prompt/output tokens) + fused INT8 MMA top-16 head.
     // Opt-in via STRATA_DF2_SHORTLIST=1 (default OFF on Blackwell where full draft_vocab.bin preserves peak acceptance).
     static const bool shortlist_on = [] {
@@ -1222,7 +1222,7 @@ bool Dflash2Drafter::record_block(cudaStream_t cs, std::string& err, bool rope) 
         }
         if (!skip_part("head")) {
             bool fused_short_done = false;
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
             if (short_i8_ != nullptr && short_scratch_ != nullptr && short_base_ > 0 && !tree_mode_) {
                 const int max_r = short_base_ + (short_live_on_ ? kShortlistLiveMax : 0);
                 fused_short_done = kernels::df2_head_i8_mma_topk(
@@ -1327,7 +1327,7 @@ bool Dflash2Drafter::capture(int n, const float* taps, std::string& err) {
         kernels::df2_rope_table_inv(d_meta_, 16, rope_inv_, rt_ctx_, cs_);   // the context rows' and the block rows' tables in one launch, before the branches split
         // the context update (fc, the keys and values) and the block's front run side by side: they meet before each layer's attention
         // measured: -0.3 ms a round on an RTX 3060, +0.0..0.7 on a Strix Halo (gfx1151), so the HIP builds keep one stream (STRATA_DF2_FORK=1 / 0 overrides)
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
         static const bool fork_default = false;
 #else
         static const bool fork_default = true;
@@ -1402,7 +1402,7 @@ bool Dflash2Drafter::clone_bind(const Dflash2Drafter& parent, std::string& err) 
 
 bool Dflash2Drafter::copy_state_from(Dflash2Drafter& src, std::string& err) {
     if (src.device_ != device_ || src.L_ != L_ || src.N_ != N_ || src.NKV_ != NKV_ || src.taps_ != taps_ || src.ring_bf16_ != ring_bf16_) { err = "dflash2: the two drafters are not alike"; return false; }
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     src.spec_ctx_cancel();
     spec_ctx_cancel();
 #endif
@@ -1436,7 +1436,7 @@ void Dflash2Drafter::clear_deferred() {
 
 #endif  // STRATA_RTX30_CUDA
 float* Dflash2Drafter::defer_rows(int64_t pos0, int n, std::string& err, bool batch) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     spec_ctx_cancel();
 #endif
     const size_t width = taps_.size() * (size_t) N_;
@@ -1476,7 +1476,7 @@ float* Dflash2Drafter::defer_rows(int64_t pos0, int n, std::string& err, bool ba
 }
 
 bool Dflash2Drafter::catch_up(int64_t upto, std::string& err) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     spec_ctx_cancel();
 #endif
     if (!has_deferred()) return true;
@@ -1516,7 +1516,7 @@ bool Dflash2Drafter::catch_up(int64_t upto, std::string& err) {
 void Dflash2Drafter::set_max_drafts(int n) {
     n = std::max(1, std::min(n, (int) kDrafts));
     if (n == ndraft_) return;
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     spec_ctx_cancel();
     spec_ctx_ready_ = false;
 #endif
@@ -1531,7 +1531,7 @@ void Dflash2Drafter::set_max_drafts(int n) {
 }
 
 void Dflash2Drafter::set_tree_mode(bool on, bool tail_sink) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     if (on) spec_ctx_cancel();
 #endif
     if (on == tree_mode_ && tail_sink == tree_sink_) return;
@@ -1620,7 +1620,7 @@ bool Dflash2Drafter::prepare(const float* taps, std::string& err) {
     return true;
 }
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
 bool Dflash2Drafter::capture_spec_ctx(int n, const float* taps, std::string& err) {
     if (n < 1 || n > kRows) { err = "dflash2: spec_ctx n out of range"; return false; }
     cudaGraphExec_t& slot = ctx_exec_[n];
@@ -1874,7 +1874,7 @@ void Dflash2Drafter::init_ring_log() {
 }
 
 void Dflash2Drafter::reset() {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     spec_ctx_cancel();
 #endif
     clear_deferred();
@@ -1897,7 +1897,7 @@ void Dflash2Drafter::shortlist_reset_live() {
 }
 
 void Dflash2Drafter::shortlist_observe_tokens(const int32_t* toks, int64_t n) {
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
     if (!short_live_on_ || short_i8_ == nullptr || full_head_w_ == nullptr || toks == nullptr || n <= 0) return;
     if (short_live_ >= kShortlistLiveMax) return;
     std::vector<int32_t> add;
@@ -1929,7 +1929,7 @@ void Dflash2Drafter::shortlist_observe_tokens(const int32_t* toks, int64_t n) {
 }
 
 void Dflash2Drafter::discard_live() {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     spec_ctx_cancel();
 #endif
     clear_deferred();
@@ -2147,7 +2147,7 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
     last_ms = 0;
     last_swapped = false;
     std::string err;
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     spec_ctx_cancel();
 #endif
     (void) context_wait(err);
@@ -2238,7 +2238,7 @@ void Dflash2Drafter::note_rows(const int32_t* toks, int64_t n, int64_t pos0) {
 }
 
 bool Dflash2Drafter::context(const float* taps, int64_t n, int64_t pos0, std::string& err) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     if (spec_ctx_in_flight_) {
         if (spec_ctx_ev_valid_ && taps == spec_ctx_taps_ && pos0 == spec_ctx_pos0_ && pos0 >= 0 &&
             n >= 1 && n <= spec_ctx_n_ && epoch_ == spec_ctx_epoch_) {
@@ -2381,7 +2381,7 @@ bool Dflash2Drafter::context(const float* taps, int64_t n, int64_t pos0, std::st
 }
 
 bool Dflash2Drafter::context_async(const float* taps, int64_t n, int64_t pos0, std::string& err) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     spec_ctx_cancel();
 #endif
     if (n < 1) { err = "dflash2: context_async rows out of range"; return false; }
@@ -2513,7 +2513,7 @@ bool Dflash2Drafter::draft_launch(const float* taps, int n_new, int64_t pos0, in
     const Clock::time_point t0 = Clock::now();
     const bool wide = n_new > kRows;
     bool spec_ctx_hit = false;
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     int spec_ctx_n_hit = 0;
     if (spec_ctx_in_flight_) {
         const bool taps_ok = (graph_taps_ == nullptr || graph_taps_ == taps);
@@ -2576,7 +2576,7 @@ bool Dflash2Drafter::draft_launch(const float* taps, int n_new, int64_t pos0, in
         if ((!wide && !record_context(taps, n_new, cs_, err)) || !record_block(cs_, err)) return false;
         prof_collect();
     } else {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
         if (spec_ctx_hit) {
             bool cleared_on_cs = false;
             auto fail_spec = [&](const char* stage, cudaError_t ce) -> bool {
@@ -2863,7 +2863,7 @@ bool Dflash2Drafter::draft_finish(int32_t* drafts, float* probs, std::string& er
 
 bool Dflash2Drafter::debug_ring(std::vector<float>& kv, std::vector<int64_t>& tags, std::string& err) {
     const OnDevice on_device(device_);
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
     spec_ctx_cancel();
 #endif
     if (!context_wait(err)) return false;

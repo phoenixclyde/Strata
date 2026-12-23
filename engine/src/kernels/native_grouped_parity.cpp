@@ -378,7 +378,7 @@ void bench(cudaStream_t s, std::mt19937& rng) {
 }
 
 
-#if defined(STRATA_Q4_OPT) && !defined(__HIP_PLATFORM_AMD__) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_COMPILER_HIP)
 void check_moe_sh9(cudaStream_t s, std::mt19937& rng, bool do_bench) {
     {
         int dev = 0, maj = 0, mnr = 0;
@@ -614,7 +614,7 @@ void check_moe_sh9(cudaStream_t s, std::mt19937& rng, bool do_bench) {
 
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);   // keep the trail on a crash
-#if defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_BUILD_HIP)
     {   // gfx1151 defaults to expert mode 8 (the fused gate/up + SwiGLU + q8_1 LDS kernel) for an unstrided call and to the CUDA layout
         // for a strided one; the two sum in a different order, so "bitwise equal to v1" does not hold between them there (summation
         // order only: round 0214 diagnosis, RESULTS-ENGAMD.md).  Pin the CUDA layout for both runs unless the caller chose a mode.
@@ -661,7 +661,7 @@ int main(int argc, char** argv) {
     for (int gu : {19, 29, 16, 17, 22, 18, 21})
         for (int dt : {16, 17, 22, 18, 21}) check(gu, dt, 2048, 512, s, rng);
     }
-#if defined(STRATA_Q4_OPT) && !defined(__HIP_PLATFORM_AMD__) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_BUILD_HIP) && !defined(STRATA_COMPILER_HIP)
     check_moe_sh9(s, rng, do_bench);
 #endif
     if (do_bench && !sh9_only) bench(s, rng);

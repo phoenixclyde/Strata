@@ -41,7 +41,7 @@ inline bool parse_bool_env(const char* v) {
 }
 
 inline bool shared_idx_pool_enabled() {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL) || defined(SYCL_LANGUAGE_VERSION)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_BUILD_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL) || defined(SYCL_LANGUAGE_VERSION)
     return false;
 #else
     static const bool on = [] {

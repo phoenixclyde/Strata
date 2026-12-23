@@ -160,7 +160,7 @@ void ple(cudaStream_t s) {
     }
 }
 
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
 // Independent slots and interleaved proposals of the same slot, including the self-commit/no-snapshot case.
 void ple_slots(cudaStream_t s) {
     constexpr int N = k::NG_N_EMBD, D = k::NG_HC_DIM, HS = k::NG_HIST * D;
@@ -227,7 +227,7 @@ int main() {
     ck(cudaStreamCreateWithFlags(&s, cudaStreamNonBlocking), "stream");
     gr_post(s);
     // the engine's own rule for the batched PLE post-ops (prefill.cpp ple_batch_enabled, same toolkit arguments): off for a CUDA 12.8 build on a 12.0 card unless STRATA_PLE_BATCH says otherwise
-#if defined(CUDART_VERSION) && !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if defined(CUDART_VERSION) && !defined(STRATA_BUILD_HIP)
     constexpr int kRt = CUDART_VERSION;
     constexpr bool kHip = false;
 #else
@@ -236,7 +236,7 @@ int main() {
 #endif
     if (strata::ple_batch_resolve(std::getenv("STRATA_PLE_BATCH"), kRt, kHip, prop.major, prop.minor)) {
         ple(s);
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL)
         ple_slots(s);
 #endif
     }

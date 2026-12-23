@@ -20,7 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
 #include <cuda_runtime.h>
 #endif
 
@@ -99,7 +99,7 @@ inline bool card_ok(int dev) {
     static std::atomic<int> cache[64]{};
     int st = cache[dev].load(std::memory_order_acquire);
     if (st != 0) return st == 1;
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
     cudaDeviceProp p{};
     const bool got = (cudaGetDeviceProperties(&p, dev) == cudaSuccess);
     if (!got) (void)cudaGetLastError();
@@ -136,7 +136,7 @@ inline int r9700_q4_mode(int dev) {
 
 inline int r9700_q4_mode() {
     if (r9700_detail::env_mode() < 0) return 0;
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess) { (void)cudaGetLastError(); return 0; }
     return r9700_q4_mode(dev);

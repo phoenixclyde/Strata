@@ -64,7 +64,7 @@ __device__ __forceinline__ float mmvf_warp_sum(float value) {
 // non-zero `fast` on CUDA, as before.  A HIP q4_lite build (-DSTRATA_HALO_Q4_BUILD=ON, or the RDNA23 cards' build) compiles them only for the cards that
 // switch them on: there they also need bit 2 (4), which mmvf_fast sets when q4_opt_enabled() (STRATA_HALO_Q4=1 on a Strix Halo), so every other AMD card
 // in that binary reads a 2048-wide row as a build without the macro did.
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 #define STRATA_MMVF_Q4W(fast) (((fast) & 4) != 0)
 #else
 #define STRATA_MMVF_Q4W(fast) ((fast) != 0)
@@ -413,7 +413,7 @@ int mmvf_fast_bit() {
     static int per_dev[64];   // 0 unknown, else bit + 1
     const char* e = std::getenv("STRATA_SMALL_UNR");
     if (e != nullptr) return std::atoi(e) & 1;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return 0;
 #else
     int dev = 0;
@@ -438,7 +438,7 @@ int mmvf_fast() {
         if (on) std::atexit(mmvf_chk_report);
         return on;
     }();
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     // the q4_lite 2048-wide read (STRATA_MMVF_Q4W): only where q4_opt_enabled() (a constant false without STRATA_Q4_OPT)
     return (chk ? 2 : b) | (strata::core::q4_opt_enabled() ? 4 : 0);
 #else
@@ -605,7 +605,7 @@ __global__ void bf16_f32_mmvf_multi_aux_cta_kernel(const float* x_, int64_t ldx,
 }
 #endif   // STRATA_Q4_OPT
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 // R9700 (gfx1201) 1-launch BF16 WMMA router + shared-expert gate (n_in=2048, n_out=256, T=4..16).
 // 17 CTAs (16 router tiles of 16 rows + 1 aux CTA) x 256 threads (8 waves, 8-way K-split = 256 K-elems/wave).
 // Cuts 40-layer router GEMV from 1.13 ms -> ~0.15 ms!
@@ -613,7 +613,7 @@ __global__ void __launch_bounds__(256) bf16_router_wmma_r97_kernel(
     const float* __restrict__ x, int64_t ldx, const uint16_t* __restrict__ w,
     float* __restrict__ y, int64_t ldy, const uint16_t* __restrict__ w_aux,
     float* __restrict__ y_aux, int64_t ldy_aux, int n_tok) {
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
     const int tid = (int) threadIdx.x;
     const int wave = tid >> 5;
     const int lane = tid & 31;
@@ -733,7 +733,7 @@ __global__ void __launch_bounds__(256) bf16_gemm_wmma_r97_kernel(
     const float* __restrict__ x, int64_t ldx,
     const uint16_t* __restrict__ w, float* __restrict__ y, int64_t ldy,
     int n_in, int n_tok) {
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
     using bf16x8_t = __bf16 __attribute__((ext_vector_type(8)));
     using f32x8_t  = float  __attribute__((ext_vector_type(8)));
     const int tid  = (int) threadIdx.x;
@@ -810,7 +810,7 @@ __global__ void __launch_bounds__(256) bf16_router_wmma_mt_r97_kernel(
     const float* __restrict__ x, int64_t ldx, const uint16_t* __restrict__ w,
     float* __restrict__ y, int64_t ldy, const uint16_t* __restrict__ w_aux,
     float* __restrict__ y_aux, int64_t ldy_aux, int n_tok) {
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
     constexpr int kRows = MTILE * 16;
     const int tid = (int) threadIdx.x;
     const int wave = tid >> 5;
@@ -937,7 +937,7 @@ __global__ void __launch_bounds__(256) bf16_gemm_wmma_mt_r97_kernel(
     const uint16_t* __restrict__ w1, float* __restrict__ y1, int64_t ldy1, int n_out1,
     const uint16_t* __restrict__ w2, float* __restrict__ y2, int64_t ldy2,
     int n_in, int n_tok) {
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
     constexpr int kRows = MTILE * 16;
     using bf16x8_t = __bf16 __attribute__((ext_vector_type(8)));
     using f32x8_t  = float  __attribute__((ext_vector_type(8)));
@@ -1029,7 +1029,7 @@ __global__ void __launch_bounds__(256) bf16_gemm_wmma_mt_r97_kernel(
 
 #endif
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 // R9700 (gfx1201) 0-ULP bit-identical multi-row BF16 GEMV (RPB rows/CTA, static 4-token chunks -> 0 m0 stalls,
 // 4x fewer x loads vs 1-row/CTA, bitwise identical to bf16_f32_mmvf_multi_kernel<256, NT, true>).
 template <int K0, int NT, int RPB>
@@ -1047,7 +1047,7 @@ __device__ __forceinline__ void bf16_r97_fma4(float acc[RPB][NT], const float w0
     if constexpr (K0 + 1 < NT) one(K0 + 1);
     if constexpr (K0 + 2 < NT) one(K0 + 2);
     if constexpr (K0 + 3 < NT) one(K0 + 3);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
 #pragma unroll
     for (int r = 0; r < RPB; ++r) {
         if constexpr (K0 + 0 < NT) asm volatile("" : "+v"(acc[r][K0 + 0]));
@@ -1168,7 +1168,7 @@ __device__ __forceinline__ void bf16_lds_r97_chunk(
         if constexpr (T0 + 1 < NT && 1 < T_CHUNK) one(1, T0 + 1);
         if constexpr (T0 + 2 < NT && 2 < T_CHUNK) one(2, T0 + 2);
         if constexpr (T0 + 3 < NT && 3 < T_CHUNK) one(3, T0 + 3);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
         if constexpr (T0 + 0 < NT && 0 < T_CHUNK) { asm volatile("" : "+v"(acc0[T0 + 0])); if constexpr (RPB >= 2) asm volatile("" : "+v"(acc1[T0 + 0])); }
         if constexpr (T0 + 1 < NT && 1 < T_CHUNK) { asm volatile("" : "+v"(acc0[T0 + 1])); if constexpr (RPB >= 2) asm volatile("" : "+v"(acc1[T0 + 1])); }
         if constexpr (T0 + 2 < NT && 2 < T_CHUNK) { asm volatile("" : "+v"(acc0[T0 + 2])); if constexpr (RPB >= 2) asm volatile("" : "+v"(acc1[T0 + 2])); }
@@ -1178,7 +1178,7 @@ __device__ __forceinline__ void bf16_lds_r97_chunk(
         if constexpr (T0 + 5 < NT && 5 < T_CHUNK) one(5, T0 + 5);
         if constexpr (T0 + 6 < NT && 6 < T_CHUNK) one(6, T0 + 6);
         if constexpr (T0 + 7 < NT && 7 < T_CHUNK) one(7, T0 + 7);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
         if constexpr (T0 + 4 < NT && 4 < T_CHUNK) { asm volatile("" : "+v"(acc0[T0 + 4])); if constexpr (RPB >= 2) asm volatile("" : "+v"(acc1[T0 + 4])); }
         if constexpr (T0 + 5 < NT && 5 < T_CHUNK) { asm volatile("" : "+v"(acc0[T0 + 5])); if constexpr (RPB >= 2) asm volatile("" : "+v"(acc1[T0 + 5])); }
         if constexpr (T0 + 6 < NT && 6 < T_CHUNK) { asm volatile("" : "+v"(acc0[T0 + 6])); if constexpr (RPB >= 2) asm volatile("" : "+v"(acc1[T0 + 6])); }
@@ -1502,12 +1502,12 @@ bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t* 
     static const bool rows = [] { const char* v = std::getenv("STRATA_MMVF_ROWS"); return v && v[0] == '1'; }();
 #ifdef STRATA_Q4_OPT
     const int aux_max_t =
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
         strata::core::r9700_q4_active() ? 16 : 8;
 #else
         8;
 #endif
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (strata::core::r9700_q4_router_wmma() &&
         n_in == 2048 && n_out == 256 && n_tok >= strata::core::r9700_q4_dense_wmma_min_t() && n_tok <= 64 && (ldx & 3) == 0 &&
         x != nullptr && w != nullptr && y != nullptr && w_aux != nullptr && y_aux != nullptr &&
@@ -1531,7 +1531,7 @@ bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t* 
         return true;
     }
 #endif
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (strata::core::r9700_q4_bf16_rows() && n_tok >= 4 && n_tok <= 32 && n_out >= 64 && n_in > 0 && (n_in & 1) == 0 &&
         (ldx & 1) == 0 && x != nullptr && w != nullptr && y != nullptr && w_aux != nullptr && y_aux != nullptr &&
         (reinterpret_cast<uintptr_t>(x) & 7u) == 0 && mmvf_block_size(n_in) == 256) {
@@ -1591,7 +1591,7 @@ bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t* 
                 case 6: bf16_f32_mmvf_multi_aux_cta_kernel<256, 6><<<(unsigned)(no + 1), 256, 0, st>>>(x, ldx, w, y, ldy, w_aux, y_aux, ldy_aux, ni, no, f); break;
                 case 7: bf16_f32_mmvf_multi_aux_cta_kernel<256, 7><<<(unsigned)(no + 1), 256, 0, st>>>(x, ldx, w, y, ldy, w_aux, y_aux, ldy_aux, ni, no, f); break;
                 case 8: bf16_f32_mmvf_multi_aux_cta_kernel<256, 8><<<(unsigned)(no + 1), 256, 0, st>>>(x, ldx, w, y, ldy, w_aux, y_aux, ldy_aux, ni, no, f); break;
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
                 case 9: bf16_f32_mmvf_multi_aux_cta_kernel<256, 9> <<<(unsigned)(no + 1), 256, 0, st>>>(x, ldx, w, y, ldy, w_aux, y_aux, ldy_aux, ni, no, f); break;
                 case 10: bf16_f32_mmvf_multi_aux_cta_kernel<256, 10><<<(unsigned)(no + 1), 256, 0, st>>>(x, ldx, w, y, ldy, w_aux, y_aux, ldy_aux, ni, no, f); break;
                 case 11: bf16_f32_mmvf_multi_aux_cta_kernel<256, 11><<<(unsigned)(no + 1), 256, 0, st>>>(x, ldx, w, y, ldy, w_aux, y_aux, ldy_aux, ni, no, f); break;
@@ -1673,7 +1673,7 @@ bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t* 
 }
 
 
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
 #define STRATA_BF16_TC_SM80 1
 #else
 #define STRATA_BF16_TC_SM80 0
@@ -1910,7 +1910,7 @@ __global__ void __launch_bounds__(128) bf16_gemm_tc_ksplit_kernel(
 #endif
 }
 
-#if !defined(__HIPCC__) && defined(CUDART_VERSION) && (CUDART_VERSION >= 12000) && (STRATA_VERIFY_MAX_T >= 16)
+#if !defined(STRATA_COMPILER_HIP) && defined(CUDART_VERSION) && (CUDART_VERSION >= 12000) && (STRATA_VERIFY_MAX_T >= 16)
 // Blackwell sm_120 (sm_90+) K8-A DSM-Cluster Split-K BF16 Tensor Core GEMM (n_tok = 9..64, n_out <= 512):
 // Splits n_in/64 K-chunks evenly across KS in {4, 8} cluster ranks (grid = (n_tiles * KS, ceil(T/32), 1),
 // clusterDim = (KS, 1, 1)). Reduces 16*MAX_T partial outputs across peers in fixed deterministic order
@@ -1920,7 +1920,7 @@ template <int NTILES, int KS>
 __global__ void __launch_bounds__(128) bf16_gemm_tc_dsm_ks_kernel(
     const float* __restrict__ x, int64_t ldx, const uint16_t* __restrict__ w,
     float* __restrict__ y, int64_t ldy, int n_in, int n_out, int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
     static_assert(KS == 4 || KS == 8, "KS must be 4 or 8");
     constexpr int MAX_T = NTILES * 8;
     const int tid = (int) threadIdx.x;
@@ -2148,7 +2148,7 @@ static bool bf16_tc_dsm_ks_dispatch(int ks_req, const float* x, int64_t ldx, con
 #endif
 
 static bool bf16_kqp_exact() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     return strata::core::kqp_parallel_exact()
@@ -2160,7 +2160,7 @@ static bool bf16_kqp_exact() {
 }
 
 static bool bf16_tc_enabled() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static const int env = [] {
@@ -2192,7 +2192,7 @@ bool bf16_gemv_pair_r97(const float* x, int64_t ldx,
                         const uint16_t* w1, float* y1, int64_t ldy1, int64_t n_out1,
                         const uint16_t* w2, float* y2, int64_t ldy2, int64_t n_out2,
                         int64_t n_in, int n_tok, void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (!strata::core::r9700_q4_bf16_wmma()) return false;
     static const bool on = strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_BF16_PAIR", true);
     if (!on) return false;
@@ -2223,7 +2223,7 @@ void bf16_gemv_fp32_mmvf_multi(const float* x, int64_t ldx, const uint16_t* w, f
     if (n_tok < 1 || n_tok > STRATA_VERIFY_MAX_T || n_in <= 0 || (n_in & 1) != 0 || n_out <= 0 || (ldx & 1) != 0 ||
         x == nullptr || w == nullptr || y == nullptr || (reinterpret_cast<uintptr_t>(x) & 7u) != 0)
         throw std::invalid_argument("bf16_gemv_fp32_mmvf_multi: 1..8 rows (16 in a wide build), even n_in/ldx, aligned pointers");
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (strata::core::r9700_q4_bf16_wmma() &&
         n_tok >= strata::core::r9700_q4_dense_wmma_min_t() && n_tok <= 64 &&
         n_in >= 256 && (n_in % 256) == 0 && n_out >= 16 && (n_out % 16) == 0 && (ldx & 3) == 0 &&
@@ -2292,7 +2292,7 @@ void bf16_gemv_fp32_mmvf_multi(const float* x, int64_t ldx, const uint16_t* w, f
         const cudaStream_t st_tc = (cudaStream_t) stream;
         const unsigned g_tc = (unsigned) ((n_out + 15) / 16);
         bool dsm_ran = false;
-#if !defined(__HIPCC__) && defined(CUDART_VERSION) && (CUDART_VERSION >= 12000) && (STRATA_VERIFY_MAX_T >= 16)
+#if !defined(STRATA_COMPILER_HIP) && defined(CUDART_VERSION) && (CUDART_VERSION >= 12000) && (STRATA_VERIFY_MAX_T >= 16)
         const int dsm_ks = bf16_tc_dsm_ks_mode();
         if (dsm_ks > 0 && n_out <= 512 && n_in >= 1024) {
             if (n_tok <= 64) {

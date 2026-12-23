@@ -21,7 +21,7 @@ using Q81Block = strata::glimmer::tc16::Q81Block;
 namespace pdl = strata::glimmer::pdl;
 
 __device__ __forceinline__ float kq_bf16_to_f32(__nv_bfloat16 x) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     return __bfloat162float(x);
 #else
     unsigned short raw;
@@ -36,7 +36,7 @@ __device__ __forceinline__ float kq_bf16_u16_to_f32(uint16_t raw) {
 }
 
 __device__ __forceinline__ __nv_bfloat16 kq_f32_to_bf16(float x) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     return __float2bfloat16(x);
 #else
     unsigned int bits = __float_as_uint(x);
@@ -175,7 +175,7 @@ __device__ __forceinline__ float q81_finite_clamp(float v) {
 }
 
 __device__ __forceinline__ float q81_div_full(float a, float b) {
-#if defined(__CUDA_ARCH__)
+#if defined(STRATA_CUDA_ARCH)
     float r;
     asm("div.full.f32 %0, %1, %2;" : "=f"(r) : "f"(a), "f"(b));
     return r;
@@ -230,7 +230,7 @@ __device__ __forceinline__ T kq_ld_act(const T* p) {
 
 template <bool Stream>
 __device__ __forceinline__ uint4 kq_ld_w_u4(const uint4* src) {
-#if !defined(STRATA_USE_HIP) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_BUILD_WAVE32) && defined(STRATA_CUDA_ARCH)
     if constexpr (Stream) {
         uint4 z;
         asm("ld.global.cs.v4.u32 {%0,%1,%2,%3},[%4];"
@@ -5703,7 +5703,7 @@ k_kquant_moe_w2_grouped_tc(const uint8_t* __restrict__ inter_act_img, const GpuE
 }  // namespace
 
 bool nc_kquant_grouped_tc_supported(NcQuantType w1_qt, NcQuantType w2_qt, int latent_dim, int inter_dim) {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     (void)w1_qt; (void)w2_qt; (void)latent_dim; (void)inter_dim;
     return false;
 #else

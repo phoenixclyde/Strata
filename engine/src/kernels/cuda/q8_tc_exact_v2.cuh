@@ -29,14 +29,14 @@
 
 namespace {
 
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(SYCL_LANGUAGE_VERSION)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(SYCL_LANGUAGE_VERSION)
 
 [[maybe_unused]] static int q8_tc_exact_v2_mode() {
     static const int mode = q8_tc_exact_v2::parse_mode(std::getenv("STRATA_Q8_TC_EXACT_V2"));
     return mode;
 }
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
 __device__ __forceinline__ float q8_v2_smem_fp16(const uint8_t* p) {
     const uint16_t bits = *reinterpret_cast<const uint16_t*>(p);
     return __half2float(__ushort_as_half(bits));
@@ -86,7 +86,7 @@ q8_0_tc_exact_v2_kernel(const uint8_t* __restrict__ w0, float* y0, int n0, int b
                         const Q81Block* xq_,
                         int n_in,
                         int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     using namespace q8_tc_exact_v2;
     using L = Layout<BM, TW>;
     constexpr int kNR = (BM == 16) ? 4 : 2;

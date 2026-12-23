@@ -2,7 +2,7 @@
 // Standalone Windows HIP DXGI-budgeted mem_get_info() for strata-dsv41 (when strata_core is not linked).
 // Cleanroom implementation matching engine/include/strata/hip_compat/cuda_runtime.h's Windows declaration.
 
-#if defined(STRATA_USE_HIP) && defined(_WIN32)
+#if defined(STRATA_BUILD_HIP) && defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif

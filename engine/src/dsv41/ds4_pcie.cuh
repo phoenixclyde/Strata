@@ -46,7 +46,7 @@ struct Mats {
 // the device's clock in ns (NVIDIA's globaltimer; HIP's wall clock, 100 MHz on gfx11/gfx12); 0 on other AMD GPUs,
 // whose wall clock may tick at another rate - the host then times the pull itself
 __device__ __forceinline__ unsigned long long pull_clock() {
-#if !defined(STRATA_USE_HIP) && !defined(STRATA_METAL)   // (NVIDIA only; Metal and other AMD take the host-timed path)
+#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_METAL)   // (NVIDIA only; Metal and other AMD take the host-timed path)
     unsigned long long t;
     asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(t));
     return t;
@@ -58,7 +58,7 @@ __device__ __forceinline__ unsigned long long pull_clock() {
 }
 
 __device__ __forceinline__ void pull_nap() {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 700
     __nanosleep(500);
 #endif
 }

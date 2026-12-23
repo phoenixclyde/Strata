@@ -13,7 +13,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
 #include <cuda_runtime.h>   // the HIP build's compat header (include/strata/hip_compat)
 #endif
 
@@ -28,7 +28,7 @@ inline bool xtx_q4_requested() {
     return r;
 }
 
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
 /// Is this device an RX 7900 XTX?  Pure query, no message.
 inline bool xtx_q4_props_match(const cudaDeviceProp& p) {
     const char* arch = p.gcnArchName;
@@ -45,7 +45,7 @@ inline bool xtx_q4_props_match(const cudaDeviceProp& p) {
 inline bool xtx_q4_active() {
     static const bool on = [] {
         if (!xtx_q4_requested()) return false;
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
         int n = 0;
         if (cudaGetDeviceCount(&n) != cudaSuccess || n < 1) {
             (void) cudaGetLastError();

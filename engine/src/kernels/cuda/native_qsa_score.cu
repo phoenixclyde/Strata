@@ -35,8 +35,8 @@ static_assert(D == strata::core::kCompiledGeometry.idx_key_dim && HEADS == strat
 struct TileA { uint32_t x[4]; };
 struct TileB { uint32_t x[2]; };
 struct TileC { float x[4]={0.0f,0.0f,0.0f,0.0f}; };
-#if !defined(__HIPCC__)
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
+#if !defined(STRATA_COMPILER_HIP)
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800
 __device__ __forceinline__ void load_a(TileA& a,const float* p) {
     const float* src=p+(threadIdx.x%16)*STRIDE+(threadIdx.x/16)*4;
     asm volatile("ldmatrix.sync.aligned.m8n8.x4.b16 {%0,%1,%2,%3}, [%4];"
@@ -64,7 +64,7 @@ __global__ __launch_bounds__(64,1) void score_kernel(
     const int row0=blockIdx.x*ROWS;
     if(row0>full)return;
     const int lane=threadIdx.x,warp=threadIdx.y;
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     // Turing (STRATA_EXPERIMENTAL_SM75, a layer-split stage): no tf32 mma.  The same scores with FP32 FMAs, one row
     // per thread of the first warp - rounded differently from the tensor-core path (FP32 instead of TF32 inputs).
     if(warp!=0)return;
@@ -203,7 +203,7 @@ void native_qsa_score(const float* pooled,const float* query,const float* bias,
     for(int i=0;i<count;++i)validate(spans[i]);
     for(int i=0;i<count;++i)for(int j=i+1;j<count;++j)
         if(overlaps(spans[i],spans[j]))throw std::invalid_argument("native QSA score spans overlap");
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     scalar_score_kernel<<<unsigned(max_blocks),128,0,static_cast<cudaStream_t>(stream)>>>(
         pooled,query,bias,step,int(max_cells),cells);
 #else

@@ -20,13 +20,13 @@ enum class KvCacheFmt : int {
 
 // Pre-SM80 safe BF16 <-> FP32 bit-shift shims (works cleanly on SM70/SM75 as well as SM80+).
 __host__ __device__ __forceinline__ float glimmer_bf16_to_f32(__nv_bfloat16 v) {
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     return __bfloat162float(v);
 #else
     uint16_t raw;
     memcpy(&raw, &v, sizeof(raw));
     const uint32_t bits = static_cast<uint32_t>(raw) << 16;
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     return __uint_as_float(bits);
 #else
     float f;
@@ -37,10 +37,10 @@ __host__ __device__ __forceinline__ float glimmer_bf16_to_f32(__nv_bfloat16 v) {
 }
 
 __host__ __device__ __forceinline__ __nv_bfloat16 glimmer_f32_to_bf16(float f) {
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     return __float2bfloat16_rn(f);
 #else
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     const uint32_t bits = __float_as_uint(f);
 #else
     uint32_t bits;
@@ -1471,7 +1471,7 @@ inline void launch_gqa_split_reduce(
         n_gpu_splits, sp_stride, ext_o, ext_m, ext_l);
 }
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 1200)
 #define GLIMMER_GQA_SPLIT_LB __launch_bounds__(256, 2)
 #else
 #define GLIMMER_GQA_SPLIT_LB __launch_bounds__(256)
@@ -1555,7 +1555,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa_attention_fp16_split_s1(
 
     for (int p_base = sp_start; p_base < sp_end; p_base += kTileP) {
         const int tile_n = min(kTileP, sp_end - p_base);
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -1572,7 +1572,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa_attention_fp16_split_s1(
         }
         __syncthreads();
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 1200)
 #pragma unroll 1
 #endif
         for (int tp = 0; tp < tile_n; ++tp) {
@@ -1834,7 +1834,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa_attention_kvq_split_s1(
 
     for (int p_base = sp_start; p_base < sp_end; p_base += kTileP) {
         const int tile_n = min(kTileP, sp_end - p_base);
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 1200)
 #pragma unroll 1
 #endif
         for (int sub = 0; sub < 2; ++sub) {
@@ -1855,7 +1855,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa_attention_kvq_split_s1(
         }
         __syncthreads();
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 1200)
 #pragma unroll 1
 #endif
         for (int tp = 0; tp < tile_n; ++tp) {
@@ -2177,7 +2177,7 @@ __global__ void __launch_bounds__(128) k_gqa_flash_tc_prefill_q8(
     float* __restrict__ out,
     const int* __restrict__ d_pos, int T, int n_head, int n_kv, int head_dim,
     int sw_win, int kv_cap, float scale) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     const int pos0 = *d_pos;
     const int tid = static_cast<int>(threadIdx.x);
     const int warp = tid >> 5;
@@ -2612,7 +2612,7 @@ __global__ void __launch_bounds__(128) k_gqa_flash_tc_prefill_kvq(
     float* __restrict__ out,
     const int* __restrict__ d_pos, int T, int n_head, int n_kv, int head_dim,
     int sw_win, int kv_cap, float scale) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int BLK_BYTES = IS_Q5 ? 22 : 18;
     const int pos0 = *d_pos;
     const int tid = static_cast<int>(threadIdx.x);
@@ -2858,7 +2858,7 @@ __host__ __device__ __forceinline__ float nvfp4_e4m3_to_f32(uint8_t raw) {
         return static_cast<float>(man) * (1.0f / 512.0f);
     }
     const uint32_t fbits = ((exp + 120u) << 23) | (man << 20);
-#if defined(__CUDA_ARCH__)
+#if defined(STRATA_CUDA_ARCH)
     return __uint_as_float(fbits);
 #else
     float f;
@@ -3380,7 +3380,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa_attention_q4_1_split_s1(
 
     for (int p_base = sp_start; p_base < sp_end; p_base += kTileP) {
         const int tile_n = min(kTileP, sp_end - p_base);
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -3398,7 +3398,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa_attention_q4_1_split_s1(
         }
         __syncthreads();
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 1200)
 #pragma unroll 1
 #endif
         for (int tp = 0; tp < tile_n; ++tp) {
@@ -3538,7 +3538,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa_attention_nvfp4_split_s1(
 
     for (int p_base = sp_start; p_base < sp_end; p_base += kTileP) {
         const int tile_n = min(kTileP, sp_end - p_base);
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -3556,7 +3556,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa_attention_nvfp4_split_s1(
         }
         __syncthreads();
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 1200)
 #pragma unroll 1
 #endif
         for (int tp = 0; tp < tile_n; ++tp) {
@@ -3623,7 +3623,7 @@ __global__ void __launch_bounds__(128) k_gqa_flash_tc_prefill_qad(
     float* __restrict__ out,
     const int* __restrict__ d_pos, int T, int n_head, int n_kv, int head_dim,
     int sw_win, int kv_cap, float scale) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     const int pos0 = *d_pos;
     const int tid = static_cast<int>(threadIdx.x);
     const int warp = tid >> 5;
@@ -4012,7 +4012,7 @@ __global__ void __launch_bounds__(128) k_gqa_flash_tc_prefill(
     float* __restrict__ out,
     const int* __restrict__ d_pos, int T, int n_head, int n_kv, int head_dim,
     int sw_win, int kv_cap, float scale) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     const int pos0 = *d_pos;
     const int tid = static_cast<int>(threadIdx.x);
     const int warp = tid >> 5;
@@ -6065,7 +6065,7 @@ __global__ void __launch_bounds__(256, 1) k_gqa_flash_tc_prefill_q8t_async(
     float* __restrict__ out,
     const int* __restrict__ d_pos, int T, int n_head, int n_kv, int head_dim,
     int sw_win, int kv_cap, float scale) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int Q_TILE = 8;
     constexpr int K_TILE = 32;
     constexpr int D_PAD  = 136;
@@ -7380,7 +7380,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa16_paged_batched_decode(
 
     for (int p_base = 0; p_base < n_pos; p_base += kTileP) {
         const int tile_n = min(kTileP, n_pos - p_base);
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200)
 #pragma unroll
 #else
 #pragma unroll 1
@@ -7416,7 +7416,7 @@ __global__ void GLIMMER_GQA_SPLIT_LB k_gqa16_paged_batched_decode(
         }
         __syncthreads();
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 1200)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH < 1200)
 #pragma unroll 1
 #endif
         for (int tp = 0; tp < tile_n; ++tp) {

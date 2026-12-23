@@ -608,7 +608,7 @@ int main(int argc, char** argv) {
 #endif
         int n = 0;
         if (cudaGetDeviceCount(&n) != cudaSuccess || n == 0) { std::printf("no CUDA device: skipped\n"); return 77; }
-#if defined(__HIPCC__) || defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_BUILD_HIP)
         {   // HIP: the Qwen3.6 copy's kernels are gfx12's (native_w11_kernel); another AMD card skips
             cudaDeviceProp prop{};
             if (cudaGetDeviceProperties(&prop, 0) != cudaSuccess || std::strncmp(prop.gcnArchName, "gfx12", 5) != 0) {

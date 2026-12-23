@@ -3,7 +3,7 @@
 #pragma once
 
 bool muse_q4_hip_enabled(const Tensor& w) {
-#ifdef __HIPCC__
+#ifdef STRATA_COMPILER_HIP
     static const bool enabled = [] {
         const char* v = std::getenv("MUSE_HIP_Q4");
         return v && std::strcmp(v, "1") == 0;
@@ -15,7 +15,7 @@ bool muse_q4_hip_enabled(const Tensor& w) {
 #endif
 }
 
-#ifdef __HIPCC__
+#ifdef STRATA_COMPILER_HIP
 // A 144-byte Q4_K block stores four pairs of 32 weights, with the even
 // group in the low nibbles. The affine offset needs sum(x) for EACH group.
 __device__ __forceinline__ float2 muse_q4_scale(const uint8_t* b, int j) {
@@ -129,7 +129,7 @@ __global__ void k_muse_q4_prompt(const uint8_t* w, size_t stride, int ni, const 
 #endif
 
 void muse_q4_hip(const Tensor& w, const int8_t* x, const float* dx, float* y, int nt) {
-#ifdef __HIPCC__
+#ifdef STRATA_COMPILER_HIP
     const int ni = (int) w.shape[0], no = (int) w.shape[1];
     if (nt <= 16) {
         const dim3 grid((no + 3) / 4, (nt + 3) / 4);

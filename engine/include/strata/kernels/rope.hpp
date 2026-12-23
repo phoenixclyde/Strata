@@ -18,7 +18,7 @@
 
 #include "strata/kernels/rope_scaling.hpp"
 
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 #define STRATA_ROPE_HD __host__ __device__
 #else
 #define STRATA_ROPE_HD

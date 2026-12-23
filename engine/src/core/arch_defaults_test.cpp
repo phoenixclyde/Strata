@@ -154,7 +154,7 @@ int main() {
             for (const char* bits : {"STRATA_PF_GEMM", "STRATA_PF_FUSED", "STRATA_HC_UPMIX", "STRATA_PA_FAST", "STRATA_HIP_WMMA",
                                      "STRATA_SELECT_WMMA", "STRATA_HC_Q8", "STRATA_PF_HCDOWN", "STRATA_WMMA_GEMM"})
                 CHECK(kv.first != bits);
-#if defined(STRATA_Q4_OPT) && defined(STRATA_USE_HIP)
+#if defined(STRATA_Q4_OPT) && defined(STRATA_BUILD_HIP)
             CHECK(kv.first != "STRATA_ATTN_LANECELL");   // the HIP Qwen4 (q4_lite) build: the lane-cell scorer is the slow one there
 #endif
         }
@@ -249,7 +249,7 @@ int main() {
 #else
         constexpr size_t kG12ExtraWin = 0;
 #endif
-#if !(defined(STRATA_Q4_OPT) && defined(STRATA_USE_HIP))
+#if !(defined(STRATA_Q4_OPT) && defined(STRATA_BUILD_HIP))
         CHECK(t.size() == 25 + kG12ExtraWin);
 #else
         CHECK(t.size() == 24 + kG12ExtraWin);   // the q4_lite (Qwen4-35B-A3B) build leaves STRATA_ATTN_LANECELL out (arch_defaults.cpp)
@@ -264,7 +264,7 @@ int main() {
             if (kv.first == "STRATA_EXPDEC") expdec = kv.second == "1";
             if (kv.first == "STRATA_Q8_PACKED") q8p = kv.second == "1";
         }
-#if !(defined(STRATA_Q4_OPT) && defined(STRATA_USE_HIP))
+#if !(defined(STRATA_Q4_OPT) && defined(STRATA_BUILD_HIP))
         CHECK(attn_lane && attn_merge && attn_v3 && sel_long && tsum && expdec && q8p);
 #else
         CHECK(!attn_lane && attn_merge && attn_v3 && sel_long && tsum && expdec && q8p);
@@ -698,14 +698,14 @@ int main() {
 #else
             constexpr size_t kG12WinExtra = 0;
 #endif
-#if !(defined(STRATA_Q4_OPT) && defined(STRATA_USE_HIP))
+#if !(defined(STRATA_Q4_OPT) && defined(STRATA_BUILD_HIP))
             CHECK(t26.size() == 5 && t27.size() == 25 + kG12WinExtra);
 #else
             CHECK(t26.size() == 5 && t27.size() == 24 + kG12WinExtra);   // the HIP Qwen4 (q4_lite) build: no STRATA_ATTN_LANECELL
 #endif
             CHECK(has(t26, "STRATA_GDN_HEAD") && has(t26, "STRATA_CVEC_FUSE"));
             CHECK(!has(t26, "STRATA_ATTN_LANECELL") && !has(t26, "STRATA_ATTN_MERGE_V2") && !has(t26, "STRATA_TSUM") && !has(t26, "STRATA_EXPDEC"));
-#if !(defined(STRATA_Q4_OPT) && defined(STRATA_USE_HIP))
+#if !(defined(STRATA_Q4_OPT) && defined(STRATA_BUILD_HIP))
             CHECK(has(t27, "STRATA_ATTN_LANECELL") && has(t27, "STRATA_ATTN_MERGE_V2") && has(t27, "STRATA_TSUM") && has(t27, "STRATA_EXPDEC"));
 #else
             CHECK(!has(t27, "STRATA_ATTN_LANECELL") && has(t27, "STRATA_ATTN_MERGE_V2") && has(t27, "STRATA_TSUM") && has(t27, "STRATA_EXPDEC"));

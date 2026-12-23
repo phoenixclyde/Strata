@@ -28,7 +28,7 @@ inline bool slot_gdn_elastic_parse(const char* env, bool& explicit_set) {
 ///   - explicit env wins (=0 disables even under STRATA_KQP_PARALLEL=1; =1 enables standalone)
 ///   - unset defaults to `kqp_parallel_on` (OFF when STRATA_KQP_PARALLEL is off).
 inline bool slot_gdn_elastic_requested(const char* env, bool kqp_parallel_on) {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_GPU_METAL)
     (void) env;
     (void) kqp_parallel_on;
     return false;

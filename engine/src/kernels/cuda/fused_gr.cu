@@ -31,7 +31,7 @@
 #include "s26_tsum.cuh"
 
 #include <cuda_fp16.h>
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #include <cuda_bf16.h>
 #endif
 #include <cuda_runtime.h>
@@ -64,7 +64,7 @@ constexpr int HC = strata::core::kCompiledGeometry.hc;           // streams
 constexpr int D = N * HC;       // 10240
 constexpr int LR = strata::core::kCompiledGeometry.hc_lr;         // 320
 // the latency-hidden norm/up (gr_norm_fast_kernel / gr_up_fast_kernel, STRATA_GR_FAST): gfx906's, built for CUDA too
-#if defined(STRATA_HIP_GFX906) || !defined(__HIPCC__)
+#if defined(STRATA_BUILD_GFX906) || !defined(STRATA_COMPILER_HIP)
 #define STRATA_GR_FAST_BUILD 1
 #else
 #define STRATA_GR_FAST_BUILD 0
@@ -506,7 +506,7 @@ constexpr int UPW_BLOCKS = N / UPW_COLS;
 /// resident, 5 interleaved pairs of fresh engines): story 197.6 -> 201.3 tok/s (+1.9%), code 243.5 -> 245.1 (+0.7%),
 /// the produced token ids identical in 6/6 runs; the isolated read (fused_gr_bench) is bitwise the old kernel's.
 bool gr_up_wide_on() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     // A HIP build never takes it: gfx1200 / gfx1201 report compute capability 12.0 too, and sm120_default() would turn the
     // CUDA-measured kernel on there (unmeasured on AMD).  The persistent HC read is the HIP card's own opt-in.
     return false;
@@ -781,7 +781,7 @@ constexpr int PR = LR + HC;                        // partial rows per (token, s
 // The same loads, the same values, the same arithmetic in the same order: bitwise the kernels without it (gr_v3_screen).
 // ld.global.nc as a volatile asm so the compiler cannot sink the load back to its first use, behind the barrier.
 __device__ __forceinline__ uint4 ldg_v4(const uint4* p) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return *p;   // (PTX does not exist on HIP; the plain load)
 #else
     uint4 v;
@@ -1302,7 +1302,7 @@ __global__ void __launch_bounds__(THREADS) gr_norm_split_fast_kernel(GrMulti m) 
                 make_float4(r[j].x * rs, r[j].y * rs, r[j].z * rs, r[j].w * rs);
 }
 
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800 && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800 && !defined(STRATA_COMPILER_HIP)
 #define STRATA_GR_CP_ASYNC 1
 #endif
 __device__ __forceinline__ void cp_async16(void* smem, const void* gmem) {
@@ -1427,7 +1427,7 @@ __global__ void __launch_bounds__(THREADS) gr_down_staged_kernel(GrMulti m) {
     }
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // GB10 (sm_121) 1-warp-per-block streaming-weight down projection (0 shared memory, 0 __syncthreads):
 // Each of the LR + HC blocks owns 1 output row, streaming w_down/w_inject with ld.global.cs.v4.u32 so the 6.6 MB
 // weights do not evict xn (40-240 KB, read via __ldg) from L1/L2.  Visits the exact same 8-element chunks in the
@@ -1503,7 +1503,7 @@ bool gb10_gr_down_w1_on() {
 
 // the current device is Volta (sm_70): the fast norm/up is its default
 bool cur_dev_volta() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static int per_dev[64];   // 0 unknown, 1 no, 2 yes
@@ -1543,8 +1543,8 @@ int down_chunk(bool staged, int* tile_out) {
         // share an SM.  Cards whose opt-in is still below that (or that report no opt-in at all) slice the tokens;
         // the down kernel's outputs (lo, inject_out) are strictly per-token, so the chunk boundaries are safe, and
         // the up kernel below still sees every token of the batch in one launch.
-#if defined(__HIPCC__)
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP)
+#if defined(STRATA_BUILD_GFX906)
         const bool small_tile = false;  // gfx906: 64 KiB LDS, the N tile as before (8 tokens slice into launches)
 #else
         const bool small_tile = true;   // all eight tokens fit gfx1100's 64 KiB LDS at this tile
@@ -1588,7 +1588,7 @@ int down_chunk(bool staged, int* tile_out) {
         // cudaFuncSetAttribute for 61440 B, then fails the LAUNCH with "invalid argument".  What such a card
         // will launch is its per-block limit, so the capacity comes from that below sm_70 - the same tokens
         // the "no opt-in" branch assumes, but taken from the attribute that is actually enforced.
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
         const int usable = optin > 0 ? optin : 48 * 1024;
 #else
         int cc = 0, per_block = 0;
@@ -1632,7 +1632,7 @@ bool gr_down_max4() {
 // the split norm with registers (gr_norm_split_fast_kernel): on by default on gfx12; CUDA opt-in (measured on sm_70 only);
 // STRATA_GR_NORM_FAST=0 / 1 forces it off / on
 bool norm_fast_on() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     static const int env = [] { const char* e = std::getenv("STRATA_GR_NORM_FAST"); return e != nullptr ? (std::atoi(e) != 0 ? 1 : 0) : -1; }();
     if (env >= 0) return env != 0;
     static int per_dev[64];   // 0 unknown, 1 no, 2 yes
@@ -1658,7 +1658,7 @@ bool qfuse_hc_local() {
 // gr_up75_kernel for 3+ tokens. LR == 320 keeps the existing defaults and STRATA_GR_UP75=0 / 1 override.
 // LR == 256 requires an explicit STRATA_GR_UP75 >= 2. An unset value or 0 / 1 keeps the existing kernel.
 bool up75_on() {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if constexpr (LR == 256) {
         static const bool opt_in = [] {
             const char* v = std::getenv("STRATA_GR_UP75");
@@ -1668,7 +1668,7 @@ bool up75_on() {
     }
 #endif
     if (LR != 320) return false;   // the kernel holds the row's last 8 chunks 4 rows to a uint4: a tail of exactly 8 chunks
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static const int env = [] { const char* v = std::getenv("STRATA_GR_UP75"); return v ? (std::atoi(v) != 0 ? 1 : 0) : -1; }();
@@ -1689,7 +1689,7 @@ bool up75_on() {
 // sm_75 / a 12.0 card: the staged down kernel's tokens per block (gridDim.y = ct / tg), 0 = one block row for all of them.
 // STRATA_GR_DOWN_TG=n forces n where it divides the launch (0 = off). Four-token groups require an explicit =4.
 int down_tg(int ct) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) ct;
     return 0;
 #else
@@ -1723,7 +1723,7 @@ static int gr_r2() {
     return v == 1 || v == 2 || v == 4 ? v : 0;
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // ---- STRATA_GR_V70=1 (opt-in, Volta sm_70 only): the token-split read.  On a V100 the default read keeps one warp
 // per row for all of a window's tokens: 41 blocks of 8 rows for the down projection (half of the 80 SMs idle) and
 // the activations staged by a plain copy (sm_70 has no cp.async), so each extra token adds ~4-5 us of latency-bound
@@ -1740,7 +1740,7 @@ static int gr_r2() {
 // default read.
 constexpr int V70_UC = 2;   // up: columns a block
 constexpr bool kV70Shape = LR == 320 && HC == 4 && (D / 8) % 32 == 0 && N % V70_UC == 0;
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ != 700
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH != 700
 #define STRATA_GR_V70_DEVICE 0   // device code for another architecture: empty kernels the host never launches
 #else
 #define STRATA_GR_V70_DEVICE 1
@@ -1904,7 +1904,7 @@ void launch_multi(const GrMulti& m, int variant, cudaStream_t st, unsigned long 
     } else gr_norm_multi_kernel<<<n_tok, THREADS, 0, st>>>(m);
 #endif
     if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0, (void*) st);
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     // STRATA_GR_V70=1 (Volta, opt-in): the token-split down and up reads above, bitwise the plain / split / staged kernels
     if (v70 && !q8w && m.a[0].q8_mixed == nullptr && gr_v70_on() && launch_v70(m, st, stamp_buf, stamp_i0)) {
         // BW-MEASURE: var 30 = the token-split read (as the stream-split read counts 20 + split), n_in = N, n_out = LR
@@ -1943,7 +1943,7 @@ void launch_multi(const GrMulti& m, int variant, cudaStream_t st, unsigned long 
         // (decided once per device: this runs per layer when decode is not captured)
         const bool max4 = ct <= 4 && gr_down_max4();
         if (staged) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
             // GB10 (sm_121): 1-warp-per-block streaming-weight down kernel (0 smem, 324 blocks, bitwise identical).
             // Beats gr_down_staged_kernel by -18% (T=2), -10% (T=3), -35% (T=5), -21% (T=6); T=4 keeps staged TG=2.
             if (exact_t && gb10_gr_down_w1_on() && (ct == 1 || ct == 2 || ct == 3 || ct == 5 || ct == 6)) {
@@ -2149,7 +2149,7 @@ __global__ void __launch_bounds__(THREADS) gr_norm_fast_kernel(GrMulti m) {
 // idle lanes on the tail chunks.  A block's 64 rows are 2 passes of 32 groups, their weights loaded up front.
 __device__ __forceinline__ float xor8(float v) {
 #pragma unroll
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     for (int o = 4; o > 0; o >>= 1) v += __shfl_xor(v, o, 64);
 #else
     for (int o = 4; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o);
@@ -2234,7 +2234,7 @@ __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m) {
 }
 #endif
 
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
 // ---- AMD: `gr_down_multi` split along K.  The CUDA kernel is one warp per row of w_down (320 + 4 rows), 41
 // blocks: on a 60-CU gfx906 that left most of the card idle and read the 6.5 MB matrix at ~100 GB/s.  Here a block
 // is 8 wavefronts = 8 rows of one K-slice of 2048 (the slice of every token's xn staged in LDS once), 41 x 5
@@ -2330,7 +2330,7 @@ static_assert(LR % (WARPS * 4) == 0, "fused_gr Q8_0 read: hc_lr must be a multip
 constexpr int Q8_CPS = N / Q8_KC;                   // chunks per stream
 constexpr int Q8_UPS = (LR + 127) / 128;            // steps of 128 values along an up row: 3 up to hc_lr 384 (Flash-Next 320), 4 for 512 (a fixed 3 dropped columns 384-511)
 constexpr int Q8_SPB = Q8_KC / 128;                 // 5 steps of 4 Q8_0 blocks (8 lanes x 4 values each)
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 __device__ __forceinline__ uint32_t q8_ld16(const uint8_t* p) { return *(const uint16_t*) p; }
 #else
 __device__ __forceinline__ uint32_t q8_ld16(const uint8_t* p) { return __ldg(reinterpret_cast<const uint16_t*>(p)); }
@@ -2345,7 +2345,7 @@ __device__ __forceinline__ float4 q8_four(uint32_t q, float d) {
 // Locked FP32 sum-of-squares contraction order matching gr_down_q8_fast_kernel's reference NVVM order:
 // prevents CUDA 13.x / cross-toolkit FMA re-association drift (1-2 ULP) in RMS norm rs[c].
 __device__ __forceinline__ float gr_ssp4_locked(float4 r, bool x_first = false) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return fmaf(r.w, r.w, fmaf(r.z, r.z, fmaf(r.x, r.x, r.y * r.y)));
 #else
     if (x_first) return fmaf(r.w, r.w, fmaf(r.z, r.z, fmaf(r.y, r.y, __fmul_rn(r.x, r.x))));
@@ -2357,7 +2357,7 @@ __device__ __forceinline__ float gr_ssp4_locked(float4 r, bool x_first = false) 
 // its <T=1, RPW=1, PFS> instantiation by 1 ULP against the T=2..8 ones (#9141 8f9a4a31). On CUDA 13.0 (the release cuda13 packages) and 12.9 (cuda12) the
 // lock changes the default greedy output instead (z440 sm_86, CUDA 13.0: main route MTP K=2 decode ids differ from v0.2.31, MTP acceptance 0.947 -> 0.932),
 // so those toolkits and HIP keep the released order, unchanged.
-#if defined(__CUDACC_VER_MAJOR__) && !defined(__HIPCC__) && (__CUDACC_VER_MAJOR__ > 13 || (__CUDACC_VER_MAJOR__ == 13 && __CUDACC_VER_MINOR__ >= 2))
+#if defined(__CUDACC_VER_MAJOR__) && !defined(STRATA_COMPILER_HIP) && (__CUDACC_VER_MAJOR__ > 13 || (__CUDACC_VER_MAJOR__ == 13 && __CUDACC_VER_MINOR__ >= 2))
 #define STRATA_GR_FAST_SSP_LOCKED 1
 #else
 #define STRATA_GR_FAST_SSP_LOCKED 0
@@ -2365,7 +2365,7 @@ __device__ __forceinline__ float gr_ssp4_locked(float4 r, bool x_first = false) 
 
 // On sm_89 before CUDA 13.2, the released one-row read rounds x*x first.
 // Match it for two-row decode and the corresponding FAST and SoA128 reads.
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 890 && !STRATA_GR_FAST_SSP_LOCKED
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH == 890 && !STRATA_GR_FAST_SSP_LOCKED
 static constexpr bool GR_SSP_X_FIRST = true;
 #else
 static constexpr bool GR_SSP_X_FIRST = false;
@@ -2848,7 +2848,7 @@ __global__ void __launch_bounds__(THREADS) gr_down_q8_fast_kernel(GrMulti m, flo
     }
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // Opt-in zero-spill 0-ULP Q8_0 down kernel (STRATA_GR_DOWN_NOSPILL=1):
 // - Loads layer-shared m.a[0].w_norm once via __ldg (eliminates 4*(T-1) redundant live regs).
 // - Chunks staging in <=4-token waves (caps rr/bb/gwk live regs across T=1..8).
@@ -3340,7 +3340,7 @@ __global__ void __launch_bounds__(THREADS, (T <= 4) ? 4 : ((UCOLS >= 16 && T >= 
     }
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 static_assert(((D / 32) * Q8B) % 4 == 0 && ((Q8_KC / 32) * Q8B) % 4 == 0 && ((LR / 32) * Q8B) % 4 == 0,
               "q8 row/chunk 4B alignment");
 
@@ -3577,7 +3577,7 @@ void configure_q8_sm70_carveout() {
 // Clean-room MIT sm_80+ INT8 Tensor Core Q8_0 hyper-connection read (STRATA_HC_Q8_TC, default ON on sm_80+ CUDA when
 // STRATA_HC_Q8=1; =0 disables). Quantizes the block's smem activations to int8 + per-32 FP32 scale on the fly and runs
 // mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 across all T<=8 tokens simultaneously (zero spills, 6-15 KB smem).
-#if !defined(__HIPCC__) && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && (!defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800)
 #define STRATA_GR_Q8_TC_SM80 1
 #else
 #define STRATA_GR_Q8_TC_SM80 0
@@ -4225,7 +4225,7 @@ __global__ void __launch_bounds__(THREADS) gr_up_q8_tc_kernel(GrMulti m, const f
 
 #if defined(STRATA_Q4_OPT)
 static bool hc_q8_sm120_q4_opt() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     if constexpr (N != 2048 || HC != 4 || LR != 256) return false;
@@ -4621,8 +4621,8 @@ __global__ void __launch_bounds__(THREADS) gr_up_q8_tc_q4_8_kernel(GrMulti m, co
 //     0 __threadfence(), 0 volatile DRAM readback, 0-ULP bitwise identical to gr_up_q8_tc_q4_8_kernel).
 //   - Does NOT call pdl_trigger() at gr_up entry (avoids premature GDN/QSA stall on T=8).
 // =================================================================================================
-#if !defined(__HIPCC__)
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if !defined(STRATA_COMPILER_HIP)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
 __device__ __forceinline__ void gr_cl_arrive() {
     asm volatile("barrier.cluster.arrive.release.aligned;\n" ::: "memory");
 }
@@ -4912,7 +4912,7 @@ __global__ void __launch_bounds__(THREADS) gr_up_q8_tc_q4_fast_kernel(GrMulti m,
     // its launch + weight prefetch with our DSM cluster sync & Q8_1 store.
     pdl_trigger();
     if constexpr (CLUSTER_Q8) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
         gr_cl_arrive();
         gr_cl_wait();
         const unsigned rank = gr_cl_rank();
@@ -5022,7 +5022,7 @@ static void launch_gr_up_q4_fast(const GrMulti& m, const float* part, const floa
 // Warp-coalesced uint4 loader + warp-broadcast scale inspired by PcificLtd/perence V17 (MIT).
 // 0-ULP bitwise identical to gr_down_q8_fast_kernel + gr_up_q8_tc_kernel (origin/main default).
 // =================================================================================================
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
 
 namespace {
 std::mutex& hc_soa128_mu() {
@@ -5041,7 +5041,7 @@ int hc_soa128_lookup(const void* ptr) {
 }
 
 __device__ __forceinline__ uint4 hc_soa_ld_u4_cs(const uint4* p) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     return __ldcs(p);
 #else
     return __ldg(p);
@@ -5049,7 +5049,7 @@ __device__ __forceinline__ uint4 hc_soa_ld_u4_cs(const uint4* p) {
 }
 
 __device__ __forceinline__ uint32_t hc_soa_ld_u16_cs(const uint16_t* p) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     return (uint32_t) __ldcs(p);
 #else
     return (uint32_t) __ldg(p);
@@ -5445,7 +5445,7 @@ gr_up_q8_soa4_kernel(GrMulti m, const float* part, const float* ssg) {
 
     // 4. Q8_1 epilogue: 8-CTA DSM cluster (zero atomics, zero __threadfence, zero DRAM readback).
     if constexpr (CLUSTER_Q8) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
         gr_cl_arrive();
         gr_cl_wait();
         const unsigned rank = gr_cl_rank();
@@ -5588,7 +5588,7 @@ static bool hc_soa128_device_ok() {
 #endif
 
 static int hc_q8_tc_mode() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return 0;
 #else
     static const int env = [] {
@@ -5613,7 +5613,7 @@ static int hc_q8_tc_mode() {
 }
 
 static bool hc_q8_sm80_fast() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static int ok[64] = {};
@@ -5630,7 +5630,7 @@ static bool hc_q8_sm80_fast() {
 #endif
 }
 
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
 // Opt-in 0-ULP decoupled Q8_0 HC up path (STRATA_HC_Q8_UP_FAST=1 with 4-CTA DSM cluster, =2 without cluster).
 // Pairs exact-FP32 launch_down_fast_pfs<T> (stacks automatically with STRATA_GR_DOWN_NOSPILL=1) with
 // gr_up_q8_tc_q4_fast_kernel (FROM_MID=false at T=1, gr_mid + FROM_MID=true at T>=2).
@@ -5745,7 +5745,7 @@ static void launch_hc_q8_up_fast(const GrMulti& m, const float* part, const floa
 #endif
 
 static int hc_q8_bf16tc_mode() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return 0;
 #else
     static const int env = [] {
@@ -5769,7 +5769,7 @@ static void launch_down_fast_pfs(const GrMulti& m, float* part, float* ssg, cuda
         const int x = std::atoi(v);
         return (x == 1 || x == 2) ? x : 4;
     }();
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     static const bool nospill_env = [] {
         const char* v = std::getenv("STRATA_GR_DOWN_NOSPILL");
         return v != nullptr && v[0] == '1';
@@ -5804,7 +5804,7 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
                       ((LR / 32) <= WARPS && PR % 4 == 0 && (Q8_NKC * PR + Q8_NKC + HC + (LR / 32) + LR / 4) <= D),
                       "q4_lite HC Q8 scratch layout exceeds allocation");
         const bool q4_sm80_bin = []() -> bool {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
             return false;
 #else
             static std::atomic<int> bin_ok[64]{};
@@ -5825,7 +5825,7 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
             return cur > 0;
 #endif
         }();
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         if (tc_mode == 1 && fused_gr_hc_soa128_enabled() &&
             (reinterpret_cast<uintptr_t>(ssg) & 15u) == 0 &&
             hc_soa128_lookup(m.a[0].q8_down) == 1 &&
@@ -5884,7 +5884,7 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
             launch_down_fast_pfs<T>(m, part, ssg, st);
         }
         if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0 + 1, (void*) st);
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
         if constexpr (N == 2048 && HC == 4 && LR == 256) {
             const int up_fast = hc_q8_up_fast_mode();
             if (up_fast > 0 && hc_q8_up_fast_sm80_ok() &&
@@ -5942,7 +5942,7 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
     if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0, (void*) st);
     if (ts && pfs) launch_down_fast_pfs<T>(m, part, ssg, st);
     else if (ts) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         if (down_mode == 2) gr_down_q8_sm70_v2_kernel<T, 4><<<dim3(LR / (WARPS * 4) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
         else if (down_mode == 1) gr_down_q8_sm70_kernel<T, 4, true><<<dim3(LR / (WARPS * 4) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
         else gr_down_q8_fast_kernel<T, 4><<<dim3(LR / (WARPS * 4) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
@@ -5967,7 +5967,7 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
             gr_mid_q8_kernel<T><<<T, THREADS, 0, st>>>(m, part, ssg);
             switch (up_cols) {
                 case 16:
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
                     if (up_mode == 2) gr_up_q8_split_v2_kernel<T, 16><<<N / 16, THREADS, 0, st>>>(m);
                     else gr_up_q8_split_kernel<T, 16><<<N / 16, THREADS, 0, st>>>(m);
 #else
@@ -6007,7 +6007,7 @@ static bool gr_fast() {
     static const int env = [] { const char* v = std::getenv("STRATA_GR_FAST"); return v ? (std::atoi(v) != 0 ? 1 : 0) : -1; }();
     if (g_gr_fast >= 0) return g_gr_fast != 0;
     if (env >= 0) return env != 0;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return true;
 #else
     { const char* v = std::getenv("STRATA_SM70_TABLE"); return cur_dev_volta() && v != nullptr && std::atoi(v) != 0; }   // PR 1401: opt-in   // CUDA: on Volta (V100-SXM2: 50.9 -> 46.7 us a read at T 1, bitwise); elsewhere opt-in
@@ -6028,7 +6028,7 @@ void fused_gr_set_fast(int on) { g_gr_fast = on; }
 // on any card; never in a HIP build (gfx12 reports compute capability 12.0 too).  Decided per card, first asked in fused_gr_check (before any
 // graph capture).
 static bool gr_v3_default_on(int dev) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) dev;
     return false;
 #else
@@ -6054,7 +6054,7 @@ static bool gr_v3_default_on(int dev) {
 static int v3_pf_mask() {
     static const int env = [] { const char* e = std::getenv("STRATA_GR_V3_PF"); return e != nullptr ? std::atoi(e) : -1; }();
     if (env >= 0) return env;
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return 0;
 #else
     static int per_dev[64];   // 0 unknown, else mask + 1
@@ -6487,7 +6487,7 @@ __global__ void __launch_bounds__(THREADS) gr_up_bf16_tc_native_kernel(GrMulti m
 }
 
 static bool hc_bf16tc_native_on() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static const bool env_on = [] {
@@ -6684,7 +6684,7 @@ static bool fused_gr_read_multi_slice(const FusedGrArgs* a, int n_tok, float* xn
         }
         return false;   // the v3 read: no q8_1 (the caller quantizes)
     }
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     // gfx906, opt-in STRATA_GR_SPLIT=1: the latency-hidden norm/up (STRATA_GR_FAST) with the K-split down (~3% faster
     // per verify window).  Its fixed-order finish sums the K slices in another order than the single-token
     // fused_gr_read, so the multi-token read is then no longer bitwise equal to T single-token calls (gr_parity's
@@ -6728,7 +6728,7 @@ static bool fused_gr_read_multi_slice(const FusedGrArgs* a, int n_tok, float* xn
 void fused_gr_v3_pf(int mask) { g_v3_pf_force = mask; }
 // The bench only: registers, spills, shared memory and resident blocks a multiprocessor of the v3 kernels (T = 4) on the current card, one line each.
 void fused_gr_v3_print_resources() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     std::printf("gr_v3 resources: not printed on HIP\n");
     return;
 #else
@@ -6814,7 +6814,7 @@ template <int KW, int TW, int NTILES>
 __global__ void __launch_bounds__(256) gr_wide_down_q8_ksplit_kernel(
     const uint8_t* __restrict__ q8_down, const WideGrQ81Block* __restrict__ xn_q8,
     float* __restrict__ down_part, int n_tok) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     static_assert(KW * TW == 8, "8 warps per CTA");
     constexpr int B_PER_W = 8 / KW;
     constexpr int BN_W = NTILES * 8;
@@ -6952,7 +6952,7 @@ __global__ void __launch_bounds__(256) gr_wide_down_q8_ksplit_kernel(
     }
 #else
     (void) q8_down; (void) xn_q8; (void) down_part; (void) n_tok;
-#if defined(__CUDA_ARCH__)
+#if defined(STRATA_CUDA_ARCH)
     __trap();
 #endif
 #endif
@@ -7139,7 +7139,7 @@ __global__ void __launch_bounds__(256) gr_wide_mix_q8_kernel(
     }
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #if STRATA_VERIFY_MAX_T >= 16
 // ================================ Spec K11-A: Fused Wide-64 HC Pipeline (T = 9..64) ================================
 // 1. gr_wide_norm_q8_smem_kernel: stages R_post*w_norm in SMEM (8 KiB for N=2048), eliminating 336 MB xnp DRAM bounce,
@@ -7226,7 +7226,7 @@ __global__ void __launch_bounds__(256) gr_wide_down_inj_q8_pdl_kernel(
     const uint8_t* q8_down_, const uint8_t* q8_inj_, const uint16_t* bf_inj_,
     const float* xn_base_, const WideGrQ81Block* xn_q8_,
     float* down_part_, int n_tok) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     if constexpr (LR == 256 && HC == 4 && (N % 32) == 0 && ((D / 32) % (KS * 8)) == 0) {
         static_assert(KW * TW == 8, "8 warps per CTA");
         static_assert(KS == 4 || KS == 8, "KS must be 4 or 8");
@@ -7496,7 +7496,7 @@ __global__ void __launch_bounds__(256) gr_wide_down_inj_q8_pdl_kernel(
     }
 #else
     (void) q8_down_; (void) q8_inj_; (void) bf_inj_; (void) xn_base_; (void) xn_q8_; (void) down_part_; (void) n_tok;
-#if defined(__CUDA_ARCH__)
+#if defined(STRATA_CUDA_ARCH)
     __trap();
 #endif
 #endif
@@ -7551,7 +7551,7 @@ __global__ void __launch_bounds__(256) gr_wide_silu_inj_q8_pdl_kernel(
 
 // Helper: evaluate 16 rows (w0, w1) x 8 tokens (t_off..t_off+7) across K=LR=256 (b=0..7) in exact sequential
 // order (0-ULP bit-exact with dense_i8_tc_mmvq!) using aligned 32-bit SMEM loads + __funnelshift_r.
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
 __device__ __forceinline__ void gr_wide_up_tile_k256(
     const uint8_t* w0, const uint8_t* w1, const int8_t* sx_q, const float* sx_d,
     int t_off, int g, int tig, float (&acc)[4]) {
@@ -7623,7 +7623,7 @@ __device__ __forceinline__ void gr_wide_up_tile_k256(
 __global__ void __launch_bounds__(256) gr_wide_up_mix_q8_pdl_16_kernel(
     const uint8_t* q8_up_, const WideGrQ81Block* lo_q8_, const float* xn_base_,
     float* mixed_base_, WideGrQ81Block* q8_mixed_base_, int n_tok) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     if constexpr (LR == 256 && HC == 4 && (N % 32) == 0) {
         constexpr int BN_T = 16;
         constexpr int NB_LR = 8;
@@ -7745,7 +7745,7 @@ __global__ void __launch_bounds__(256) gr_wide_up_mix_q8_pdl_16_kernel(
     }
 #else
     (void) q8_up_; (void) lo_q8_; (void) xn_base_; (void) mixed_base_; (void) q8_mixed_base_; (void) n_tok;
-#if defined(__CUDA_ARCH__)
+#if defined(STRATA_CUDA_ARCH)
     __trap();
 #endif
 #endif
@@ -7759,7 +7759,7 @@ __global__ void __launch_bounds__(256) gr_wide_up_mix_q8_pdl_16_kernel(
 __global__ void __launch_bounds__(256) gr_wide_up_mix_q8_pdl_32_kernel(
     const uint8_t* q8_up_, const WideGrQ81Block* lo_q8_, const float* xn_base_,
     float* mixed_base_, WideGrQ81Block* q8_mixed_base_, int n_tok) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     if constexpr (LR == 256 && HC == 4 && (N % 32) == 0) {
         constexpr int BN_T = 32;
         constexpr int NB_LR = 8;
@@ -7895,7 +7895,7 @@ __global__ void __launch_bounds__(256) gr_wide_up_mix_q8_pdl_32_kernel(
     }
 #else
     (void) q8_up_; (void) lo_q8_; (void) xn_base_; (void) mixed_base_; (void) q8_mixed_base_; (void) n_tok;
-#if defined(__CUDA_ARCH__)
+#if defined(STRATA_CUDA_ARCH)
     __trap();
 #endif
 #endif
@@ -7942,14 +7942,14 @@ static bool hc_wide_enabled() {
 
 static bool fused_gr_q8_wide(const FusedGrArgs* a, int n_tok, float* xn_scratch, void* stream,
                              unsigned long long* stamp_buf, int stamp_i0, bool* out_q8) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (!strata::core::r9700_q4_hc_wide() || n_tok < strata::core::r9700_q4_hc_wide_min_t() || n_tok > 64) return false;
 #else
     if (!hc_wide_enabled() || n_tok <= kFusedGrMaxT || n_tok > 64) return false;
 #endif
     if (a[0].q8_down == nullptr || a[0].q8_up == nullptr || a[0].lo == nullptr ||
         (D % 32) != 0 || (LR % 32) != 0 || (N % 256) != 0 || !dense_i8_tc_supported() || !dense_i8_tc_type_ok(8)) return false;
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)   // hc_soa128_lookup is CUDA-only (the R9700 HIP branch reaches here)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)   // hc_soa128_lookup is CUDA-only (the R9700 HIP branch reaches here)
     // Wide AoS kernels (n_tok > 8, e.g. W64 / B >= 9) expect AoS Q8_0 weights; reject SoA128-repacked pointers
     // so fused_gr_read_multi cleanly slices through the 8-token SoA128 path instead of reading SoA bytes as FP16 scales.
     if (hc_soa128_lookup(a[0].q8_down) != 0 || hc_soa128_lookup(a[0].q8_up) != 0) return false;
@@ -7986,7 +7986,7 @@ static bool fused_gr_q8_wide(const FusedGrArgs* a, int n_tok, float* xn_scratch,
         const char* v = std::getenv("STRATA_HC_WIDE_DOWN_KS");
         return (v != nullptr && v[0] != '\0') ? std::atoi(v) : 1;
     }();
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) down_ks_env;
     const bool use_down_ks = false;
 #else
@@ -8006,7 +8006,7 @@ static bool fused_gr_q8_wide(const FusedGrArgs* a, int n_tok, float* xn_scratch,
 
     auto* xn_q8 = reinterpret_cast<WideGrQ81Block*>(scr.xn_q8);
     auto* lo_q8 = reinterpret_cast<WideGrQ81Block*>(scr.lo_q8);
-#if !defined(__HIPCC__) && STRATA_VERIFY_MAX_T >= 16
+#if !defined(STRATA_COMPILER_HIP) && STRATA_VERIFY_MAX_T >= 16
     if constexpr (LR == 256 && HC == 4 && (N % 32) == 0) {
         const bool inj_align_ok = !has_inj ||
             (a[0].q8_inject != nullptr ? (((uintptr_t) a[0].q8_inject & 15u) == 0)
@@ -8060,7 +8060,7 @@ static bool fused_gr_q8_wide(const FusedGrArgs* a, int n_tok, float* xn_scratch,
         a[0].R, a[0].R_out, a[0].bo_prev, a[0].inj_prev, apply, a[0].w_norm, a[0].eps,
         a[0].rs, xn_scratch, xn_q8);
     if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0, stream);
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (use_down_ks) {
         const dim3 gd((unsigned) ((LR + 15) / 16), (unsigned) kWideDownKS);
         if (n_tok <= 16) gr_wide_down_q8_ksplit_kernel<8, 1, 2><<<gd, 256, 0, st>>>(a[0].q8_down, xn_q8, scr.down_part, n_tok);
@@ -8087,7 +8087,7 @@ static bool fused_gr_q8_wide(const FusedGrArgs* a, int n_tok, float* xn_scratch,
     return true;
 }
 
-#if !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 // ---- CUDA sm_80+ 0-ULP Wide Exact Q8_0 Hyper-Connections (T = 9..128) ----
 // Matches stock T<=8 CUDA (gr_down_q8_fast_kernel + gr_up_q8_tc_kernel) to 0.000000 ULP
 // (exact FP32 down in Q8_SPB=128-float slices + exact float lo_d mid + INT8 TC up with s_w
@@ -8663,7 +8663,7 @@ static bool fused_gr_q8_wide_exact_cuda(const FusedGrArgs* a, int n_tok, float* 
 #endif
 }  // namespace
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 // ---- R9700 (gfx1201, wave32) 0-ULP single-pass T = 1..16 exact-FP32 Q8_0 Hyper-Connections ----
 // Zero-spill, low-VGPR (<=64 VGPRs, 16 KB LDS -> 24 waves/CU) exact-FP32 single-pass T=1..16 Q8_0 HC.
 // Tiles Q8_KC (1024) in 256-float LDS slices (xs[T][256] = <=16 KB) inside the same kc chunk so every
@@ -8712,7 +8712,7 @@ __device__ __forceinline__ void gr_r97_fma4_lds(float* __restrict__ acc, float4 
     if constexpr (K0 + 1 < T) one(K0 + 1, acc[K0 + 1]);
     if constexpr (K0 + 2 < T) one(K0 + 2, acc[K0 + 2]);
     if constexpr (K0 + 3 < T) one(K0 + 3, acc[K0 + 3]);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (K0 + 0 < T) asm volatile("" : "+v"(acc[K0 + 0]));
     if constexpr (K0 + 1 < T) asm volatile("" : "+v"(acc[K0 + 1]));
     if constexpr (K0 + 2 < T) asm volatile("" : "+v"(acc[K0 + 2]));
@@ -8738,7 +8738,7 @@ __device__ __forceinline__ void gr_r97_up_fma4(float* __restrict__ acc, const fl
     if constexpr (K0 + 1 < T) one(K0 + 1, acc[K0 + 1]);
     if constexpr (K0 + 2 < T) one(K0 + 2, acc[K0 + 2]);
     if constexpr (K0 + 3 < T) one(K0 + 3, acc[K0 + 3]);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (K0 + 0 < T) asm volatile("" : "+v"(acc[K0 + 0]));
     if constexpr (K0 + 1 < T) asm volatile("" : "+v"(acc[K0 + 1]));
     if constexpr (K0 + 2 < T) asm volatile("" : "+v"(acc[K0 + 2]));
@@ -8763,7 +8763,7 @@ __device__ __forceinline__ void gr_r97_ssp4(float* __restrict__ ssp, const GrCon
     if constexpr (K0 + 1 < T) one(K0 + 1, ssp[K0 + 1]);
     if constexpr (K0 + 2 < T) one(K0 + 2, ssp[K0 + 2]);
     if constexpr (K0 + 3 < T) one(K0 + 3, ssp[K0 + 3]);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (K0 + 0 < T) asm volatile("" : "+v"(ssp[K0 + 0]));
     if constexpr (K0 + 1 < T) asm volatile("" : "+v"(ssp[K0 + 1]));
     if constexpr (K0 + 2 < T) asm volatile("" : "+v"(ssp[K0 + 2]));
@@ -9050,7 +9050,7 @@ static bool fused_gr_q8_r97_exact_can_run(const FusedGrArgs* a, int n_tok, void*
     }
     if (n_tok < 1 || n_tok > kFusedGrWideT || a == nullptr) return false;
     if (a[0].q8_down == nullptr || a[0].q8_up == nullptr || a[0].lo == nullptr) return false;
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
     if (hc_soa128_lookup(a[0].q8_down) != 0 || hc_soa128_lookup(a[0].q8_up) != 0) return false;
 #endif
     const bool apply = a[0].apply;
@@ -9157,14 +9157,14 @@ static bool fused_gr_q8_r97_exact_wide(const FusedGrArgs* a, int n_tok, void* st
 }
 #endif
 
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
 // ---- R9700 (gfx1201) 4-kernel fused INT8 WMMA Hyper-Connections (T = 4..16, !EXACT) ----
 // Cuts 80 HC ops from 5.25 ms -> ~1.0-1.2 ms:
 //   1. gr_norm_q8_r97_kernel:       R+apply -> R_out + rs + xn_f32 + xn_q8 in 1 pass (64 CTAs)
 //   2. gr_down_inj_wmma_r97_kernel: wmma_i32_16x16x16_iu8 over q8_down+q8_inject (136 CTAs, split_k=8)
 //   3. gr_silu_q8_r97_kernel:       split_k reduce + SiLU + lo_q8 + inject_out (T CTAs)
 //   4. gr_up_mix_wmma_r97_kernel:   wmma_i32_16x16x16_iu8 over q8_up + xn*sigmoid + mixed + q8_mixed (64 CTAs, 0 u_buf!)
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
 #define R97_GR_HAS_WMMA 1
 using gr_i8x8_t  = int __attribute__((ext_vector_type(2)));
 using gr_i32x8_t = int __attribute__((ext_vector_type(8)));
@@ -10245,7 +10245,7 @@ __device__ __forceinline__ void gr_r97_fma4_lds_mt(float* __restrict__ acc, floa
     if constexpr (K0 + 1 < P) one(K0 + 1, acc[K0 + 1]);
     if constexpr (K0 + 2 < P) one(K0 + 2, acc[K0 + 2]);
     if constexpr (K0 + 3 < P) one(K0 + 3, acc[K0 + 3]);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (K0 + 0 < P) asm volatile("" : "+v"(acc[K0 + 0]));
     if constexpr (K0 + 1 < P) asm volatile("" : "+v"(acc[K0 + 1]));
     if constexpr (K0 + 2 < P) asm volatile("" : "+v"(acc[K0 + 2]));
@@ -10271,7 +10271,7 @@ __device__ __forceinline__ void gr_r97_up_fma4_mt(float* __restrict__ acc, const
     if constexpr (K0 + 1 < P) one(K0 + 1, acc[K0 + 1]);
     if constexpr (K0 + 2 < P) one(K0 + 2, acc[K0 + 2]);
     if constexpr (K0 + 3 < P) one(K0 + 3, acc[K0 + 3]);
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if constexpr (K0 + 0 < P) asm volatile("" : "+v"(acc[K0 + 0]));
     if constexpr (K0 + 1 < P) asm volatile("" : "+v"(acc[K0 + 1]));
     if constexpr (K0 + 2 < P) asm volatile("" : "+v"(acc[K0 + 2]));
@@ -10280,7 +10280,7 @@ __device__ __forceinline__ void gr_r97_up_fma4_mt(float* __restrict__ acc, const
 }
 
 __device__ __forceinline__ float gr_exact_mul_add(float sum, float x, float s) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #pragma clang fp contract(off)
 #endif
     return sum + (x * s);
@@ -10739,7 +10739,7 @@ static bool fused_gr_q8_r97_coop(const FusedGrArgs* a, int n_tok, float* xn_scra
 #endif
 
 
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__) && CUDART_VERSION >= 13000
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP) && CUDART_VERSION >= 13000
 // Down and mid use separate z slices. Up stages one set of weights per pair of slices.
 struct GrPair { GrMulti slice[2]; };
 static_assert(sizeof(GrPair) + 16 <= 32764);
@@ -11158,7 +11158,7 @@ __global__ void __launch_bounds__(2 * THREADS) gr_up_q8_tc_q4_fast_kernel_shared
     // its launch + weight prefetch with our DSM cluster sync & Q8_1 store.
     pdl_trigger();
     if constexpr (CLUSTER_Q8) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
         gr_cl_arrive();
         gr_cl_wait();
         const unsigned rank = gr_cl_rank();
@@ -11248,7 +11248,7 @@ static bool gr_pair16(const FusedGrArgs* a, float* scratch, cudaStream_t st) {
 #endif
 
 bool gr_pair_image(int device) {
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__) && CUDART_VERSION >= 13000
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP) && CUDART_VERSION >= 13000
     int current=-1,cluster=0;
     if(cudaGetDevice(&current)!=cudaSuccess || device!=current ||
        cudaDeviceGetAttribute(&cluster,cudaDevAttrClusterLaunch,device)!=cudaSuccess || !cluster)return false;
@@ -11274,7 +11274,7 @@ bool fused_gr_read_multi(const FusedGrArgs* a, int n_tok, float* xn_scratch, voi
 bool fused_gr_read_planned(cuda_provider::GrSchedule schedule,const FusedGrArgs* a,int n_tok,
                           float* xn_scratch,void* stream,unsigned long long* stamp_buf,int stamp_i0) {
     (void)schedule;
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (n_tok >= strata::core::r9700_q4_dense_wmma_min_t() && n_tok <= kFusedGrWideT && a != nullptr && xn_scratch != nullptr &&
         (strata::core::r9700_q4_hc_wmma() || strata::core::r9700_q4_hc_fp16x2())) {
         if (n_tok <= 32) {
@@ -11337,7 +11337,7 @@ bool fused_gr_read_planned(cuda_provider::GrSchedule schedule,const FusedGrArgs*
         }
     }
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (n_tok >= strata::core::r9700_q4_hc_wide_min_t() && n_tok <= kFusedGrWideT &&
         a != nullptr && xn_scratch != nullptr && strata::core::r9700_q4_hc_wide()) {
         bool q8_r97 = false;
@@ -11349,7 +11349,7 @@ bool fused_gr_read_planned(cuda_provider::GrSchedule schedule,const FusedGrArgs*
         std::fprintf(stderr, "fused_gr_read_multi: invalid arguments (%d tokens)\n", n_tok);
         std::exit(1);
     }
-#if !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     // CUDA EXACT mode (STRATA_KQP_PARALLEL=1 exact or STRATA_KQP_CUDA=1 exact):
     // Use fused_gr_q8_wide_exact_cuda (0.000000 ULP vs T<=8 gr_down_q8_fast_kernel + gr_up_q8_tc_kernel,
     // loading q8_up once for all T=9..128 tokens) and fall back to exact 8-token slices if unsupported.
@@ -11393,7 +11393,7 @@ bool fused_gr_read_planned(cuda_provider::GrSchedule schedule,const FusedGrArgs*
         }
     }
     for (int c0 = 0; c0 < n_tok; c0 += kFusedGrMaxT) {
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__) && CUDART_VERSION >= 13000
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP) && CUDART_VERSION >= 13000
         // Preserve the two ordered eight-row slices, sharing the up weights.
         // The verifier passes the same counter to each row. Other callers
         // with a token-zero-only counter stay on the slice fallback.
@@ -11444,7 +11444,7 @@ __global__ void __launch_bounds__(256) gr_dequant_q8_0_kernel(const uint8_t* __r
 }
 
 bool fused_gr_hc_soa128_enabled() {
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
     const char* v = std::getenv("STRATA_HC_SOA128");
     if (v == nullptr || v[0] != '1' || v[1] != '\0') return false;
     // Wide down quantizes normalized activations to Q8_1; SoA slices use FP32.
@@ -11458,7 +11458,7 @@ bool fused_gr_hc_soa128_enabled() {
 }
 
 bool fused_gr_hc_soa128_repack_inplace(uint8_t* q8_dev, int64_t ne0, int64_t ne1, bool is_up, void* stream) {
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
     if (!q8_dev || ((reinterpret_cast<uintptr_t>(q8_dev) & 15u) != 0) || !fused_gr_hc_soa128_enabled()) return false;
     if constexpr (N != 2048 || HC != 4 || LR != 256) return false;
     if (!is_up && (ne0 != D || ne1 != LR)) return false;
@@ -11490,7 +11490,7 @@ bool fused_gr_hc_soa128_repack_inplace(uint8_t* q8_dev, int64_t ne0, int64_t ne1
 }
 
 void fused_gr_hc_soa128_unregister(const void* q8_dev) {
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
     if (!q8_dev) return;
     std::lock_guard<std::mutex> lk(hc_soa128_mu());
     hc_soa128_map().erase(q8_dev);
@@ -11500,7 +11500,7 @@ void fused_gr_hc_soa128_unregister(const void* q8_dev) {
 }
 
 void fused_gr_dequant_q8_0(const uint8_t* q8, uint16_t* bf16, int64_t n_blocks, void* stream) {
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_COMPILER_HIP)
     const int kind = hc_soa128_lookup(q8);
     if (kind == 1) {
         gr_dequant_hc_soa_down_kernel<<<(unsigned) ((n_blocks + 7) / 8), 256, 0, (cudaStream_t) stream>>>(q8, bf16, n_blocks);
@@ -11564,7 +11564,7 @@ namespace {
 bool fused_gr_selftest(bool ok_variant[4], std::string why[4], int* v70 = nullptr, std::string* v70_why = nullptr) {
     constexpr int TM = kFusedGrMaxT;
     constexpr int NV = 7;   // sets: 0 = plain, 1 = split, 2 = staged, 3 = single-token, 4..6 = STRATA_GR_V70 under 0..2
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     const bool chk70 = v70 != nullptr && gr_v70_wanted();
 #else
     const bool chk70 = false;
@@ -11931,7 +11931,7 @@ void fused_gr_check() {
             std::fprintf(stderr, "strata hc: CUDA%d: the check of the rdna read could not run\n", dev);
         }
     }
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     {
         static bool q8_carve_done[64] = {};
         if (dev >= 0 && dev < 64 && !q8_carve_done[dev]) {
@@ -11944,7 +11944,7 @@ void fused_gr_check() {
     const int want = env_variant();
     int v70 = 0;
     std::string why70;
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     // STRATA_GR_V70=1: used on this card only once it matched the default read bit for bit at 1-8 tokens
     auto v70_verdict = [&] {
         if (v70 == 0) return;
@@ -11964,7 +11964,7 @@ void fused_gr_check() {
         g_variant[dev].store(kHcPlain);
         std::fprintf(stderr, "strata hc: CUDA%d: the hyper-connection read runs as the plain one (STRATA_HC_SPLIT=0)\n",
                      dev);
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         if (gr_v70_wanted()) {   // the variants are not checked here, the token-split read still is
             bool okv[4];
             std::string why[4];
@@ -12023,13 +12023,13 @@ void hc_q8_to_bf16(const void* codes, const float* scales, uint16_t* out, long l
 // barrier; (C) the up projection read straight from VRAM, a thread pair per row, the epilogue as gr_up_kernel.
 // ANOTHER SUMMATION ORDER than the default read (not bitwise; the init check bounds the difference).  Only the verifier's hyper-connection reads use it: they run on one stream per card (both pipeline
 // verifiers share it), so two of these kernels never wait on each other; the drafter's reads keep the default kernels.
-#if defined(__HIPCC__) || defined(__CUDACC__)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_COMPILER_CUDA)
 namespace {
 namespace hcp {
 // CUDA spells the shuffle with an explicit mask; HIP without.  One helper so the kernel body below stays portable.
 template <typename T>
 __device__ __forceinline__ T shfl_xor_persist(T v, int mask) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return __shfl_xor(v, mask);
 #else
     return __shfl_xor_sync(0xffffffffu, v, mask);
@@ -12062,7 +12062,7 @@ __device__ __forceinline__ bool grid_sync(unsigned* bar, unsigned long long tick
     (void) ticks;
     if (threadIdx.x == 0) __hip_atomic_store(&bar[48], 1u, __ATOMIC_RELAXED, __HIP_MEMORY_SCOPE_AGENT);
     return false;
-#elif defined(__CUDACC__)
+#elif defined(STRATA_COMPILER_CUDA)
     // CUDA: the same generation barrier.  clock64() counts SM clocks (~2 GHz), so the tick constants below are scaled;
     // the timeout turns a card that cannot hold all NB blocks resident into a wrong-but-slow read rather than a hang.
     __shared__ int s_abort;
@@ -12082,7 +12082,7 @@ __device__ __forceinline__ bool grid_sync(unsigned* bar, unsigned long long tick
             while (vb[32] == gen) {
                 if (vb[48] != 0u) { ab = 1; break; }
                 if (clock64() - t0 > (long long) ticks) { atomicExch(&bar[48], 1u); ab = 1; break; }
-#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700
+#if !defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 700
                 __nanosleep(64);   // (sm_60 has no nanosleep: the barrier spins)
 #endif
             }
@@ -12331,7 +12331,7 @@ bool dp_on() {
 KFn kernel_for(int T) { return dp_on() ? kernel_t<true>(T) : kernel_t<false>(T); }
 // s_memrealtime runs at 100 MHz on RDNA: a barrier gives up after 2 s in a read (never in a working run; it only turns a
 // hang into a wrong read) and after 50 ms in the start-up check (where a timeout means "not resident here")
-#if defined(__CUDACC__)
+#if defined(STRATA_COMPILER_CUDA)
 // clock64() counts SM clocks (~2 GHz on these cards): 2 s a read, 50 ms the start-up check, the same wall times the
 // HIP constants give at s_memrealtime's 100 MHz
 constexpr unsigned long long kTicksRun = 4000000000ULL, kTicksCheck = 100000000ULL;
@@ -12358,7 +12358,7 @@ void fused_gr_persist_init() {
     if (dev < 0 || dev >= 64 || hcp::g_dev[dev].tried) return;
     hcp::DevState& st = hcp::g_dev[dev];
     st.tried = true;
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     // CUDA: its self-check fails on an RTX 5090 (finite = false at one token) and the failed launch leaves the context in a state where the engine's first pinned
     // allocation then reports pinned-memory-exhausted and the server never starts.  The read was written and measured for HIP (gfx1030); on CUDA the staged read
     // is the default and already beats it, so the switch is a no-op here.
@@ -12372,7 +12372,7 @@ void fused_gr_persist_init() {
                              "(this card runs %d)\n", dev, prop.warpSize);
         return;
     }
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (strata::kernels::gfx_arch_is_gfx12(prop.gcnArchName) || strata::kernels::gfx_arch_is_gfx11_wmma(prop.gcnArchName)) {
         std::fprintf(stderr, "strata hc: CUDA%d: STRATA_HC_PERSIST=1 is off here: gfx11 / gfx12 have no s_memrealtime for the barrier "
                              "timeout (written and measured for gfx1030; an R9700 saw no gain from it, #2226)\n", dev);

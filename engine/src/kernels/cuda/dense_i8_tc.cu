@@ -62,7 +62,7 @@ struct Q81Block {
 };
 static_assert(sizeof(Q81Block) == 36);
 
-#if !defined(__HIPCC__) && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 750)
+#if !defined(STRATA_COMPILER_HIP) && (!defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 750)
 #define STRATA_DENSE_I8_SM80 1
 #else
 #define STRATA_DENSE_I8_SM80 0
@@ -87,9 +87,9 @@ __device__ __forceinline__ float ld_fp16_b2(const uint8_t* p) {
 }
 
 // Fast 16-entry signed int8 LUT: maps 4 low nibbles -> .x and 4 high nibbles -> .y.
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 __device__ __forceinline__ uint2 iq4nl_lut8(uint32_t q4_bytes) {
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     // Fast 6-inst AMDGPU v_perm_b32 16-entry LUT (bit-identical to native_mmvq.cu:480).
     const uint32_t q_even = q4_bytes;
     const uint32_t q_odd  = q4_bytes >> 4;
@@ -160,7 +160,7 @@ __device__ __forceinline__ void decode_k4_scale_min(const uint8_t* scales, int s
 #if STRATA_DENSE_I8_SM80
 __device__ __forceinline__ void mma_s8_m16n8k32(int32_t (&d)[4], uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
                                                 uint32_t b0, uint32_t b1) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     asm volatile(
         "mma.sync.aligned.m8n8k16.row.col.s32.s8.s8.s32 {%0, %1}, {%2}, {%3}, {%0, %1};\n"
         "mma.sync.aligned.m8n8k16.row.col.s32.s8.s8.s32 {%0, %1}, {%4}, {%5}, {%0, %1};\n"
@@ -181,7 +181,7 @@ __device__ __forceinline__ void mma_s8_m16n8k32(int32_t (&d)[4], uint32_t a0, ui
 }
 
 __device__ __forceinline__ void mma_s8_m16n8k16(int32_t (&d)[4], uint32_t a0, uint32_t a1, uint32_t b0) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800
     asm volatile(
         "mma.sync.aligned.m8n8k16.row.col.s32.s8.s8.s32 {%0, %1}, {%2}, {%3}, {%0, %1};\n"
         : "+r"(d[0]), "+r"(d[1])
@@ -1620,12 +1620,12 @@ __device__ __forceinline__ void mma_s8_m16n8k32_magic(int32_t (&d)[4], uint32_t 
 
 __device__ __forceinline__ float magic_dotf(int32_t d) { return __int_as_float(d) - 12582912.0f; }
 #endif  // STRATA_DENSE_I8_SM80: the kernel itself is always defined (the launcher names it on every arch), a trap where it cannot run
-#if !defined(__HIPCC__)   // no HIP twin: the launcher below is CUDA-only
+#if !defined(STRATA_COMPILER_HIP)   // no HIP twin: the launcher below is CUDA-only
 
 __global__ void __launch_bounds__(256) dense_q8_0_tc_prefill_sm80_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq, float* __restrict__ y,
     int64_t T, int64_t N, int64_t K, int64_t ldy, float beta) {
-#if !STRATA_DENSE_I8_SM80 || (defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800)
+#if !STRATA_DENSE_I8_SM80 || (defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH < 800)
     __trap();   // mma.m16n8k32 needs sm_80 (never launched below it)
 #else
     constexpr int BM = 128;
@@ -1948,7 +1948,7 @@ template <int GTYPE, int BM, int NTILES>
 __global__ void __launch_bounds__((BM / 16) * 32) dense_i8_tc_decode_wide_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq, float* __restrict__ y,
     int n_in, int n_out, int T) {
-#if !defined(__HIPCC__) && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && (!defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800)
     constexpr int WARPS = BM / 16;
     constexpr int THREADS = WARPS * 32;
     constexpr int BN = NTILES * 8;
@@ -2062,7 +2062,7 @@ __global__ void __launch_bounds__((BM / 16) * 32) dense_i8_tc_decode_wide_kernel
 }
 
 int current_cc() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return 0;
 #else
     int dev = 0;
@@ -2077,7 +2077,7 @@ int current_cc() {
 #endif
 }
 
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 32)
+#if !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 32)
 // Q8_0 wide decode (T=33..64): each 16-row weight tile is staged once per K=256 step via cp.async.cg.
 // Activation blocks stay in global memory (L2-cached on >=32 MiB L2 GPUs); all 8 warps preserve the
 // exact K-split FMA order. Reduction SMEM is reused one 8-token tile at a time (12,800 B total SMEM).
@@ -2085,7 +2085,7 @@ template <int NTILES>
 __global__ void __launch_bounds__(256) dense_i8_tc_l2act_kernel(
         const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq, float* __restrict__ y,
         int n_in, int n_out, int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int WB = 272, WSEG = 17;
     __shared__ alignas(16) uint8_t sw[2][16][WB];
     __shared__ float red[8][8][16];
@@ -2208,10 +2208,10 @@ static bool dense_i8_tc_l2act_ok(int type, const void* w, const void* xq, int n_
 
 }  // namespace
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 namespace r97_dense {
 
-#if defined(__HIP_DEVICE_COMPILE__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_PASS_DEVICE_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
 #define R97_DENSE_HAS_WMMA 1
 using i8x8_t  = int __attribute__((ext_vector_type(2)));
 using i32x8_t = int __attribute__((ext_vector_type(8)));
@@ -4583,7 +4583,7 @@ static bool launch(int ggml_type, const void* weights, const void* x_q8_1, float
 #endif  // __HIPCC__
 
 bool dense_i8_tc_supported() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (!strata::core::r9700_q4_dense_wmma()) return false;
     int dev = 0;
     if (cudaGetDevice(&dev) == cudaSuccess) (void) r97_dense::ensure_split_part(dev, nullptr);
@@ -4595,7 +4595,7 @@ bool dense_i8_tc_supported() {
 }
 
 bool dense_i8_tc_type_ok(int ggml_type) noexcept {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return ggml_type == kTypeQ8_0 || ggml_type == kTypeQ4_K || ggml_type == kTypeQ5_K ||
            ggml_type == kTypeQ6_K || ggml_type == kTypeIQ4_XS;
 #else
@@ -4618,7 +4618,7 @@ bool dense_i8_tc_decode_enabled() {
 }
 
 bool dense_i8_tc_prefill_enabled() {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     return false;
 #else
     static const int env = [] {
@@ -4933,7 +4933,7 @@ template <int KW, int TW, int NTILES, bool UsePdl>
 __global__ void __launch_bounds__(256) dense_i8_tc_q8_cpasync_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* xq_, float* y_,
     int n_in, int n_out, int T) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     static_assert(KW * TW == 8, "8 warps per CTA");
     static_assert((8 % KW) == 0, "KW divides 8 Q8_0 blocks per 256-col chunk");
     constexpr int B_PER_W = 8 / KW;
@@ -5114,7 +5114,7 @@ __global__ void __launch_bounds__(256, MIN_CTA) dense_i8_tc_q8_swiz_cpasync_kern
     const uint8_t* __restrict__ w1, float* y1_, int n1, int be1,
     const uint8_t* __restrict__ w2, float* y2_, int n2,
     const Q81Block* xq_, int n_in, int T) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     static_assert(RM * KW * TW == 8, "8 warps per CTA");
     static_assert((8 % KW) == 0, "KW divides 8 Q8_0 blocks per 256-col chunk");
     constexpr int BM = RM * 16;
@@ -5308,7 +5308,7 @@ __global__ void __launch_bounds__(256, MIN_CTA) dense_i8_tc_q8_swiz_cpasync_kern
 }
 
 static int dense_i8_tc_cpasync_mode(const void* w, const void* xq, int n_in) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     static const int env_mode = [] {
         const char* e = std::getenv("STRATA_DENSE_I8_TC_CPASYNC");
         if (e == nullptr || e[0] == '\0') return -1;
@@ -5358,7 +5358,7 @@ static int dense_i8_tc_cpasync_mode(const void* w, const void* xq, int n_in) {
 #endif
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 // 512-col double-buffered coalesced cp.async.cg Q8_0 INT8 TC kernel for T <= 8 (n_in % 512 == 0, 16B-aligned w & xq).
 // Eliminates tid<16 stride-rbytes scattered tail loads, uses 4x fewer barriers than k256, and unrolls (b_even, b_odd)
 // with 32-bit aligned SMEM + __funnelshift_r (hits 1,528 GB/s = 96% of RTX 5090 GDDR7 peak!).
@@ -5366,7 +5366,7 @@ __device__ __forceinline__ void dense_i8_tc_q8_k512_body(const uint8_t* __restri
                                                          const uint8_t* __restrict__ x_bytes,
                                                          float* __restrict__ y,
                                                          int n_in, int n_out, int T, int m0) {
-#if !defined(__HIPCC__) && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && (!defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800)
     const int tid = threadIdx.x;
     const int warp = tid >> 5;
     const int lane = tid & 31;
@@ -5631,7 +5631,7 @@ template <int RW, int TW, int RPW, int NT>
 __global__ void __launch_bounds__(RW * TW * 32, (RW * TW <= 8 && RPW * NT <= 16) ? 3 : (RW * TW <= 8 ? 2 : 1)) dense_i8_tc_q6k_exact_k2048_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq,
     float* __restrict__ y, int n_out, int T) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int kThreads = RW * TW * 32;
     constexpr int ROWS = RW * RPW;
     constexpr size_t kRowBytes = 8u * 210u;   // 1,680 B
@@ -5822,7 +5822,7 @@ __global__ void __launch_bounds__(RW * TW * 32, (RW * TW <= 8 && RPW * NT <= 16)
 __global__ void __launch_bounds__(512, 1) dense_i8_tc_q6k_exact_k2048_wide_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq,
     float* __restrict__ y, int n_out, int T) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int kThreads = 512;
     constexpr int ROWS = 8;
     constexpr int RPW = 2;
@@ -6056,7 +6056,7 @@ template <int TW, int NTILES, int KMODE>
 __global__ void __launch_bounds__(TW * 256, (TW == 1 && NTILES <= 2) ? 2 : 1) dense_i8_tc_q8_exact_swiz_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq,
     float* __restrict__ y, int n_in, int n_out, int T) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int kThreads = TW * 256;
     constexpr int BN_W = NTILES * 8;
     constexpr int BN = TW * BN_W;
@@ -6427,7 +6427,7 @@ static bool dense_i8_tc_exact_cuda_hw_ok() {
 
 bool dense_i8_tc_mmvq_exact_cuda(int ggml_type, const void* weights, const void* x_q8_1, float* y,
                                  int n_in, int n_out, int T, void* stream) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (weights == nullptr || x_q8_1 == nullptr || y == nullptr || T < 1 || T > 128 || n_out <= 0 || n_in <= 0)
         return false;
     if ((n_in % 256) != 0 || !dense_i8_tc_exact_cuda_hw_ok()) return false;
@@ -6487,7 +6487,7 @@ template <int GTYPE, int NTILES>
 __global__ void __launch_bounds__(256) dense_i8_tc_k256_cpasync_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq, float* __restrict__ y,
     int n_in, int n_out, int T) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     static_assert(GTYPE == kTypeQ4_K || GTYPE == kTypeQ5_K || GTYPE == kTypeIQ4_XS, "k256 cp.async types");
     constexpr int KW = 8;
     constexpr int BN = NTILES * 8;
@@ -6752,11 +6752,11 @@ __global__ void __launch_bounds__(256) dense_i8_tc_k256_cpasync_kernel(
 #endif
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 namespace {
 // ---- Row-Scaled W8A8 Dense Trunk Verify (mma.sync.m16n8k32, zero inner-loop scale multiplies, cp.async.cg + PDL) ----
 __device__ __forceinline__ void w8a8_cp_async16(void* smem_dst, const void* gmem_src) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     const uint32_t dst = static_cast<uint32_t>(__cvta_generic_to_shared(smem_dst));
     asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n" : : "r"(dst), "l"(gmem_src));
 #else
@@ -6764,13 +6764,13 @@ __device__ __forceinline__ void w8a8_cp_async16(void* smem_dst, const void* gmem
 #endif
 }
 __device__ __forceinline__ void w8a8_cp_async_commit() {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     asm volatile("cp.async.commit_group;\n" ::: "memory");
 #endif
 }
 template <int N_WAIT>
 __device__ __forceinline__ void w8a8_cp_async_wait() {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     asm volatile("cp.async.wait_group %0;\n" : : "n"(N_WAIT) : "memory");
 #endif
 }
@@ -6869,7 +6869,7 @@ template <int NTILES>
 __global__ void __launch_bounds__(128) dense_w8a8_row_tc_kernel(
     const int8_t* __restrict__ w_i8, const float* __restrict__ w_sc,
     const Q81Block* xq_, float* y_, int n_in, int n_out, int T) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     constexpr int BM = 64;
     constexpr int BN = NTILES * 8;
     constexpr int BK = 64;
@@ -7049,7 +7049,7 @@ bool verify_w8a8_enabled() {
 #endif
 
 bool dense_i8_tc_w8a8_prepare(int ggml_type, const void* weights, int n_in, int n_out, void* stream) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (!verify_w8a8_enabled() || weights == nullptr || n_in < 512 || n_out < 512 || (n_in % 256) != 0) return false;
     if (ggml_type != kTypeQ8_0 && ggml_type != kTypeQ6_K) return false;
     int dev = 0;
@@ -7109,7 +7109,7 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
     if ((n_in % align_k) != 0) return false;
 
     const cudaStream_t s = static_cast<cudaStream_t>(stream);
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (verify_w8a8_enabled() && T >= 1 && T <= 32 && n_in >= 512 && n_out >= 512 && (n_in % 256) == 0 &&
         (ggml_type == kTypeQ8_0 || ggml_type == kTypeQ6_K)) {
         int cur_dev = 0;
@@ -7143,7 +7143,7 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
         }
     }
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     if (T > 64) {
         const auto* xq_all = reinterpret_cast<const Q81Block*>(x_q8_1);
         const size_t x_col_blk = (size_t) (n_in >> 5);
@@ -7178,7 +7178,7 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
     const auto* w = reinterpret_cast<const uint8_t*>(weights);
     const auto* xq = reinterpret_cast<const Q81Block*>(x_q8_1);
 
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 32)
+#if !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 32)
     if (T > 32 && dense_i8_tc_l2act_ok(ggml_type, w, xq, n_in, T)) {
         dense_i8_tc_l2act_kernel<8><<<grid, 256, 0, s>>>(w, xq, y, n_in, n_out, T);
         return cudaGetLastError() == cudaSuccess;
@@ -7188,7 +7188,7 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
         const char* e = std::getenv("STRATA_Q8_SMEM");
         return !(e != nullptr && e[0] == '0');
     }();
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (q8_smem && ggml_type == kTypeQ8_0 && T <= 8 && (n_in % 512) == 0 &&
         (((uintptr_t) w & 15u) == 0) && (((uintptr_t) xq & 15u) == 0) && dense_i8_tc_k512_ok()) {
         dense_i8_tc_q8_k512_kernel<<<grid, 256, 0, s>>>(w, reinterpret_cast<const uint8_t*>(xq), y, n_in, n_out, T);
@@ -7261,7 +7261,7 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
         }
     }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     static const bool k256_cpasync = [] {
         const char* e = std::getenv("STRATA_K256_CPASYNC");
         return e != nullptr && e[0] != '\0' && e[0] != '0';
@@ -7328,7 +7328,7 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
 #if STRATA_VERIFY_MAX_T > 8
         // REVIEW-NV S9: asked per device (a process-wide answer from the first card left y unwritten on an sm_75 card beside an sm_86 one)
         const bool wide_sm80_ok = [] {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
             return false;   // the wide kernel's body is compiled out on HIP (and hip_compat maps no cudaFuncGetAttributes)
 #else
             static strata::core::PerDeviceFlag<> flag;
@@ -7400,7 +7400,7 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
 
 bool dense_i8_tc_mmvq_exact_r97(int ggml_type, const void* weights, const void* x_q8_1, float* y,
                                 int n_in, int n_out, int T, void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (strata::core::kqp_amd_wmma_dense()) {
         if (r97_dense::launch_kqp_exact_hip(ggml_type, weights, x_q8_1, y, n_in, n_out, T, static_cast<cudaStream_t>(stream)))
             return true;
@@ -7415,7 +7415,7 @@ bool dense_i8_tc_mmvq_exact_r97(int ggml_type, const void* weights, const void* 
 
 bool dense_i8_tc_mmvq_multi_r97(const DenseI8SegR97* segs, int n_segs, const void* x_q8_1,
                                 int n_in, int T, void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (!strata::core::r9700_q4_dense_wmma()) return false;
     static const bool on = strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_DENSE_HFUSE", true);
     if (!on) return false;
@@ -7501,7 +7501,7 @@ bool dense_i8_tc_mmvq_multi_r97(const DenseI8SegR97* segs, int n_segs, const voi
 
 bool dense_i8_tc_mmvq_pair_exact_r97(int ggml_type, const void* w1, const void* w2, const void* x_q8_1,
                                      float* y1, float* y2, int n_in, int n_out, int T, void* stream) {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
     if (strata::core::kqp_amd_wmma_dense()) {
         if (r97_dense::launch_kqp_pair_exact_hip(ggml_type, w1, w2, x_q8_1, y1, y2, n_in, n_out, T, static_cast<cudaStream_t>(stream)))
             return true;
@@ -7520,7 +7520,7 @@ bool dense_i8_tc_q8_multi_mmvq(
     const void* w1, float* y1, int n_out1,
     const void* w2, float* y2, int n_out2,
     void* stream) {
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 8)
     if (!dense_i8_tc_supported() || !dense_i8_tc_decode_enabled() || ggml_type != kTypeQ8_0) return false;
     // In 0-ULP exact mode (including STRATA_KQP_CUDA_FAST=1), route Q8_0 through dense_i8_tc_mmvq_exact_cuda for bit-exact T=1..17 parity.
     if (strata::core::kqp_cuda_active() || strata::core::kqp_parallel_exact()) return false;
@@ -7647,7 +7647,7 @@ size_t dense_i8_tc_prefill_scratch_bytes(int64_t T, int64_t K) {
 
 DenseI8PrefillStatus dense_i8_tc_prefill_quantize_x(const uint16_t* X_f16, int64_t T, int64_t K,
                                                     void* xq_out, size_t xq_bytes, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) X_f16; (void) T; (void) K; (void) xq_out; (void) xq_bytes; (void) stream;
     return DenseI8PrefillStatus::Unsupported;
 #else
@@ -7670,7 +7670,7 @@ DenseI8PrefillStatus dense_i8_tc_prefill_quantize_x(const uint16_t* X_f16, int64
 DenseI8PrefillStatus dense_i8_tc_prefill_from_q8(const void* xq_in, int ggml_type, const void* W_blocks, float* Y,
                                                  int64_t T, int64_t N, int64_t K, int64_t ldy, float beta,
                                                  void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) xq_in; (void) ggml_type; (void) W_blocks; (void) Y; (void) T; (void) N; (void) K; (void) ldy; (void) beta; (void) stream;
     return DenseI8PrefillStatus::Unsupported;
 #else
@@ -7728,7 +7728,7 @@ DenseI8PrefillStatus dense_i8_tc_prefill_from_q8(const void* xq_in, int ggml_typ
 DenseI8PrefillStatus dense_i8_tc_prefill_ex(const uint16_t* X_f16, int ggml_type, const void* W_blocks, float* Y,
                                             int64_t T, int64_t N, int64_t K, int64_t ldy, float beta,
                                             void* scratch, size_t scratch_bytes, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) X_f16; (void) ggml_type; (void) W_blocks; (void) Y; (void) T; (void) N; (void) K; (void) ldy; (void) beta; (void) scratch; (void) scratch_bytes; (void) stream;
     return DenseI8PrefillStatus::Unsupported;
 #else
@@ -7764,7 +7764,7 @@ bool dense_i8_tc_prefill(const uint16_t* X_f16, int ggml_type, const void* W_blo
 bool dense_i8_tc_prefill(const uint16_t* X_f16, int ggml_type, const void* W_blocks, float* Y,
                          int64_t T, int64_t N, int64_t K, int64_t ldy, float beta,
                          void* scratch, size_t scratch_bytes, void* stream) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     (void) X_f16; (void) ggml_type; (void) W_blocks; (void) Y; (void) T; (void) N; (void) K; (void) ldy; (void) beta; (void) scratch; (void) scratch_bytes; (void) stream;
     return false;
 #else
@@ -7817,7 +7817,7 @@ bool dense_i8_tc_prefill(const uint16_t* X_f16, int ggml_type, const void* W_blo
 #endif  // STRATA_RTX30_CUDA
 bool dense_i8_tc_q8_multi_mmvq(const void* x_q8_1, int n_in, int T, const DenseI8TcQ8Out* outs, int n_outs,
                                void* stream) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (dense_i8_tc_fuse_mode() == 0 || dense_i8_tc_k512_mode() == 0) return false;
     int dev_unused = 0;
     if (!dense_i8_tc_supported() || !dense_i8_tc_k512_hw_ok(dev_unused)) return false;

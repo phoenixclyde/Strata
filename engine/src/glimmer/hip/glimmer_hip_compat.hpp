@@ -408,7 +408,7 @@ inline rocblas_status cublasGemmEx(rocblas_handle h, rocblas_operation ta, rocbl
 #endif
 
 // ---- AMD Wave32 Device Intrinsics (RDNA2 / RDNA3 / RDNA3.5 / RDNA4) ----
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 
 #if defined(__gfx1200__) || defined(__gfx1201__)
 #define GLIMMER_HIP_IS_GFX12 1

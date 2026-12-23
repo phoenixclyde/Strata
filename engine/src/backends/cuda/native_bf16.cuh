@@ -1,13 +1,13 @@
 #pragma once
 #include "strata/memory/kv_format.hpp"
 #include <cuda_fp16.h>
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #include <cuda_bf16.h>
 #endif
 namespace strata::kv16 {
 using memory::KvFormat;
 __device__ __forceinline__ uint16_t write_bf16(float x) {
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     const uint32_t u=__float_as_uint(x);
     return uint16_t((u+0x7fffu+((u>>16)&1u))>>16);
 #else

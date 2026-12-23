@@ -186,7 +186,7 @@ bool run(const Case& c, int64_t stride) {
 }  // namespace
 
 int main() {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP)
     // AMD: the two-pass scorer is CUDA-only (qsa_select.cu builds stubs under HIP), so the engine keeps today's scorer
     std::puts("SKIP: the two-pass scorer is CUDA-only");
     return 77;

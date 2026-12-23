@@ -19,11 +19,11 @@
 #include "strata/core/r9700_q4.hpp"
 #include "strata/kernels/window_limits.hpp"
 
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
 #include <cuda_runtime.h>
 #include "strata/kernels/gfx_arch.hpp"
-#elif !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && \
-    (defined(__CUDACC__) || defined(STRATA_ENABLE_CUDA) || defined(CUDART_VERSION) || __has_include(<cuda_runtime.h>))
+#elif !defined(STRATA_BUILD_HIP) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && \
+    (defined(STRATA_COMPILER_CUDA) || defined(STRATA_BUILD_NVIDIA) || defined(CUDART_VERSION) || __has_include(<cuda_runtime.h>))
 #include <cuda_runtime.h>
 #include "strata/core/kqp_cuda.hpp"
 #define STRATA_R9700_DRAFT_CUDA_BUILT 1
@@ -35,7 +35,7 @@ inline bool r9700_q4_draft_env(const char* name) { return halo_env_truthy(std::g
 
 inline bool r9700_q4_draft_requested() { return r9700_q4_request().mode != 0; }
 
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
 inline bool r9700_q4_draft_card(int dev) {
     cudaDeviceProp p{};
     if (cudaGetDeviceProperties(&p, dev) != cudaSuccess) { (void)cudaGetLastError(); return false; }
@@ -52,7 +52,7 @@ inline bool r9700_q4_draft_card(int dev) {
 inline bool r9700_q4_draft_active() {
     static const bool on = [] {
         if (kqp_amd_active()) return true;
-#if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_WAVE32)
         if (!r9700_q4_draft_requested()) return false;
         int n = 0;
         if (cudaGetDeviceCount(&n) != cudaSuccess || n < 1) {

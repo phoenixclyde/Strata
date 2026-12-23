@@ -12,7 +12,7 @@
 #include "strata/core/nv8211.hpp"
 #include "s26_tsum.cuh"
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #include <cuda_bf16.h>
 #endif
 #include <cuda_fp16.h>
@@ -30,7 +30,7 @@ namespace strata::kernels {
 namespace {
 
 constexpr int HD = kDf2Hd;
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
 inline constexpr bool kDf2PdlPrefetch = true;
 #define DF2_PDL_RESTRICT
 #else
@@ -65,7 +65,7 @@ __device__ __forceinline__ float df2_wave_max(float v) {
 
 template <int O>
 __device__ __forceinline__ int df2_xmov_i32(int v) {
-#if defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_HIP) && !defined(STRATA_BUILD_GFX906)
     if constexpr (O == 16) return __builtin_amdgcn_permlanex16(v, v, 0x76543210u, 0xfedcba98u, false, false);
     else return __builtin_amdgcn_update_dpp(0, v, 0x160 + O, 0xf, 0xf, false);
 #else
@@ -102,13 +102,13 @@ __device__ __forceinline__ void df2_reduce_store_cols(float (&acc)[R][8], int la
     }
 }
 
-#if defined(__HIP_PLATFORM_AMD__) && (defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || \
+#if defined(STRATA_BUILD_HIP) && (defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || \
     defined(__gfx1103__) || defined(__gfx1150__) || defined(__gfx1151__) || defined(__gfx1152__))
 #define STRATA_DF2_WMMA_GFX11 1
 #else
 #define STRATA_DF2_WMMA_GFX11 0
 #endif
-#if defined(__HIP_PLATFORM_AMD__) && (defined(__gfx1200__) || defined(__gfx1201__))
+#if defined(STRATA_BUILD_HIP) && (defined(__gfx1200__) || defined(__gfx1201__))
 #define STRATA_DF2_WMMA_GFX12 1
 #else
 #define STRATA_DF2_WMMA_GFX12 0
@@ -364,7 +364,7 @@ __global__ void __launch_bounds__(128) attn_part_kernel(const float* __restrict_
     }
 }
 
-#if defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_BUILD_HIP)
 // Wave32 FP16 WMMA DFlash2 attention (gfx1100..gfx1151, STRATA_DFLASH_WMMA=1):
 // Stages Q[32][136] and K[32][136] / V^T[128][36] in _Float16 (~24.4 KiB LDS vs ~42 KiB FP32 -> 2x CTA occupancy).
 // All 4 Wave32s stay 100% active on S = Q * K^T (2x2 tiles of 16x16x16) and O += P * V (2x8 tiles of 16x16x16)
@@ -801,7 +801,7 @@ static bool df2_attn_wmma_enabled() {
 // Clean-room MIT sm_80+ BF16 Tensor Core DFlash2 attention (Ampere RTX 3090 + Blackwell RTX 5090).
 // Uses PTX mma.sync.aligned.m16n8k16.row.col.f32.bf16.bf16.f32 for both S = Q * K^T (all 128 threads active)
 // and O = O * corr + P * V, keeping exact FP32 online softmax and full FP32 dynamic range via BF16 operands.
-#if !defined(__HIPCC__) && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800)
+#if !defined(STRATA_COMPILER_HIP) && (!defined(STRATA_CUDA_ARCH) || STRATA_CUDA_ARCH >= 800)
 #define STRATA_DF2_TC_SM80 1
 #else
 #define STRATA_DF2_TC_SM80 0
@@ -1098,7 +1098,7 @@ __global__ void attn_merge_kernel(const float* part_, const int32_t* anchor_pos_
     quant_block(L > 0.0f ? o / L : 0.0f, (qgroup * 4 + g) * (HD / 32) + (d >> 5), row, q_heads * HD, xq_, xd_);
 }
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
 // Opt-in STRATA_DF2_ATTN_SPLIT=1 kernels (CUDA sm_80+ BF16 KV ring, STACK:0 LOCAL:0 on sm_86 & sm_120):
 //   - attn_part_tc_single32_kernel: specialized loop-free 32-key-tile kernel (up to 65 chunks, 4x SM parallelism on q4_lite NKV<=4).
 //   - attn_part_tc_split_kernel<32, 32, 64>: 33-chunk split kernel for higher-NKV packs (Flash-Next NKV>4).
@@ -1683,7 +1683,7 @@ __global__ void __launch_bounds__(WARPS * 32) gemm_rows_kernel(Df2Segs segs, con
     for (int r = 0; r < R; ++r)
 #pragma unroll
         for (int c = 0; c < 8; ++c) acc[r][c] = 0.0f;
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ != 1200
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH != 1200
     constexpr int kEffUnr = (WARPS == 1 && R == 1 && UNR > 2) ? 2 : UNR;
 #else
     constexpr int kEffUnr = UNR;
@@ -1834,7 +1834,7 @@ __global__ void __launch_bounds__(WARPS * 32) gemm4_rows_kernel(Df2Segs segs, co
     pdl_trigger();
     df2_reduce_store_cols<R>(acc, lane, ncols, sg, row0 + sub * R);
 }
-#if defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_BUILD_HIP)
 // Persistent Q4_0 GEMMs for the drafter's large matrices (variants 50 / 51: the gfx1030 / 1031 / 1032 table of
 // df2_q4_auto, or STRATA_DF2_GEMM4=50 / 51).  The block copies the activations (8 x n_in codes and their scales) into
 // LDS once, and its warps walk row groups.  The nibbles are made signed (q - 8), so no per-column code sum is needed.
@@ -2256,7 +2256,7 @@ __global__ void __launch_bounds__(128) gemm_tc_kernel(Df2Segs segs, const int8_t
 #endif
 }
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
 // Opt-in STRATA_DF2_KV_FUSE=1: all-layer INT8 TC K/V projection (1 launch across all n_layers, STACK:0 LOCAL:0 on sm_86 & sm_120).
 // Preserves the exact 4-warp stride-4 (s0+s1)+(s2+s3) reduction order of gemm_tc_kernel and gemm_batch_tc_kernel (0-ULP bitwise identical).
 template <bool Q4>
@@ -2751,7 +2751,7 @@ __global__ void kv_ring_bf16_kernel(const float* kin_, const float* vin_, const 
 #endif
 }
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
 // Opt-in STRATA_DF2_KV_FUSE=1: all-layer K-norm + RoPE + KV ring write in 1 launch (grid: rows x heads x n_layers).
 // 0-ULP bitwise identical to per-layer kv_ring_bf16_kernel / kv_ring_kernel; stamps tag[slot] once at l==0, h==0, d==0.
 template <bool RING_BF16>
@@ -3136,7 +3136,7 @@ __global__ void tap_gr_kernel(const float* __restrict__ R, int64_t R_stride, con
     out[(size_t) r * out_stride + i] = (rs + bo[(size_t) r * bo_stride + i] * wsum) / (float) hc;
 }
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
 bool df2_current_dev(int& dev) {
     if (cudaGetDevice(&dev) != cudaSuccess) {
         (void) cudaGetLastError();
@@ -3265,10 +3265,10 @@ void df2_attention(const float* q, const float* kring, const float* vring, const
 
 bool df2_bf16_ring_supported() {
     if (const char* e = std::getenv("STRATA_DF2_BF16_RING"); e && e[0] == '0') return false;
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
     int dev = 0;
     return df2_attn_tc_env_ok() && df2_current_dev(dev) && df2_dev_is_sm80_plus(dev);
-#elif defined(__HIP_PLATFORM_AMD__)
+#elif defined(STRATA_BUILD_HIP)
     // FP32 KV ring (~2 MiB across 5 layers) fits 100% in gfx1201's 64 MiB L3 cache and avoids BF16 unpack ALU.
     const char* e = std::getenv("STRATA_DF2_BF16_RING");
     return (e && e[0] == '1') && df2_attn_wmma_g12_enabled();
@@ -3278,7 +3278,7 @@ bool df2_bf16_ring_supported() {
 }
 
 int df2_attn_part_chunks(int kv_heads) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
     int dev = 0;
     if (df2_attn_split_opt_on() && df2_bf16_ring_supported() && df2_current_dev(dev) && df2_dev_is_sm80_plus(dev)) {
         return kv_heads <= 4 ? 65 : 33;
@@ -3290,7 +3290,7 @@ int df2_attn_part_chunks(int kv_heads) {
 }
 
 bool df2_kv_fuse_supported() {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
     int dev = 0;
     return df2_kv_fuse_opt_on() && g_gemm_variant == 0 && df2_current_dev(dev) && df2_dev_is_sm80_plus(dev);
 #else
@@ -3301,7 +3301,7 @@ bool df2_kv_fuse_supported() {
 void df2_record_kv_all(const Df2KvLayerDesc* layers, int n_layers, int heads, const void* xq, const float* xd,
                        const int32_t* pos, const float* table, int slots, int n_in, int ncols, float eps,
                        bool q4, bool ring_bf16, void* stream, int64_t* tag, const int32_t* epoch) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
     int dev = 0;
     if (!df2_current_dev(dev) || !df2_dev_is_sm80_plus(dev))
         throw std::runtime_error("df2_record_kv_all: requires CUDA sm_80+ binary");
@@ -3342,7 +3342,7 @@ void df2_attention(const float* q, const float* kring, const float* vring, const
     const int groups_per_kv = groups / kv_heads;
     const dim3 grid(groups, kDf2MaxChunks);
     cudaStream_t st = (cudaStream_t) stream;
-#if defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_BUILD_HIP)
     if (g_attn_variant == 0 && df2_attn_wmma_g12_enabled()) {
         attn_part_wmma_gfx12_kernel<false><<<grid, 128, 0, st>>>(q, static_cast<const void*>(kring), static_cast<const void*>(vring), kblk, vblk, anchor_pos, ring_slots, window, kv_heads, groups_per_kv, part, tag, epoch, causal);
         check("attn_part_wmma_gfx12");
@@ -3350,7 +3350,7 @@ void df2_attention(const float* q, const float* kring, const float* vring, const
         attn_part_wmma_gfx11_kernel<<<grid, 128, 0, st>>>(q, kring, vring, kblk, vblk, anchor_pos, ring_slots, window, kv_heads, groups_per_kv, part, tag, epoch, causal);
         check("attn_part_wmma_gfx11");
     } else
-#elif !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#elif !defined(STRATA_BUILD_HIP)
     int dev = 0;
     if (df2_attn_tc_env_ok() && df2_current_dev(dev) && df2_dev_is_sm80_plus(dev)) {
         launch_pdl(attn_part_tc_kernel<false>, grid, dim3(128), 0, st, q, static_cast<const void*>(kring), static_cast<const void*>(vring), kblk, vblk, anchor_pos, ring_slots, window, kv_heads, groups_per_kv, part, g_attn_variant, tag, epoch, causal);
@@ -3371,7 +3371,7 @@ void df2_attention(const float* q, const float* kring, const float* vring, const
 void df2_attention_bf16(const float* q, const uint16_t* kring, const uint16_t* vring, const float* kblk, const float* vblk, const int32_t* anchor_pos,
                         int ring_slots, int window, int q_heads, int kv_heads, float* part, void* xq, float* xd, void* stream,
                         const int64_t* tag, const int32_t* epoch, bool causal, int max_chunks) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
     int dev = 0;
     if (!df2_current_dev(dev) || !df2_dev_is_sm80_plus(dev))
         throw std::runtime_error("df2_attention_bf16: requires CUDA sm_80+ binary");
@@ -3401,7 +3401,7 @@ void df2_attention_bf16(const float* q, const uint16_t* kring, const uint16_t* v
     check("attn_part_tc_bf16");
     launch_pdl(attn_merge_kernel<true>, dim3(groups * 32), dim3(HD), 0, st, part, anchor_pos, window, static_cast<int8_t*>(xq), xd);
     check("attn_merge_bf16");
-#elif defined(__HIP_PLATFORM_AMD__)
+#elif defined(STRATA_BUILD_HIP)
     const int groups = q_heads / 4;
     if (q_heads < 4 || q_heads % 4 || kv_heads < 1 || groups % kv_heads)
         throw std::invalid_argument("df2_attention_bf16: each KV head must serve whole groups of four query heads");
@@ -3441,7 +3441,7 @@ void df2_kv_ring(const float* kin, const float* vin, const float* gk, const int3
 
 void df2_kv_ring_bf16(const float* kin, const float* vin, const float* gk, const int32_t* pos, const float* table, uint16_t* kring, uint16_t* vring, int slots, int rows,
                       int heads, float eps, void* stream, int64_t* tag, const int32_t* epoch) {
-#if (!defined(STRATA_USE_HIP) && !defined(__HIPCC__)) || defined(__HIP_PLATFORM_AMD__)
+#if (!defined(STRATA_BUILD_HIP)) || defined(STRATA_BUILD_HIP)
     launch_pdl(kv_ring_bf16_kernel, dim3(rows, heads), dim3(HD), 0, (cudaStream_t) stream, kin, vin, gk, pos, table, kring, vring, slots, heads, eps, tag, epoch);
     check("kv_ring_bf16");
 #else
@@ -3476,7 +3476,7 @@ void df2_attention_variant(int v) { g_attn_variant = v; }
 // (26) is 25-45% faster on every matrix of 1000 rows and more (gate+up 56 -> 44.5 us, down 39 -> 23.4, qkv 26.8 -> 21.4, o 23.6 -> 14.9, fc 61.5 -> 35.2, kv 15.2 -> 10.0), and one
 // warp a row with unroll 1 (31) is 2x faster on the 256 and 640 row matrices (akp / mkp 12.1 -> 6.3 us, selector 11.1 -> 5.2); all bitwise the same results.
 static int df2_q4_auto(int rows, int n_in) {
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     static strata::core::PerDeviceFlag<> rdna34_dev;   // per card (#4431): RDNA3 (gfx1100..gfx1151) + RDNA4 (gfx12) Wave32 tuning
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess) (void) cudaGetLastError();
@@ -3506,7 +3506,7 @@ static int df2_q4_auto(int rows, int n_in) {
     // equal): gate+up 12288 x 2048 v50 (v17 90.3 -> 65.0 us), down 2048 x 6144 v51 (67.2 -> 35.9), fc 2048 x 10240 v26
     // (106.5 -> 74.7), matrices of 640 rows or fewer v20 (8.6 -> 6.2), the rest v21 (qkv 29.2 -> 19.6, o 27.9 -> 15.7).
     if (rdna2) return n_in == 2048 && rows >= 8192 ? 50 : n_in == 6144 ? 51 : n_in > 4096 ? 26 : rows <= 640 ? 20 : 21;
-#elif !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#elif !defined(STRATA_BUILD_HIP)
     int dev = 0;
     if (df2_current_dev(dev)) {
         if (df2_sm120_gemm_opt_on() && df2_dev_is_sm120_hw(dev)) {
@@ -3534,7 +3534,7 @@ static int df2_q4_auto(int rows, int n_in) {
 // cliff that dropped Qwen4 gate+up (12288 rows) into legacy gemm8_kernel<4>, and use 1w x 1r (v24/v26) across all
 // shapes (0 spill on sm_120, bitwise identical).
 static int df2_q8_auto(int rows) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
     int dev = 0;
     if (df2_current_dev(dev)) {
         if (df2_sm120_gemm_opt_on() && df2_dev_is_sm120_hw(dev)) {
@@ -3639,7 +3639,7 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
     const int8_t* xqp = static_cast<const int8_t*>(xq);
     cudaStream_t st = (cudaStream_t) stream;
     if (ncols > 8) {
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
         int dev = 0;
         if (g_gemm_variant == 0 && (rows & 15) == 0 && df2_current_dev(dev) && df2_dev_is_sm80_plus(dev)) {
             const dim3 grid((unsigned) (rows / 16), (unsigned) ((ncols + 63) / 64));
@@ -3653,7 +3653,7 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
             return;
         }
 #endif
-#if defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_BUILD_HIP)
         if (g_gemm_variant == 0 && (rows & 15) == 0 &&
             strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_DF2_GEMM_WMMA", true) && df2_attn_wmma_g12_enabled()) {
             if (ncols <= 16) {
@@ -3691,7 +3691,7 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
         }
         return;
     }
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
     static const bool tc_gemm_env = [] {
         const char* e = std::getenv("STRATA_DF2_GEMM_TC");
         return e != nullptr && e[0] != '\0' && e[0] != '0';
@@ -3715,7 +3715,7 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
     if (mats[0].q4) {   // the Q4_0 pack: 4 warps a block when the rows allow, else 2; the rows-a-warp variants (bitwise the same results) by matrix size
         static const int tune4 = [] { const char* e = std::getenv("STRATA_DF2_GEMM4"); return e ? std::atoi(e) : 0; }();   // 0: the table; 1: 8 rows a warp as before; 10 and up: that variant for every matrix (bench / A/B)
         int v4 = g_gemm_variant != 0 ? g_gemm_variant : tune4 >= 10 ? tune4 : tune4 != 0 ? 1 : DF2_Q4_AUTO(rows);
-#if defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_BUILD_HIP)
         if (g_gemm_variant == 0 && tune4 == 0 && df2_attn_wmma_g12_enabled() && (rows % 16) == 0 &&
             strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_DF2_GEMM_WMMA_C8", false)) {
             gemm_tc_gfx12_kernel<true, 8><<<dim3((unsigned) (rows / 16), 1u), 128, 0, st>>>(segs, xqp, xd, n_in, ncols);
@@ -4369,7 +4369,7 @@ __global__ void __launch_bounds__(256) build_sparse_slots_kernel(
     }
 }
 
-#if defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_BUILD_HIP)
 __global__ void __launch_bounds__(128) attn_part_wmma_gfx12_sparse_kernel(
     const float* __restrict__ q,
     const uint16_t* __restrict__ kring, const uint16_t* __restrict__ vring,
@@ -4852,7 +4852,7 @@ void df2_attention_bf16_sparse(const float* q, const uint16_t* kring, const uint
                                int ring_slots, int window, int q_heads, int kv_heads,
                                float* part, void* xq, float* xd, void* stream,
                                const int64_t* tag, const int32_t* epoch, bool causal, int n_branches) {
-#if defined(__HIP_PLATFORM_AMD__)
+#if defined(STRATA_BUILD_HIP)
     const int groups = q_heads / 4;
     if (q_heads < 4 || q_heads % 4 || kv_heads < 1 || groups % kv_heads || n_branches < 1 || n_branches > 2)
         throw std::invalid_argument("df2_attention_bf16_sparse: invalid head geometry");
@@ -4887,7 +4887,7 @@ void df2_eagle_inject(float* h, const float* feat, const int32_t* n_prefix_ptr, 
     check("eagle_inject");
 }
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 namespace {
 
 __device__ __forceinline__ float df2_ld_fp16_b2(const uint8_t* p) {
@@ -4896,7 +4896,7 @@ __device__ __forceinline__ float df2_ld_fp16_b2(const uint8_t* p) {
 }
 
 __device__ __forceinline__ void df2_cp_async16(void* smem_dst, const void* gmem_src) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     const uint32_t dst = static_cast<uint32_t>(__cvta_generic_to_shared(smem_dst));
     asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n" : : "r"(dst), "l"(gmem_src));
 #else
@@ -4905,21 +4905,21 @@ __device__ __forceinline__ void df2_cp_async16(void* smem_dst, const void* gmem_
 }
 
 __device__ __forceinline__ void df2_cp_async_commit() {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     asm volatile("cp.async.commit_group;\n" ::: "memory");
 #endif
 }
 
 template <int N_WAIT>
 __device__ __forceinline__ void df2_cp_async_wait() {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     asm volatile("cp.async.wait_group %0;\n" : : "n"(N_WAIT) : "memory");
 #endif
 }
 
 __device__ __forceinline__ void df2_head_mma_s8_m16n8k32(int32_t (&d)[4], uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
                                                          uint32_t b0, uint32_t b1) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     asm volatile(
         "mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 "
         "{%0, %1, %2, %3}, {%4, %5, %6, %7}, {%8, %9}, {%0, %1, %2, %3};\n"
@@ -5088,7 +5088,7 @@ __global__ void __launch_bounds__(128) df2_head_i8_mma_top16_stage1_kernel(
     int max_rows, const int32_t* __restrict__ n_rows_dev,
     const int8_t* x_i8_, const float* x_sc_, int n_in, int ndraft, int n_blocks,
     float* __restrict__ out_vals, int32_t* __restrict__ out_toks) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 800
     constexpr int BM = 64;
     constexpr int BK = 64;
     const int blk = (int) blockIdx.x;
@@ -5334,7 +5334,7 @@ __global__ void __launch_bounds__(256) df2_head_top16_merge_kernel(
 
 bool df2_head_repack_i8(int head_type, const void* head_w, const int32_t* row_ids, int n_rows, int n_in,
                         int8_t* out_i8, float* out_sc, void* stream) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (!head_w || !out_i8 || !out_sc || n_rows <= 0 || n_in <= 0 || (n_in % 64) != 0) return false;
     if (head_type != 2 && head_type != 8 && head_type != 14) return false;
     if (head_type == 14 && (n_in % 256) != 0) return false;
@@ -5358,7 +5358,7 @@ bool df2_head_i8_mma_topk(const int8_t* w_i8, const float* w_sc, const int32_t* 
                           int max_rows, const int32_t* n_rows_dev,
                           const float* fn_rows, int n_in, int ndraft,
                           uint32_t* scratch, float* top_val, int32_t* top_tok, void* stream) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     if (!w_i8 || !w_sc || !fn_rows || !scratch || !top_val || !top_tok) return false;
     if (max_rows <= 0 || n_in <= 0 || (n_in % 64) != 0 || ndraft < 1 || ndraft > 7) return false;
     int dev = 0;

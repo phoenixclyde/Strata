@@ -1475,7 +1475,7 @@ int main(int argc, char** argv) {
         std::printf("  Q6K_CPASYNC edges (+2B weight, +4B xq), beta/ldy prefill, 5x graph det & shapes OK\n");
         }
     }
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 32)
+#if !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T > 32)
     // Verify opt-in STRATA_DENSE_I8_TC_L2ACT=1/auto on Qwen4 Q8_0 shapes at T=33,48,64.
     {
         int dev = 0, mj = 0, mn = 0;

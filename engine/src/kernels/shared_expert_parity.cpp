@@ -521,7 +521,7 @@ int main(int argc, char** argv) {
         cudaFree(d_p); cudaFree(d_w); cudaFree(d_s); cudaFree(d_y);
     }
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
+#if !defined(STRATA_BUILD_HIP) && (STRATA_VERIFY_MAX_T > 8)
     // Wide-64 Q8_0 fused INT8 TC shared expert parity (both gate_deferred=true and fused native_bf16 gate+sigmoid)
     // + 5x CUDA Graph bitwise determinism + 40L microbench across T=9..64!
     {

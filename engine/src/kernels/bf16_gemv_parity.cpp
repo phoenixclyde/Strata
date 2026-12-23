@@ -226,7 +226,7 @@ int main(int argc, char** argv) {
     }
 #endif
 
-#if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T >= 16)
+#if !defined(STRATA_COMPILER_HIP) && (STRATA_VERIFY_MAX_T >= 16)
     {
         auto set_env_var = [](const char* k, const char* v) {
 #if defined(_WIN32)

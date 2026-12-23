@@ -637,7 +637,7 @@ uint64_t g_kv_host_bytes = 0;
 // staging buffers. Elsewhere cudaHostAlloc stays first. Either way the other method is the fallback when the first
 // is refused. STRATA_KV_HOST_REGISTER=1/0 forces registering first or cudaHostAlloc first. Like the cudaHostAlloc
 // copy it lives as long as the process.
-#if defined(__linux__) && (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906))
+#if defined(__linux__) && (defined(STRATA_BUILD_HIP))
 // #10733: ROCm libamdhip64 can segfault instead of returning OOM when pinned host KV
 // exceeds the Linux AMDGPU TTM page limit (~50% RAM by default).  Query ttm.pages_limit
 // (falling back to 50% physical RAM) and keep a safe margin before calling hipHostAlloc /
@@ -666,7 +666,7 @@ static std::atomic<uint64_t> g_hip_kv_pinned_bytes{0};
 #endif
 
 uint8_t* kv_host_alloc(uint64_t bytes) {
-#if defined(__linux__) && (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906))
+#if defined(__linux__) && (defined(STRATA_BUILD_HIP))
     {
         const uint64_t cap = hip_linux_ttm_pin_cap_bytes();
         const uint64_t cur = g_hip_kv_pinned_bytes.load(std::memory_order_relaxed);
@@ -682,7 +682,7 @@ uint8_t* kv_host_alloc(uint64_t bytes) {
     auto host_alloc = [](uint64_t n) -> uint8_t* {
         uint8_t* h = nullptr;
         if (strata::core::host_alloc_guarded((void**) &h, n, cudaHostAllocMapped | cudaHostAllocPortable) == cudaSuccess) {
-#if defined(__linux__) && (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906))
+#if defined(__linux__) && (defined(STRATA_BUILD_HIP))
             g_hip_kv_pinned_bytes.fetch_add(n, std::memory_order_relaxed);
 #endif
             return h;
@@ -720,7 +720,7 @@ uint8_t* kv_host_alloc(uint64_t bytes) {
             munmap(m, (size_t) n);
             return nullptr;
         }
-#if defined(__linux__) && (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906))
+#if defined(__linux__) && (defined(STRATA_BUILD_HIP))
         g_hip_kv_pinned_bytes.fetch_add(n, std::memory_order_relaxed);
 #endif
         static bool said = false;
@@ -781,7 +781,7 @@ bool kv_host_lazy_env() {
 // Kernels address the host copy by its host pointer (UVA): each registration must map at the identical address and
 // is noted in host_ranges so HIP async copies never span two separate registrations.
 bool kv_lazy_register(uint8_t* p, uint64_t n) {
-#if defined(__linux__) && (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906))
+#if defined(__linux__) && (defined(STRATA_BUILD_HIP))
     {
         const uint64_t cap = hip_linux_ttm_pin_cap_bytes();
         const uint64_t cur = g_hip_kv_pinned_bytes.load(std::memory_order_relaxed);
@@ -803,7 +803,7 @@ bool kv_lazy_register(uint8_t* p, uint64_t n) {
         (void) cudaHostUnregister(p);
         return false;
     }
-#if defined(__linux__) && (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906))
+#if defined(__linux__) && (defined(STRATA_BUILD_HIP))
     g_hip_kv_pinned_bytes.fetch_add(n, std::memory_order_relaxed);
 #endif
     strata::core::note_registered_range(p, static_cast<size_t>(n));
@@ -812,7 +812,7 @@ bool kv_lazy_register(uint8_t* p, uint64_t n) {
 
 void kv_lazy_unregister(uint8_t* p, uint64_t n) {
     if (cudaHostUnregister(p) != cudaSuccess) (void) cudaGetLastError();
-#if defined(__linux__) && (defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906))
+#if defined(__linux__) && (defined(STRATA_BUILD_HIP))
     uint64_t cur = g_hip_kv_pinned_bytes.load(std::memory_order_relaxed);
     while (cur >= n && !g_hip_kv_pinned_bytes.compare_exchange_weak(cur, cur - n, std::memory_order_relaxed)) {}
 #else

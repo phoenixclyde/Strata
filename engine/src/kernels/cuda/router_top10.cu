@@ -188,7 +188,7 @@ __global__ void router_top10_kernel(const float* __restrict__ logits, int n_toke
 }
 
 
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
 // AMD (wave64): the same routing in ONE wavefront per token.  The block-wide kernel above spends its time in
 // barriers - 10 selection passes with two __syncthreads each over 8 logical warps - not in arithmetic (43 us per
 // token on gfx906).  Here every lane holds up to RW_PER probabilities in registers and each pass is a 64-lane
@@ -264,7 +264,7 @@ __global__ void __launch_bounds__(64) router_top10_wave_kernel(const float* __re
 }
 #endif  // STRATA_HIP_GFX906
 
-#if defined(__HIPCC__) || defined(__CUDACC__)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_COMPILER_CUDA)
 // ---- S6, AMD: the same router, BIT-IDENTICAL, without its serial parts. Measured on RDNA4 (gfx1201) the kernel
 // above took 39 us per call in decode (16% of the GPU's decode time): the ascending double sum is 512 dependent FP64
 // adds (~50 cycles each there), the ten selection passes are 20 block barriers, and the renormalisation re-reads its
@@ -373,7 +373,7 @@ __global__ void router_top10_fast_kernel(const float* __restrict__ logits, int n
     } else {   // router_top10_kernel's tail exactly: unwritten ranks keep what the buffer held and are renormalised too
         if (lane < nsel) { ids[(size_t) t * k + lane] = my_id; weights[(size_t) t * k + lane] = my_w; }
         __threadfence();
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
         __syncwarp();
 #endif
         if (lane == 0) {
@@ -411,7 +411,7 @@ void launch_generic(const float* logits, int n_tokens, int n_expert, int k, int*
 
 bool router_top10_variant(const float* logits, int n_tokens, int n_expert, int k, int* ids, float* weights,
                           void* stream, int variant) {
-#if defined(__HIPCC__) || defined(__CUDACC__)
+#if defined(STRATA_COMPILER_HIP) || defined(STRATA_COMPILER_CUDA)
     if (n_tokens <= 0 || n_expert <= 64 || n_expert > 512 || k <= 0 || k > 32) return false;
     if (variant < 0 || variant > 2) return false;
     launch_generic(logits, n_tokens, n_expert, k, ids, weights, stream, variant);
@@ -425,7 +425,7 @@ bool router_top10_variant(const float* logits, int n_tokens, int n_expert, int k
 
 void router_top10(const float* logits, int n_tokens, int n_expert, int k, int* ids, float* weights,
                   void* stream) {
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
     // Qwen's generic route uses double exponentials, an ordered FP64 sum and
     // rank-ordered normalization.  The fast kernel preserves those bits.
     static const bool old_cuda_router = std::getenv("STRATA_CUDA_ROUTER_OLD") != nullptr;
@@ -442,9 +442,9 @@ void router_top10(const float* logits, int n_tokens, int n_expert, int k, int* i
         return;
     }
 #endif
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
     {
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
         // gfx906 (wave64): the one-wavefront kernel below stays the default; the S6 kernel is wave32-shaped and only
         // runs here on request (STRATA_HIP_ROUTER_FAST=1) until it is measured on this card
         static const bool old = std::getenv("STRATA_HIP_ROUTER_FAST") == nullptr;
@@ -479,7 +479,7 @@ void router_top10(const float* logits, int n_tokens, int n_expert, int k, int* i
                      RT_MAX_THREADS * 64);
         std::exit(1);
     }
-#if defined(STRATA_HIP_GFX906)
+#if defined(STRATA_BUILD_GFX906)
     if (n_expert <= 64 * RW_PER && !std::getenv("STRATA_ROUTER_BLOCK")) {
         router_top10_wave_kernel<<<(unsigned) n_tokens, 64, 0, (cudaStream_t) stream>>>(logits, n_tokens, n_expert, k,
                                                                                        ids, weights);

@@ -53,7 +53,7 @@ int main() {
         const auto ex_lin = gfx11_discrete_exact_env(g, false, false);
         const auto ex_win = gfx11_discrete_exact_env(g, false, true);
         const auto wm     = gfx11_discrete_wmma_env(g, false);
-#if !(defined(STRATA_Q4_OPT) && defined(STRATA_USE_HIP))
+#if !(defined(STRATA_Q4_OPT) && defined(STRATA_BUILD_HIP))
         CHECK(ex_lin.size() == 26);
         CHECK(ex_win.size() == 28);
         CHECK(has_kv(ex_lin, "STRATA_ATTN_LANECELL", "1"));
@@ -90,7 +90,7 @@ int main() {
 
     // 1b. The cost-aware MTP window (FX-AMD-PERF, #10214): the HIP Qwen4 (q4_lite) build on discrete RDNA3 only; a user's NAME=0 and the off switches win
     for (const char* g : {"gfx1100", "gfx1101", "gfx1102", "gfx1100:sramecc-:xnack-"}) {
-#if defined(STRATA_Q4_OPT) && defined(STRATA_USE_HIP)
+#if defined(STRATA_Q4_OPT) && defined(STRATA_BUILD_HIP)
         CHECK(has_kv(gfx11_discrete_spec_env(g, false), "STRATA_SPEC_COST", "1"));
 #else
         CHECK(gfx11_discrete_spec_env(g, false).empty());   // other builds keep their table

@@ -10,7 +10,7 @@
 
 #include "strata/core/r9700_q4.hpp"
 
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 #include <hip/hip_runtime.h>
 #endif
 
@@ -32,7 +32,7 @@ inline int r9700_pf_sub_int(const char* name, int def_val) {
 }
 
 inline bool r9700_pf_device_ok(int dev = -1) {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
     static int cache[64] = {};   // 0=unknown, 1=R9700 gfx1201 >=30GiB, 2=no
     if (dev < 0) {
         if (hipGetDevice(&dev) != hipSuccess) { (void) hipGetLastError(); return false; }

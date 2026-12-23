@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
     int memclk = 0, buswidth = 0, l2 = 0;
     cudaDeviceGetAttribute(&memclk, cudaDevAttrMemoryClockRate, 0);
     cudaDeviceGetAttribute(&buswidth, cudaDevAttrGlobalMemoryBusWidth, 0);
-#ifndef STRATA_USE_HIP
+#ifndef STRATA_BUILD_WAVE32
     cudaDeviceGetAttribute(&l2, cudaDevAttrL2CacheSize, 0);
 #endif
     const double peak = 2.0 * memclk * 1e3 * (buswidth / 8) / 1e9;

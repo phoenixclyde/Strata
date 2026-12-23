@@ -631,7 +631,7 @@ void test_cuda_q5k_and_wmma() {
     CHECK(bit_diffs == 0, "CUDA Q5_K mv NC=1 vs NC=6 bit_diffs=%d", bit_diffs);
 
     // 2. Cleanroom WMMA FP16->FP32 GEMM (sm_70+) or Pascal (sm_6x) safe rejection + f16_to_f32 check
-#if !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_WAVE32)
     int cc_major = 0;
     cudaDeviceGetAttribute(&cc_major, cudaDevAttrComputeCapabilityMajor, 0);
     constexpr int GM = 100, GN = 192, GK = 256;
@@ -699,7 +699,7 @@ void bench_q10_1214() {
     cudaDeviceProp prop{};
     CK(cudaGetDevice(&dev));
     CK(cudaGetDeviceProperties(&prop, dev));
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     const char* arch = prop.gcnArchName;
 #else
     const char* arch = "cuda";

@@ -35,7 +35,7 @@
 
 #include "strata/prefill/moe_fused.hpp"
 
-#if defined(__HIPCC__) && (defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || \
+#if defined(STRATA_COMPILER_HIP) && (defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || \
                            defined(__gfx1103__) || defined(__gfx1150__) || defined(__gfx1151__) || defined(__gfx1152__))
 #define STRATA_F16_DEVICE 1
 #else

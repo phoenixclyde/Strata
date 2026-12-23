@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <cstring>
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #include <hip/hip_bfloat16.h>
@@ -55,7 +55,7 @@ inline bool gcn_has_wmma(const char* gcn) noexcept {
 // ===========================================================================
 // Device compile-time WMMA traits & WGP-safe LDS barrier
 // ===========================================================================
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 
 #if defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || \
     defined(__gfx1103__) || defined(__gfx1150__) || defined(__gfx1151__) || defined(__gfx1152__)

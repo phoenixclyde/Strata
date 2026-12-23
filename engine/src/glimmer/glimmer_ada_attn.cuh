@@ -46,7 +46,7 @@ inline bool supports_kv_fmt(int kv_fmt) noexcept {
 
 namespace detail {
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ == 890)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH == 890)
 #define GLIMMER_ADA_ATTN_DEV 1
 #else
 #define GLIMMER_ADA_ATTN_DEV 0

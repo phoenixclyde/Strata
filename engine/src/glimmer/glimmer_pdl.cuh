@@ -19,7 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 #include <hip/hip_fp16.h>
 #include <hip/hip_runtime.h>
 #define GLIMMER_PDL_RESTRICT __restrict__
@@ -37,7 +37,7 @@ namespace strata::glimmer::pdl {
 // -1 = auto (enabled on sm >= 90), 0 = disabled, 1 = enabled.
 inline int g_pdl_on = -1;
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 
 inline bool is_enabled() noexcept {
     return false;
@@ -88,13 +88,13 @@ inline void set_enabled(bool enabled) noexcept {
 }
 
 __device__ __forceinline__ void wait() {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
     asm volatile("griddepcontrol.wait;" ::: "memory");
 #endif
 }
 
 __device__ __forceinline__ void trigger() {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
     asm volatile("griddepcontrol.launch_dependents;" ::: "memory");
 #endif
 }
@@ -127,7 +127,7 @@ inline void launch(void (*kern)(KArgs...), dim3 grid, dim3 block, size_t smem,
 // Streaming (cache-streaming / evict-first) global loads for read-only weight streams.
 // Keeps L2 resident for activations (X_q8_1) instead of thrashing on 1-use weights.
 __device__ __forceinline__ uint4 ld_cs_u4(const void* ptr) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH)
     uint4 z;
     asm("ld.global.cs.v4.u32 {%0,%1,%2,%3}, [%4];"
         : "=r"(z.x), "=r"(z.y), "=r"(z.z), "=r"(z.w)
@@ -139,7 +139,7 @@ __device__ __forceinline__ uint4 ld_cs_u4(const void* ptr) {
 }
 
 __device__ __forceinline__ uint2 ld_cs_u2(const void* ptr) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH)
     uint2 z;
     asm("ld.global.cs.v2.u32 {%0,%1}, [%2];"
         : "=r"(z.x), "=r"(z.y)
@@ -151,7 +151,7 @@ __device__ __forceinline__ uint2 ld_cs_u2(const void* ptr) {
 }
 
 __device__ __forceinline__ uint32_t ld_cs_u32(const void* ptr) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH)
     uint32_t v;
     asm("ld.global.cs.u32 %0, [%1];" : "=r"(v) : "l"(ptr));
     return v;
@@ -161,7 +161,7 @@ __device__ __forceinline__ uint32_t ld_cs_u32(const void* ptr) {
 }
 
 __device__ __forceinline__ uint16_t ld_cs_u16(const void* ptr) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH)
     uint32_t v;
     asm("ld.global.cs.u16 %0, [%1];" : "=r"(v) : "l"(ptr));
     return static_cast<uint16_t>(v);
@@ -171,7 +171,7 @@ __device__ __forceinline__ uint16_t ld_cs_u16(const void* ptr) {
 }
 
 __device__ __forceinline__ uint8_t ld_cs_u8(const void* ptr) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH)
     uint32_t v;
     asm("ld.global.cs.u8 %0, [%1];" : "=r"(v) : "l"(ptr));
     return static_cast<uint8_t>(v);
@@ -195,7 +195,7 @@ __device__ __forceinline__ float ld_cs_f16_f32(const uint8_t* ptr) {
 // L1/L2-cached activation load that strictly respects PDL wait ordering on sm_90+.
 template <typename T>
 __device__ __forceinline__ T ld_act(const T* ptr) {
-#if !defined(__HIPCC__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 900)
     return *ptr;
 #else
     return __ldg(ptr);

@@ -42,7 +42,7 @@ inline unsigned grid_pad_rule(unsigned blocks, unsigned waves_per_block, unsigne
     return padded <= INT_MAX ? unsigned(padded) : blocks;
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 /// The current device's wave slots and wave size, 0 slots where the padding is off (cached per device ordinal).
 struct GridPadDevice { unsigned slots = 0, wave = 32; };
 inline GridPadDevice grid_pad_device() {

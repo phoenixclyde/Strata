@@ -2,7 +2,7 @@
 // kernel<<<grid, block, shared, stream>>>(args...); on Metal metal/include/metal_compat/cuda_launch.h maps the same call onto
 // a dispatch.  (Every file that launches kernels includes this header.)
 #pragma once
-#if (defined(__CUDACC__) || defined(__HIPCC__) || defined(__HIP__)) && !defined(STRATA_METAL)
+#if (defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP) || defined(__HIP__)) && !defined(STRATA_METAL)
 #include <cuda_runtime.h>
 #include <cstdio>
 #include <cstdlib>

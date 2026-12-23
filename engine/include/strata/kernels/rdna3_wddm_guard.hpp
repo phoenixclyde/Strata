@@ -43,12 +43,12 @@ constexpr PersistentGridPlan compute_safe_persistent_grid(
     return {safe, fixed_ok};
 }
 
-#if defined(__HIPCC__)
+#if defined(STRATA_COMPILER_HIP)
 /// Bounded device-side spin-wait check for RDNA3 persistent/doorbell kernels.
 /// Samples wall_clock64() once every 256 iterations (~16 us) so spin loops add zero overhead while remaining TDR-proof.
 __device__ __forceinline__ bool rdna3_spin_expired(
     uint64_t t0_ticks, uint32_t& iter, unsigned* mapped_stall = nullptr, unsigned code = 1u) {
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     if ((++iter & 255u) != 0u) return false;
 #if defined(_WIN32)
     constexpr uint64_t kBudget = rdna3_spin_budget_ticks(true);

@@ -80,7 +80,7 @@ void ck(cudaError_t e, const char* what) {
     }
 }
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200) && (__CUDA_ARCH__ < 1300)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200) && (STRATA_CUDA_ARCH < 1300)
 #define STRATA_FP4_TC_DEV 1
 #endif
 

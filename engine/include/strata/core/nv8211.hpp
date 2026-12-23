@@ -107,10 +107,10 @@ inline bool nv8211_card(bool hip, int major, int minor, const char* name, int sm
                        nv8211_arch_env(cc), std::getenv("STRATA_SM120_5070"), std::getenv("STRATA_SM120_UNMEASURED"));
 }
 
-#if defined(STRATA_NV8211_DEVICE_QUERY) || defined(__CUDACC__) || defined(__HIPCC__) || defined(CUDART_VERSION)
+#if defined(STRATA_NV8211_DEVICE_QUERY) || defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP) || defined(CUDART_VERSION)
 /// Device `dev` takes the #8211 defaults (asked once per device; a HIP build never).  Needs the CUDA runtime header before this one.
 inline bool nv8211_device(int dev) {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_USE_SYCL) || defined(STRATA_GPU_METAL)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_BUILD_GFX906) || defined(STRATA_USE_SYCL) || defined(STRATA_GPU_METAL)
     (void) dev;
     return false;
 #else
@@ -124,7 +124,7 @@ inline bool nv8211_device(int dev) {
 }
 /// The current device takes the #8211 defaults.
 inline bool nv8211_current() {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_USE_SYCL) || defined(STRATA_GPU_METAL)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_BUILD_GFX906) || defined(STRATA_USE_SYCL) || defined(STRATA_GPU_METAL)
     return false;
 #else
     int dev = 0;
@@ -134,7 +134,7 @@ inline bool nv8211_current() {
 }
 /// The current device is a compute capability 12.0 card that takes the #8211 defaults (the sm_120-only parts).
 inline bool nv8211_sm120_current() {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_USE_SYCL) || defined(STRATA_GPU_METAL)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_BUILD_GFX906) || defined(STRATA_USE_SYCL) || defined(STRATA_GPU_METAL)
     return false;
 #else
     int dev = 0, ma = 0, mi = 0;

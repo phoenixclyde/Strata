@@ -4,7 +4,7 @@
 
 #include <cuda_runtime.h>
 
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_HIP)
 #ifndef cudaDeviceGetPCIBusId
 #define cudaDeviceGetPCIBusId hipDeviceGetPCIBusId
 #endif

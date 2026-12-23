@@ -1,5 +1,5 @@
 #pragma once
-#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+#if !defined(STRATA_BUILD_HIP)
 #include <cuda_runtime.h>
 #include <cstdlib>
 #include <cstring>

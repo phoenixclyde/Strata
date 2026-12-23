@@ -146,7 +146,7 @@ __device__ __forceinline__ uint8_t hip_f32_to_fp8_e4m3fn(float x) {
 namespace pdl = strata::glimmer::pdl;
 namespace hip_dev = strata::glimmer::hip_dev;
 __device__ __forceinline__ float kq_bf16_to_f32(__nv_bfloat16 x) {
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     return __bfloat162float(x);
 #else
     unsigned short raw;
@@ -161,7 +161,7 @@ __device__ __forceinline__ float kq_bf16_u16_to_f32(uint16_t raw) {
 }
 
 __device__ __forceinline__ __nv_bfloat16 kq_f32_to_bf16(float x) {
-#if defined(__HIP_DEVICE_COMPILE__)
+#if defined(STRATA_PASS_DEVICE_HIP)
     return __float2bfloat16(x);
 #else
     unsigned int bits = __float_as_uint(x);

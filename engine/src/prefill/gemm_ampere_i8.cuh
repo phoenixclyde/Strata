@@ -18,7 +18,7 @@
 //     (STRATA_RTX30_Q4_PF_DENSE_MODE=i8|f16acc|hybrid|off) for rigorous KL gating.
 #pragma once
 
-#if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
+#if !defined(STRATA_COMPILER_HIP) && defined(STRATA_CUBLASLT_MXFP8)
 
 #include <cublasLt.h>
 #include <cublas_v2.h>

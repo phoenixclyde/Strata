@@ -11,7 +11,7 @@
 //   - 100% cleanroom: zero third-party types, zero copied codebook arrays.
 #pragma once
 
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if !defined(STRATA_BUILD_HIP)
 
 #include "strata/kernels/dp4a.hpp"
 #include <cuda_fp16.h>

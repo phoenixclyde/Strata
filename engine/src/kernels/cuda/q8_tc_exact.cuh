@@ -29,7 +29,7 @@
 
 namespace {
 
-#if !defined(__HIPCC__) && !defined(STRATA_GPU_METAL)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_GPU_METAL)
 [[maybe_unused]] static int q8_tc_exact_mode() {
     static const int mode = q8_tc_exact::parse_mode(std::getenv("STRATA_Q8_TC_EXACT"));
     return mode;
@@ -38,9 +38,9 @@ namespace {
 [[maybe_unused]] static int q8_tc_exact_mode() { return 0; }
 #endif
 
-#if !defined(__HIPCC__) && !defined(STRATA_GPU_METAL) && (STRATA_VERIFY_MAX_T > 8)
+#if !defined(STRATA_COMPILER_HIP) && !defined(STRATA_GPU_METAL) && (STRATA_VERIFY_MAX_T > 8)
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
 __device__ __forceinline__ float q8_tc_smem_fp16(const uint8_t* p) {
     const uint16_t bits = *reinterpret_cast<const uint16_t*>(p);
     return __half2float(__ushort_as_half(bits));
@@ -68,7 +68,7 @@ q8_0_tc_exact_kernel(const uint8_t* __restrict__ weights,
                      int n_in,
                      int n_out,
                      int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     using namespace q8_tc_exact;
     const int tid = int(threadIdx.x);
     const int warp = tid >> 5;   // 0..15

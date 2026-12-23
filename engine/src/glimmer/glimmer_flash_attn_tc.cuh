@@ -42,7 +42,7 @@ inline bool supports_kv_fmt(int kv_fmt) noexcept {
 
 namespace detail {
 
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
 #define GLIMMER_FATC_SM80 1
 #else
 #define GLIMMER_FATC_SM80 0
@@ -197,7 +197,7 @@ __device__ __forceinline__ void decode_kv_piece16_to_h16(
         const int stride = kv_nvfp4_stride(n_kv);
         const uint8_t* cell = cache_ptr + static_cast<size_t>(slot) * static_cast<size_t>(stride);
         const uint8_t* blk = cell + (kvh * 8 + piece) * 9;
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 1200) && (__CUDA_ARCH__ < 1300) && \
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 1200) && (STRATA_CUDA_ARCH < 1300) && \
     (defined(__CUDA_ARCH_FEAT_SM120_ALL) || defined(__CUDA_ARCH_FEAT_SM121_ALL) || \
      defined(__CUDA_ARCH_SPECIFIC__) || defined(__CUDA_ARCH_FAMILY_SPECIFIC__))
         const float sc = nvfp4_e4m3_to_f32(__ldg(blk));

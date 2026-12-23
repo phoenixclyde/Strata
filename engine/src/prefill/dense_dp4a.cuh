@@ -1,7 +1,7 @@
 // src/prefill/dense_dp4a.cuh - Tiled 64x64x32 __dp4a dense prefill GEMM for non-TC CUDA GPUs (sm_61 / TU116 / TU117).
 #pragma once
 
-#if !defined(__HIPCC__)
+#if !defined(STRATA_COMPILER_HIP)
 #include "strata/prefill/dense_dp4a_rule.hpp"
 
 #include <cuda_fp16.h>
@@ -43,7 +43,7 @@ __global__ void __launch_bounds__(256) quantize_f16_to_q8_dense_kernel(
 }
 
 __device__ __forceinline__ int32_t dp4a_s8(int32_t a, int32_t b, int32_t c) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 610
+#if defined(STRATA_CUDA_ARCH) && STRATA_CUDA_ARCH >= 610
     return __dp4a(a, b, c);
 #else
     const int8_t* pa = reinterpret_cast<const int8_t*>(&a);

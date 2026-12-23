@@ -37,11 +37,11 @@
 #include <cstdlib>
 #include <cstring>
 
-#if defined(__CUDACC__) && !defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) && !defined(STRATA_COMPILER_HIP)
 #include <cuda_fp16.h>
 #endif
 
-#if defined(__CUDACC__) && !defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) && !defined(STRATA_COMPILER_HIP)
 #define STRATA_E12_HD __host__ __device__ __forceinline__
 #else
 #define STRATA_E12_HD inline
@@ -138,7 +138,7 @@ inline constexpr bool e12_decode_host_fp32_for_mode(int host_mode, bool is_batch
 }
 
 inline int e12_decode_mode() {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL) || defined(SYCL_LANGUAGE_VERSION)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_BUILD_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL) || defined(SYCL_LANGUAGE_VERSION)
     return kE12ModeOff;
 #else
     static const int m = [] {
@@ -157,7 +157,7 @@ inline bool e12_decode_fp16_enabled() {
 }
 
 inline int e12_decode_host_fp32_mode() {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL) || defined(SYCL_LANGUAGE_VERSION)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_BUILD_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL) || defined(SYCL_LANGUAGE_VERSION)
     return kHostFp32Off;
 #else
     static const int m = [] {
@@ -177,7 +177,7 @@ inline bool e12_decode_host_fp32_for_session(bool is_batch_slot) {
 }
 
 inline int64_t e12_decode_min_blocks() {
-#if defined(__HIPCC__) || defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL) || defined(SYCL_LANGUAGE_VERSION)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_BUILD_GFX906) || defined(STRATA_GPU_METAL) || defined(STRATA_USE_SYCL) || defined(SYCL_LANGUAGE_VERSION)
     return kDefaultMinBlocksVram;
 #else
     static const int64_t mb = [] {
@@ -190,7 +190,7 @@ inline int64_t e12_decode_min_blocks() {
 // ---- Bitwise IEEE-754 primitives (zero UB, MSVC/GCC/Clang/NVCC clean) ----
 
 STRATA_E12_HD uint32_t float_to_bits(float x) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return __float_as_uint(x);
 #else
     uint32_t u = 0;
@@ -200,7 +200,7 @@ STRATA_E12_HD uint32_t float_to_bits(float x) {
 }
 
 STRATA_E12_HD float bits_to_float(uint32_t u) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return __uint_as_float(u);
 #else
     float x = 0.0f;
@@ -226,7 +226,7 @@ STRATA_E12_HD uint32_t order_key_f32(float s) {
 }
 
 STRATA_E12_HD uint16_t pack_f16_rn(float x) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return static_cast<uint16_t>(__half_as_ushort(__float2half_rn(x)));
 #else
     const uint32_t u = float_to_bits(x);
@@ -264,7 +264,7 @@ STRATA_E12_HD uint16_t pack_f16_rn(float x) {
 }
 
 STRATA_E12_HD float unpack_f16(uint16_t h) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return __half2float(__ushort_as_half(h));
 #else
     const uint32_t sign = static_cast<uint32_t>(h & 0x8000u) << 16;
@@ -407,7 +407,7 @@ STRATA_E12_HD float double_plus_err_to_float_rd(double sum, double err) {
 }
 
 STRATA_E12_HD float fadd_ru(float a, float b) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return __fadd_ru(a, b);
 #else
     if (!is_finite_f32(a) || !is_finite_f32(b)) return a + b;
@@ -421,7 +421,7 @@ STRATA_E12_HD float fadd_ru(float a, float b) {
 }
 
 STRATA_E12_HD float fadd_rd(float a, float b) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return __fadd_rd(a, b);
 #else
     if (!is_finite_f32(a) || !is_finite_f32(b)) return a + b;
@@ -435,7 +435,7 @@ STRATA_E12_HD float fadd_rd(float a, float b) {
 }
 
 STRATA_E12_HD float fsub_rd(float a, float b) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return __fsub_rd(a, b);
 #else
     if (!is_finite_f32(a) || !is_finite_f32(b)) return a - b;
@@ -449,7 +449,7 @@ STRATA_E12_HD float fsub_rd(float a, float b) {
 }
 
 STRATA_E12_HD float fmul_ru(float a, float b) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return __fmul_ru(a, b);
 #else
     if (!is_finite_f32(a) || !is_finite_f32(b)) return a * b;
@@ -459,7 +459,7 @@ STRATA_E12_HD float fmul_ru(float a, float b) {
 }
 
 STRATA_E12_HD float fma_ru(float a, float b, float c) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return __fmaf_ru(a, b, c);
 #else
     if (!is_finite_f32(a) || !is_finite_f32(b) || !is_finite_f32(c)) return a * b + c;
@@ -474,7 +474,7 @@ STRATA_E12_HD float fma_ru(float a, float b, float c) {
 }
 
 STRATA_E12_HD float fsqrt_ru(float a) {
-#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+#if defined(STRATA_CUDA_ARCH) && !defined(STRATA_COMPILER_HIP)
     return __fsqrt_ru(a);
 #else
     if (!is_finite_f32(a) || a <= 0.0f) return std::sqrt(a);
