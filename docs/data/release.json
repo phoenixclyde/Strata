@@ -6,7 +6,7 @@
  "terminal_version": "0.2.40",
  "control_version": "0.1.92",
  "engines_from": "v0.2.39",
- "engine_version": "0.1.91",
+ "engine_version": "0.1.92",
  "planned_families": ["ling32", "nemochonk", "glimmer", "dsv41"],
   "assets": [
   "SHA256SUMS.txt",

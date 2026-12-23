@@ -10,3 +10,4 @@
 # crate source this graph downloads, so the unsound code is not merely uncalled by our files — it is never
 # instantiated anywhere in the tree.  The expiry forces a fresh look at gtk-rs 0.20 when the quarter ends.
 glib	GHSA-wrw7-89jp-8q8g	2027-02-28	0.18.5 is the last 0.18.x; fix (gtk-rs-core#1343) only in 0.20.0; tauri 2.12.7 and 3.0.0-alpha.6 both pin gtk ^0.18, so no published combination removes glib 0.18; VariantStrIter has zero construction sites in the whole registry tree
+tao	RUSTSEC-2026-0717	2027-02-28	0.37.1 is pinned by tauri 2.x in app/desktop/src-tauri/Cargo.lock; fix is tao 0.37.2, which no published tauri release selects yet; the advisory is a null-pointer dereference only when no X11 display can be opened (a Linux desktop shell runs under a display); re-check when tauri bumps tao
