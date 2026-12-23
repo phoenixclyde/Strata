@@ -289,7 +289,7 @@ uint64_t ram_avail() {
 // Safe host page-lock (pin) ceiling on HIP so pinned DMA buffers never breach Linux AMDGPU ttm.pages_limit
 // or Windows WDDM pin limits (~50% RAM); excess host buffers remain safely pageable. Returns ~0 when unlimited.
 uint64_t hip_pin_limit_bytes() {
-#if defined(STRATA_BUILD_WAVE32)
+#if defined(STRATA_BUILD_HIP)
 #if defined(_WIN32)
     const os::Commit cm = os::commit();
     if (cm.ram != ~uint64_t{0} && cm.ram > (4ull << 30)) {
@@ -320,7 +320,7 @@ uint64_t hip_pin_limit_bytes() {
 // (measured on a GB10: 55 GB "free" with 115 GB available).  Not on HIP: a Strix Halo's GPU memory is its carve-out plus
 // the GTT pool, which hipMemGetInfo already counts and MemAvailable may exceed
 size_t uma_free(int dev, size_t fr) {
-#if !defined(_WIN32) && !defined(STRATA_BUILD_WAVE32)
+#if !defined(_WIN32) && !defined(STRATA_BUILD_HIP)
     int integrated = 0;
     if (cudaDeviceGetAttribute(&integrated, cudaDevAttrIntegrated, dev) != cudaSuccess) {
         (void) cudaGetLastError();
@@ -1194,7 +1194,7 @@ struct Model::Impl {
         bool integrated = false;
         if (cudaGetDeviceProperties(&pr, devs[0].id) == cudaSuccess) integrated = pr.integrated != 0;
         else (void) cudaGetLastError();
-#if defined(STRATA_BUILD_WAVE32)
+#if defined(STRATA_BUILD_HIP)
         const bool hip_b = true;
 #else
         const bool hip_b = false;
@@ -4345,7 +4345,7 @@ struct Model::Impl {
     bool gemm_f16_ex(Chunk& c, int n, int rows, int k, float alpha, const uint16_t* w16, int ldw,
                      const uint16_t* x16, int ldx, float beta, float* y, int ldy, std::string& err) {
         if (n <= 0 || rows <= 0 || k <= 0) return true;
-#if !defined(STRATA_BUILD_WAVE32) && !defined(STRATA_METAL)
+#if !defined(STRATA_BUILD_HIP) && !defined(STRATA_METAL)
         if (gg::iq::use_fp32_dense_gemm()) {
             cudaStream_t st = nullptr;
             cublasGetStream(c.blas, &st);
@@ -4417,7 +4417,7 @@ struct Model::Impl {
             if (pf && rows >= 64 && ((uintptr_t) x16 & 15u) == 0 &&
                 strata_pf_gemm_f16_ld(x16, ldx, c.w16, m.k, y + c0, rows, nc, m.k, ldy, beta, d.st))
                 continue;
-#else
+#elif !defined(STRATA_BUILD_HIP)
             if (gg::iq::use_wmma_dense_gemm() && rows >= 32 &&
                 gg::iq::gemm_f16_f32_wmma(c.w16, m.k, x16, ldx, y + c0, ldy, rows, nc, m.k, beta, d.st))
                 continue;
@@ -4437,7 +4437,7 @@ struct Model::Impl {
         return v > 0 ? std::max(v, 17) : 0;   // (the light kernels take the experts of 16 rows or fewer)
     }
     bool fat_ready(Dev& d, Chunk& c, int D, int FF) {
-#if defined(STRATA_BUILD_WAVE32) || defined(STRATA_METAL)   // (CUDA only: the Mac has no dispatch for these kernels, HIP is unmeasured)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_METAL)   // (CUDA only: the Mac has no dispatch for these kernels, HIP is unmeasured)
         (void) d, (void) c, (void) D, (void) FF;
         return false;
 #else
@@ -5713,7 +5713,7 @@ struct Model::Impl {
                                     (dv_env != nullptr && std::atoi(dv_env) != 0);
             const bool force_cpu = (dv_env != nullptr && std::atoi(dv_env) == 0);
             bool hip_dspark_cpu_exp = false;
-#if defined(STRATA_BUILD_WAVE32)
+#if defined(STRATA_BUILD_HIP)
             if (devs.size() == 1 && devs[0].total > 0 && devs[0].total <= (33ull << 30)) {
                 cudaDeviceProp dp{};
                 const bool is_uma = (cudaGetDeviceProperties(&dp, devs[0].id) == cudaSuccess && dp.integrated != 0);
@@ -6463,7 +6463,7 @@ struct Model::Impl {
     void one_gpu_path() {
         bool one = false;
         const char* why = "off (v1.1.27's path: not NVIDIA + one GPU)";
-#if !defined(STRATA_BUILD_WAVE32)
+#if !defined(STRATA_BUILD_HIP)
         one = devs.size() == 1 && groups.size() == 1 && groups[0].mem.size() == 1;   // (Maya also required no helper GPU, #415: not ported)
         if (one) {
             cudaDeviceProp pr{};

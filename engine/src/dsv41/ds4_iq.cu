@@ -12,7 +12,7 @@
 #include "ds4_experts_rule.hpp"
 
 #include <cuda_fp16.h>
-#if !defined(STRATA_BUILD_WAVE32)
+#if !defined(STRATA_BUILD_HIP)
 #include <mma.h>
 #endif
 
@@ -541,7 +541,7 @@ __device__ __forceinline__ void deq8(const uint8_t* __restrict__ row, int kb, in
 // The token kernels (gate_up_kernel / down_kernel) are bound by instructions per weight, not by memory, so on CUDA a type may
 // decode through a larger shared-memory table that folds more of the work into one lookup.  The arithmetic is unchanged
 // (the same integer codes into the same dp4a sums, the same F32 scales in the same order), so the results are the same bits.
-#if !defined(STRATA_BUILD_WAVE32)
+#if !defined(STRATA_BUILD_HIP)
 template <int T> struct Fast { static constexpr int WORDS = 0; };   // 0: this type decodes as decode<T>
 // IQ1_M: the 12-bit (neg, 11-bit grid index) -> its 8 int8 codes (iq1_codes with the sub-block delta's sign), 2 words
 template <> struct Fast<kIQ1_M> { static constexpr int WORDS = 8192; };
@@ -559,7 +559,7 @@ template <int T, bool F = true> constexpr int kTabWords = F && Fast<T>::WORDS > 
 
 // Persistent grids (blocks looping over work items) only for the types with a codebook worth keeping in the block (8 KiB and
 // more); the others run a block (tile, group) as before - their blocks leave at once when the group is empty.
-#if defined(STRATA_BUILD_WAVE32)
+#if defined(STRATA_BUILD_HIP)
 template <int T>
 constexpr bool kPersist = false;   // (HIP keeps the release grids)
 #else
@@ -571,7 +571,7 @@ template <int T, bool F = true>
 __device__ __forceinline__ void load_tab_fast(uint32_t* tab) {
     if constexpr (!F || Fast<T>::WORDS == 0) {
         load_tab<T>(tab);
-#if !defined(STRATA_BUILD_WAVE32)
+#if !defined(STRATA_BUILD_HIP)
     } else if constexpr (T == kIQ1_M) {   // a copy of the generated table (ds4_iq1m_codes.inc): 2048 x 16 bytes
         const uint4* src = (const uint4*) kIq1mCodes;
         uint4* dst = (uint4*) tab;
@@ -871,7 +871,7 @@ __global__ void __launch_bounds__(kThreads) set_kernel(const SetArgs a) {
     }
 }
 
-#if !defined(STRATA_BUILD_WAVE32)
+#if !defined(STRATA_BUILD_HIP)
 // the same on the tensor cores (sm_70+): 8 warps each 16 rows x 32 outputs, the tiles F16 in shared memory
 constexpr int kLdT = 40;
 template <int T, bool GATE_UP>
@@ -1257,7 +1257,7 @@ struct IqArchTune {
 };
 
 const IqArchTune& iq_arch_tune() {
-#if defined(STRATA_BUILD_WAVE32)
+#if defined(STRATA_BUILD_HIP)
     static const IqArchTune kHip{0, 0, false, false, false, 0, 0, kLightRows};
     return kHip;
 #else
@@ -1408,7 +1408,7 @@ bool tc_ok() {   // per-arch Tensor Core gate (sm_70+); STRATA_DS4_NO_TC=1 keeps
 // its codebook loaded once; HIP keeps the full grid (one tile a block)
 template <auto Kernel>
 int resident_ctas() {   // (a static a kernel: the occupancy differs by the codebook's shared memory)
-#if defined(STRATA_BUILD_WAVE32) || defined(STRATA_METAL)
+#if defined(STRATA_BUILD_HIP) || defined(STRATA_METAL)
     return 1 << 30;
 #else
     static std::atomic<int> cache[16];
@@ -1469,7 +1469,7 @@ void launch_set(const SetArgs& a, dim3 grid, cudaStream_t s) {
 #if defined(STRATA_BUILD_WAVE32)
     if (hipk::launch<T, GU>(a, s)) return;   // (gfx12, STRATA_DS4_HIPK=1: the matrix-core tiles)
 #endif
-#if !defined(STRATA_BUILD_WAVE32)
+#if !defined(STRATA_BUILD_HIP)
     if (tc_ok()) {
         strata_ds4_launch(set_tc_kernel<T, GU>, grid, kThreads, 0, s, a);
         return;
@@ -1693,7 +1693,7 @@ __global__ void __launch_bounds__(kThreads) dq_rows_q5k_kernel(const uint8_t* __
     }
 }
 
-#if !defined(STRATA_BUILD_WAVE32)
+#if !defined(STRATA_BUILD_HIP)
 // Cleanroom FP16->FP32 WMMA Tensor Core GEMM (64x128x32 tile, double-buffered SMEM + reg-staged LDG/MMA overlap).
 // Computes y[r][c] = sum_k x16[r][k] * w16[c][k] (+ beta * y[r][c]) for r < rows, c < nc.
 // Used on GB10 (sm_121) under CUDA 12.x where libcublas lacks native sm_121 TC SASS (~9.8 TFLOPS fallback vs 36-50+ TFLOPS here).
@@ -2326,7 +2326,7 @@ bool device_is_gb10() {
 
 bool gemm_f16_f32_wmma(const uint16_t* w16, int ldw, const uint16_t* x16, int ldx,
                        float* y, int ldy, int rows, int nc, int k, float beta, cudaStream_t s) {
-#if defined(STRATA_BUILD_WAVE32)
+#if defined(STRATA_BUILD_HIP)
     (void) w16; (void) ldw; (void) x16; (void) ldx; (void) y; (void) ldy;
     (void) rows; (void) nc; (void) k; (void) beta; (void) s;
     return false;

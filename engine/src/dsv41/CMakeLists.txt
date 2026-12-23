@@ -31,9 +31,17 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   endif()
   option(STRATA_ENABLE_HIP "Build AMD HIP strata-dsv41 binary and GPU tests" OFF)
   option(STRATA_ENABLE_CUDA "Build CUDA strata-dsv41 binary and GPU tests" ON)
+  # W1451: gfx906 (MI50, wave64) through the platform HIP compat layer, the same way the main engine's
+  # STRATA_HIP_GFX906 builds its CUDA targets.  Its own option so the parent engine (which already turned it on)
+  # and a standalone configure share the branch.
+  option(STRATA_HIP_GFX906 "Build AMD gfx906 (wave64) strata-dsv41 binary through the gfx906 HIP compat layer" OFF)
   option(STRATA_BUILD_TESTS "Build strata-dsv41 unit tests" ON)
   if(STRATA_ENABLE_HIP)
     set(STRATA_ENABLE_CUDA OFF CACHE BOOL "Build CUDA strata-dsv41 binary and GPU tests" FORCE)
+  endif()
+  if(STRATA_HIP_GFX906)
+    set(STRATA_ENABLE_CUDA OFF CACHE BOOL "Build CUDA strata-dsv41 binary and GPU tests" FORCE)
+    set(STRATA_ENABLE_HIP OFF CACHE BOOL "Build AMD HIP strata-dsv41 binary and GPU tests" FORCE)
   endif()
   if(NOT CMAKE_SYSTEM_PROCESSOR OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|x64|X64|i[3-6]86|x86|X86)$")
     set(STRATA_CPU_X86 ON)
@@ -41,8 +49,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     set(STRATA_CPU_X86 OFF)
   endif()
   find_package(Threads REQUIRED)
-  if(STRATA_ENABLE_HIP)
-    if(NOT DEFINED CMAKE_HIP_ARCHITECTURES OR CMAKE_HIP_ARCHITECTURES STREQUAL "")
+  if(STRATA_ENABLE_HIP OR STRATA_HIP_GFX906)
+    if(STRATA_HIP_GFX906)
+      if(NOT DEFINED CMAKE_HIP_ARCHITECTURES OR CMAKE_HIP_ARCHITECTURES STREQUAL "")
+        set(CMAKE_HIP_ARCHITECTURES "gfx906" CACHE STRING "AMD HIP architectures (gfx906 MI50)" FORCE)
+      endif()
+    elseif(NOT DEFINED CMAKE_HIP_ARCHITECTURES OR CMAKE_HIP_ARCHITECTURES STREQUAL "")
       set(CMAKE_HIP_ARCHITECTURES "gfx1031;gfx1100;gfx1151;gfx1201" CACHE STRING "AMD HIP architectures (RDNA2/3/3.5/4)" FORCE)
     endif()
     enable_language(HIP)
@@ -55,6 +67,16 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     if(hipblas_VERSION VERSION_LESS "1.0")
       find_package(rocblas CONFIG REQUIRED)
       list(APPEND _dsv41_hip_blas_targets roc::rocblas)
+    endif()
+    if(STRATA_HIP_GFX906)
+      # W1451: gfx906, like the main engine's STRATA_HIP_GFX906 build: the platform compat layer (logical 32-lane
+      # warps on the 64-lane wavefront, dp4a through v_dot4) and build_arch.hpp on every C++/HIP line.
+      include_directories(BEFORE "${_dsv41_engine_root}/include/strata/platform/hip_compat")
+      add_compile_definitions(STRATA_HIP_GFX906=1 STRATA_HIP_BUILD=1)
+      if(NOT MSVC)
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -include ${_dsv41_engine_root}/include/strata/core/build_arch.hpp")
+        set(CMAKE_HIP_FLAGS "${CMAKE_HIP_FLAGS} -include ${_dsv41_engine_root}/include/strata/core/build_arch.hpp")
+      endif()
     endif()
     if(WIN32 AND EXISTS "${_dsv41_engine_root}/cmake/strata-utf8.manifest")
       add_library(strata_dsv41_hip_win_manifest INTERFACE)
@@ -199,9 +221,47 @@ if(STRATA_BUILD_TESTS AND EXISTS "${_dsv41_tests_dir}/ds4_q10_test.cpp")
 endif()
 
 # GPU targets (CUDA or AMD HIP): strata_dsv41_kernels, strata-dsv41, ds4_q10_cuda_test / ds4_q10_hip_test.
-if((STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT STRATA_HIP_GFX906)
+# W1451: also on the gfx906 (MI50) build (STRATA_HIP_GFX906), which compiles the same sources as HIP through the
+# platform gfx906 compat layer instead of being skipped.
+if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP OR STRATA_HIP_GFX906)
   find_package(Threads REQUIRED)
-  if(STRATA_ENABLE_HIP)
+  file(TO_CMAKE_PATH "${_dsv41_engine_root}/include/strata/dsv41/hip_extra.h" _dsv41_hip_extra_hdr)
+  if(STRATA_HIP_GFX906)
+    # gfx906: the parent engine's STRATA_HIP_GFX906 toolchain already provides CUDA::cudart / CUDA::cublas (aliases
+    # of hip::host / roc::hipblas), the platform compat include directory and the build_arch.hpp force-include.
+    # Standalone configures get the equivalent here.
+    if(TARGET CUDA::cudart)
+      set(_dsv41_gpu_runtime CUDA::cudart)
+      set(_dsv41_gpu_blas CUDA::cublas)
+    else()
+      add_library(strata_dsv41_gfx906_runtime INTERFACE)
+      target_include_directories(strata_dsv41_gfx906_runtime BEFORE INTERFACE
+        "${_dsv41_engine_root}/include/strata/platform/hip_compat"
+        "${_dsv41_engine_root}/include")
+      target_compile_definitions(strata_dsv41_gfx906_runtime INTERFACE STRATA_HIP_GFX906=1 STRATA_HIP_BUILD=1)
+      target_link_libraries(strata_dsv41_gfx906_runtime INTERFACE hip::host)
+      set(_dsv41_gpu_runtime strata_dsv41_gfx906_runtime)
+      if(DEFINED _dsv41_hip_blas_targets)
+        set(_dsv41_gpu_blas ${_dsv41_hip_blas_targets})
+      else()
+        set(_dsv41_gpu_blas roc::hipblas)
+      endif()
+    endif()
+    set(_dsv41_gpu_cu_srcs
+      "${CMAKE_CURRENT_SOURCE_DIR}/vendor/exl3.cu"
+      "${CMAKE_CURRENT_SOURCE_DIR}/vendor/sampler.cu"
+      "${CMAKE_CURRENT_SOURCE_DIR}/vendor/moe_win.cu"
+      "${CMAKE_CURRENT_SOURCE_DIR}/ds4_model.cu"
+      "${CMAKE_CURRENT_SOURCE_DIR}/ds4_kernels.cu"
+      "${CMAKE_CURRENT_SOURCE_DIR}/ds4_vision.cu"
+      "${CMAKE_CURRENT_SOURCE_DIR}/ds4_gguf.cu"
+      "${CMAKE_CURRENT_SOURCE_DIR}/ds4_iq.cu"
+    )
+    set_source_files_properties(${_dsv41_gpu_cu_srcs} PROPERTIES LANGUAGE HIP)
+    if(EXISTS "${_dsv41_tests_dir}/ds4_q10_cuda_test.cu")
+      set_source_files_properties("${_dsv41_tests_dir}/ds4_q10_cuda_test.cu" PROPERTIES LANGUAGE HIP)
+    endif()
+  elseif(STRATA_ENABLE_HIP)
     set(_dsv41_hip_compat_dir "${_dsv41_engine_root}/include/strata/hip_compat")
     if(TARGET strata_hip_runtime)
       set(_dsv41_gpu_runtime strata_hip_runtime)
@@ -261,7 +321,7 @@ if((STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT STRATA_HIP_GFX906)
     "${CMAKE_CURRENT_SOURCE_DIR}/vendor/moe_win.cu"
     "${CMAKE_CURRENT_SOURCE_DIR}/vendor/exl3_cpu.cpp"
   )
-  if(NOT STRATA_ENABLE_HIP)
+  if(NOT STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
     list(APPEND _dsv41_kernels_srcs "${CMAKE_CURRENT_SOURCE_DIR}/vendor/exl3_legacy.cu")
   endif()
   add_library(strata_dsv41_kernels STATIC ${_dsv41_kernels_srcs})
@@ -270,7 +330,13 @@ if((STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT STRATA_HIP_GFX906)
     "${CMAKE_CURRENT_SOURCE_DIR}"
   )
   target_link_libraries(strata_dsv41_kernels PUBLIC ${_dsv41_gpu_runtime})
-  if(STRATA_ENABLE_HIP)
+  if(STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
+    target_compile_options(strata_dsv41_kernels PRIVATE
+      "$<$<COMPILE_LANGUAGE:HIP,CXX>:SHELL:-include ${_dsv41_hip_extra_hdr}>"
+    )
+  elseif(STRATA_HIP_GFX906)
+    # gfx906: platform compat headers on the include path (build_arch.hpp force-included by the gfx906 setup);
+    # hip_extra.h adds the dsv41-only CUDA runtime names (cudaMemcpy2D, occupancy, cublas enums) the platform layer leaves out
     target_compile_options(strata_dsv41_kernels PRIVATE
       "$<$<COMPILE_LANGUAGE:HIP,CXX>:SHELL:-include ${_dsv41_hip_extra_hdr}>"
     )
@@ -282,8 +348,9 @@ if((STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT STRATA_HIP_GFX906)
   endif()
 
   # Standalone HIP: compile RDNA3/3.5/4 WMMA dense prefill GEMM (wmma_gemm.cu + hip_unsloth_wmma.cu) when strata_prefill is absent.
+  # W1451: never for gfx906 (those kernels are wave32 / WMMA only; the gfx906 path uses hipBLAS and its own prefill).
   set(_dsv41_hip_extra_libs "")
-  if(STRATA_ENABLE_HIP)
+  if(STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
     if(TARGET strata_prefill)
       list(APPEND _dsv41_hip_extra_libs strata_prefill)
     elseif(EXISTS "${_dsv41_engine_root}/src/prefill/wmma_gemm.cu" AND EXISTS "${_dsv41_engine_root}/src/kernels/hip/hip_unsloth_wmma.cu")
@@ -342,7 +409,12 @@ if((STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT STRATA_HIP_GFX906)
     "${_dsv41_engine_root}/include"
     "${_dsv41_engine_root}/src/prefill"
   )
-  if(STRATA_ENABLE_HIP)
+  if(STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
+    target_compile_options(strata-dsv41 PRIVATE
+      "$<$<COMPILE_LANGUAGE:HIP,CXX>:SHELL:-include ${_dsv41_hip_extra_hdr}>"
+    )
+  elseif(STRATA_HIP_GFX906)
+    # gfx906: platform compat headers on the include path, build_arch.hpp force-included by the gfx906 setup
     target_compile_options(strata-dsv41 PRIVATE
       "$<$<COMPILE_LANGUAGE:HIP,CXX>:SHELL:-include ${_dsv41_hip_extra_hdr}>"
     )
@@ -370,7 +442,7 @@ if((STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT STRATA_HIP_GFX906)
 
   if(STRATA_BUILD_TESTS AND EXISTS "${_dsv41_tests_dir}/ds4_q10_cuda_test.cu")
     set(_dsv41_q10_gpu_test_name ds4_q10_cuda_test)
-    if(STRATA_ENABLE_HIP)
+    if(STRATA_ENABLE_HIP OR STRATA_HIP_GFX906)
       set(_dsv41_q10_gpu_test_name ds4_q10_hip_test)
     endif()
     add_executable(${_dsv41_q10_gpu_test_name}
@@ -383,7 +455,12 @@ if((STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) AND NOT STRATA_HIP_GFX906)
       "${CMAKE_CURRENT_SOURCE_DIR}"
       "${_dsv41_engine_root}/include"
     )
-    if(STRATA_ENABLE_HIP)
+    if(STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
+      target_compile_options(${_dsv41_q10_gpu_test_name} PRIVATE
+        "$<$<COMPILE_LANGUAGE:HIP,CXX>:SHELL:-include ${_dsv41_hip_extra_hdr}>"
+      )
+    elseif(STRATA_HIP_GFX906)
+      # gfx906: platform compat headers on the include path
       target_compile_options(${_dsv41_q10_gpu_test_name} PRIVATE
         "$<$<COMPILE_LANGUAGE:HIP,CXX>:SHELL:-include ${_dsv41_hip_extra_hdr}>"
       )

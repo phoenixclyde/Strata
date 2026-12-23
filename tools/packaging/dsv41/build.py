@@ -57,6 +57,9 @@ HIP_VARIANTS = {
     "rx6000": "gfx1030;gfx1031;gfx1032",
     "halo": "gfx1151",
     "gfx1151": "gfx1151",
+    # W1451: gfx906 (MI50, wave64) is a separate single-arch HIP build: the wave32 RDNA compat layer does not
+    # apply, the engine compiles through the platform gfx906 compat layer (STRATA_HIP_GFX906).
+    "mi50": "gfx906",
 }
 SYCL_TARGETS = "spir64,bmg-g31,bmg-g21"
 
@@ -244,13 +247,26 @@ def make_plan(
     elif backend == "hip":
         cmake_archs = hip_archs or HIP_VARIANTS.get(variant, HIP_ARCHS)
         manifest_archs = manifest_hip_archs(cmake_archs)
-        cfg = [
-            "cmake", "-G", "Ninja", "-S", str(src), "-B", str(build),
-            *release_flags(platform),
-            "-DSTRATA_ENABLE_HIP=ON", "-DSTRATA_ENABLE_CUDA=OFF", "-DSTRATA_BUILD_TESTS=OFF",
-            f"-DSTRATA_BUILD_ID={commit}",
-            f"-DCMAKE_HIP_ARCHITECTURES={cmake_archs}",
-        ]
+        arch_list = [a.strip() for a in cmake_archs.replace(",", ";").split(";") if a.strip()]
+        if "gfx906" in arch_list:
+            if len(arch_list) != 1:
+                raise SystemExit("gfx906 (MI50, wave64) is a separate HIP build: pass --hip-archs gfx906 (or --variant mi50) alone")
+            cfg = [
+                "cmake", "-G", "Ninja", "-S", str(src), "-B", str(build),
+                *release_flags(platform),
+                "-DSTRATA_HIP_GFX906=ON", "-DSTRATA_ENABLE_HIP=OFF", "-DSTRATA_ENABLE_CUDA=OFF", "-DSTRATA_BUILD_TESTS=OFF",
+                f"-DSTRATA_BUILD_ID={commit}",
+                f"-DCMAKE_HIP_ARCHITECTURES={cmake_archs}",
+            ]
+            notes.append("gfx906 (MI50, wave64) package: platform gfx906 HIP compat layer (logical 32-lane warps)")
+        else:
+            cfg = [
+                "cmake", "-G", "Ninja", "-S", str(src), "-B", str(build),
+                *release_flags(platform),
+                "-DSTRATA_ENABLE_HIP=ON", "-DSTRATA_ENABLE_CUDA=OFF", "-DSTRATA_BUILD_TESTS=OFF",
+                f"-DSTRATA_BUILD_ID={commit}",
+                f"-DCMAKE_HIP_ARCHITECTURES={cmake_archs}",
+            ]
         toolkit = "rocm"
     elif backend == "sycl":
         cmake_archs = sycl_targets or SYCL_TARGETS

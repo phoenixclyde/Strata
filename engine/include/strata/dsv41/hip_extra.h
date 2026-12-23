@@ -48,6 +48,9 @@
 #ifndef cublasGemmAlgo_t
 #define cublasGemmAlgo_t hipblasGemmAlgo_t
 #endif
+#ifndef cublasGetStream
+#define cublasGetStream hipblasGetStream
+#endif
 #ifndef cudaDataType
 #define cudaDataType hipDataType
 #endif
