@@ -2315,7 +2315,7 @@ void Verifier::set_loop_cd_in_thinking(bool in_thinking) {
 
 void Verifier::init_res_check() {
     const int32_t* res = remote_opt_ || always_publish_ ? nullptr : hits_.d_res;
-#if defined(STRATA_BUILD_HIP)
+#if defined(STRATA_BUILD_WAVE32)
     if (g_doorbell_store) res = nullptr;
 #endif
     sink_.conditional_x[0] = res != nullptr;

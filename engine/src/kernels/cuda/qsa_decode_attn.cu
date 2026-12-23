@@ -2217,4 +2217,25 @@ void qsa_decode_attn_batch_gated_q8(const float* q, const QsaAttnPools& pools, c
 }
 #endif
 
+// W1450: upstream v0.2.40 added the graph-capturable indirect / prefix-cascade slots variants; this fork keeps
+// its own qsa_decode_attn.cu (the gfx906 OPT/SWZ/REDUCE12 dispatch).  Upstream's own gfx906 branch of
+// qsa_decode_attn_slots_indirect returns false; the cascade path is likewise unavailable here, so the callers
+// in mtp.cpp (opt-in STRATA_BATCH_MTP_FUSED / INDIRECT) keep their exact per-slot path.
+bool qsa_decode_attn_slots_indirect(const float* q, const QsaAttnPools* pools_d, int kv_mode, bool fp8,
+                                    const int32_t* ids, const int32_t* steps, int64_t cap, const QsaShapes& s,
+                                    float* scratch, float* attn, int64_t n_q, void* stream) {
+    (void) q; (void) pools_d; (void) kv_mode; (void) fp8; (void) ids; (void) steps;
+    (void) cap; (void) s; (void) scratch; (void) attn; (void) n_q; (void) stream;
+    return false;
+}
+
+bool qsa_decode_attn_slots_cascade(const float* q, const QsaAttnSlotPools& pools, const int32_t* ids,
+                                   const int32_t* steps, int64_t cap, const QsaShapes& s, float* scratch,
+                                   int scratch_slots, float* attn, int64_t n_q, const QsaCascadeDesc* d_cascade,
+                                   void* stream) {
+    (void) q; (void) pools; (void) ids; (void) steps; (void) cap; (void) s; (void) scratch;
+    (void) scratch_slots; (void) attn; (void) n_q; (void) d_cascade; (void) stream;
+    return false;
+}
+
 }  // namespace strata::kernels
