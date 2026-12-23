@@ -59,7 +59,7 @@ __global__ void draft_embedding_k(const uint8_t* table,const int32_t* token,floa
     }
 }
 __global__ void draft_advance_k(int* pos,int* len){if(!threadIdx.x){++*pos;++len[0];++len[1];}}
-#if CUDART_VERSION >= 13000 && !defined(STRATA_USE_HIP)
+#if CUDART_VERSION >= 13000 && !defined(STRATA_BUILD_WAVE32)
 __global__ void continue_choice_k(const RoundVerdict* v,const int* meta,cudaGraphConditionalHandle handle) {
     if(!threadIdx.x)cudaGraphSetConditional(handle, v->count>0&&!v->stopped&&!v->nonfinite&&v->count+1<meta[1]?v->count-1:8);
 }
@@ -84,7 +84,7 @@ __global__ void loop_mtp_setup_k(const DeviceLoopState* state,const int* input,i
     if(!blockIdx.x&&!threadIdx.x){for(int i=0;i<nt;++i){tokens[i]=draft?state->pending:input[i];pos[i]=base+i;}
         len[0]=base;len[1]=base+nt;counters[0]=base%4;counters[1]=base/4;}
 }
-#if CUDART_VERSION >= 13000 && !defined(STRATA_USE_HIP)
+#if CUDART_VERSION >= 13000 && !defined(STRATA_BUILD_WAVE32)
 __global__ void loop_keep_choice_k(const RoundVerdict* v,cudaGraphConditionalHandle handle) {
     if(!threadIdx.x)cudaGraphSetConditional(handle,v->count>0?v->count-1:8);
 }
@@ -616,7 +616,7 @@ struct Mtp::Impl {
     }
     bool continue_device(const RoundVerdict* verdict,void* verdict_stream,const std::vector<int32_t>& window,
                          const float* target,int base,int remaining) {
-#if CUDART_VERSION >= 13000 && !defined(STRATA_USE_HIP)
+#if CUDART_VERSION >= 13000 && !defined(STRATA_BUILD_WAVE32)
         const int T=window.size(),kp=g.idx_kpool;
         if(continuation_pending||have_first)throw std::runtime_error("MTP continuation already pending");
         if(T<1||T>8||kp!=4||embedding_type!=8||cache_warm_tokens<T||checkpoint_pos!=base)return false;
@@ -771,7 +771,7 @@ void Mtp::record_loop_draft(DeviceLoopState* state,int32_t* window,const float* 
 }
 void Mtp::record_loop_commit(const DeviceLoopState* state,const RoundVerdict* verdict,const int32_t* window,
     const float* target,int T,void* stream) {
-#if CUDART_VERSION >= 13000 && !defined(STRATA_USE_HIP)
+#if CUDART_VERSION >= 13000 && !defined(STRATA_BUILD_WAVE32)
     auto& i=*impl_;const auto saved=i.stream;const int old=i.kv.len;auto outer=static_cast<cudaStream_t>(stream);
     cudaStreamCaptureStatus status;cudaGraph_t graph;check(cudaStreamGetCaptureInfo(outer,&status,nullptr,&graph));
     cudaGraphConditionalHandle handle;check(cudaGraphConditionalHandleCreate(&handle,graph,0,0));

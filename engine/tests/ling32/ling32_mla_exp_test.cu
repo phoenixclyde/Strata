@@ -19,7 +19,7 @@ using strata::ling32::LatentFmt;
 
 #define CK(x) do { cudaError_t e_ = (x); if (e_ != cudaSuccess) { std::printf("CUDA error %s at %d: %s\n", #x, __LINE__, cudaGetErrorString(e_)); std::exit(2); } } while (0)
 
-#if defined(STRATA_USE_HIP)
+#if defined(STRATA_BUILD_WAVE32)
 // The HIP build has the expanded-form MLA under the names mla_exph_* (ling32_mla_exp_hip.cu: WMMA kernel, the cache format is an argument); this test's cache is the fp32 latent cache (cfmt 0).
 inline void mla_exp_convert_weights(const uint16_t* bf16_in, size_t n, uint16_t* fp16_out, cudaStream_t s) { mla_exph_convert_weights(bf16_in, n, fp16_out, s); }
 inline size_t mla_exp_workspace_bytes(int nmax, int H, int slab) { return mla_exph_workspace_bytes(nmax, H, slab); }

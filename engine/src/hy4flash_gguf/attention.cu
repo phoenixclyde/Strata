@@ -28,7 +28,7 @@
 #include <vector>
 #include <string>
 
-#if defined(__HIP_PLATFORM_AMD__) || defined(STRATA_USE_HIP)
+#if defined(__HIP_PLATFORM_AMD__) || defined(STRATA_BUILD_WAVE32)
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #else
@@ -1037,7 +1037,7 @@ constexpr int kMmaC = 64;       ///< slots of one split-chunk unit (split counts
 constexpr int kMmaV = 512;      ///< latent width the path serves
 constexpr int kMmaRot = 64;     ///< rope width the path serves
 
-#if !defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_USE_HIP)
+#if !defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_BUILD_WAVE32)
 
 /// One bit a cache slot, rounded up to a 32-bit word, a query row.
 __host__ __device__ inline int sel_mask_words(int n_kv) { return (n_kv + 31) / 32; }
@@ -1258,7 +1258,7 @@ int mla_sm_count() {
 /// Decode planes: the device's per-block shared-memory limit decides, as it did for the replaced kernel (two planes need 121,344 bytes, which the 99 KB parts - Ada,
 /// consumer Blackwell, Ampere GA10x - do not have); cached per calling thread, refreshed when the thread changes device.
 int mla_decode_planes() {
-#if !defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_USE_HIP)
+#if !defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_BUILD_WAVE32)
     static thread_local int cached_device = -1, planes = 2;
     int device = 0;
     if (cudaGetDevice(&device) == cudaSuccess && device != cached_device) {
@@ -1294,7 +1294,7 @@ int mla_mma_prec(int n_tok) {
 
 /// The tensor-core path serves the 512 + 64 geometry with a multiple of 32 heads.
 bool mla_mma_usable(int kv_lora, int n_rot, int n_head, bool kv_fp16) {
-#if defined(__HIP_PLATFORM_AMD__) || defined(STRATA_USE_HIP)
+#if defined(__HIP_PLATFORM_AMD__) || defined(STRATA_BUILD_WAVE32)
     (void) kv_lora;
     (void) n_rot;
     (void) n_head;
@@ -1325,7 +1325,7 @@ int mla_mma_splits(int n_head, int n_tok, int n_kv_reserved, int sel_cap = 0) {
                                                                   strata::kernels::MlaPrecision::kTcFast, false));
 }
 
-#if !defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_USE_HIP)
+#if !defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_BUILD_WAVE32)
 
 /// One call of Strata's mla_latent_attn partial kernel: per (head, query, split) the unnormalised weighted latent sum and (max, denominator), in the
 /// layout mla_merge_k reads.  The reserved length `max_kv` sizes the chunks, never the live length, so a captured graph keeps its grid.
@@ -1623,7 +1623,7 @@ void mla_attention_t(const float* q_absorbed, const float* q_pe, const KvT* kv_c
                              n_tok - 1, n_tok, n_kv, n_sel, set);
             }
         }
-#if !defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_USE_HIP)
+#if !defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_BUILD_WAVE32)
         if (mma) {
             mma_launch<KvT>(mla_mma_prec(q_tok), kv_stride, q_absorbed, q_pe, kv_cmpr, k_pe, kv_lora, n_rot, n_head, n_tok, n_kv, n_split,
                             pq != nullptr ? d_n_kv_q : d_n_kv, q_pos, kv_pos, causal_window, kq_scale, part, pmd,

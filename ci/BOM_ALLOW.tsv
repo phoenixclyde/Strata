@@ -12,3 +12,6 @@
 # path	upstream_ref	reason
 engine/include/strata/core/weights.hpp	upstream/main	upstream committed it with a BOM (e8d364141, 2026-11-25); nvcc/clang skip it, and a local edit would conflict on every merge
 terminal/tools/pack_index.py	upstream/main	upstream committed it with a BOM (6f6099fe6, 2026-11-18); CPython 3 accepts a BOM in a .py file, so there is nothing to fix
+engine/src/glimmer/glimmer_dp4a_t16.cuh	v0.2.40	upstream v0.2.40 committed it with a BOM; clang ignores it and a local edit would conflict on every merge
+engine/src/glimmer/nc_image_ids.hpp	v0.2.40	upstream v0.2.40 committed it with a BOM; clang ignores it and a local edit would conflict on every merge
+engine/src/glimmer/glimmer_dp4a_pp.cuh	v0.2.40	upstream v0.2.40 committed it with a BOM; compiler skips it, local edit would conflict on every merge

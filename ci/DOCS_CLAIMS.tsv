@@ -4,11 +4,11 @@
 # check 是 ci/docs_claims.py 里 CHECKS 的函数名。
 id	doc	need	check	expect
 settings_generated_header	docs/SETTINGS.md	Generated from terminal/data/settings-register.json by tools/settings_register.py --docs. Do not edit by hand; change the register.	settings_page_renders	docs/SETTINGS.md == render_page(terminal/data/settings-register.json)
-settings_section_counts	docs/SETTINGS.md	## Switches you can turn on (728)	settings_section_counts	each (N) header equals the table row count below it
+settings_section_counts	docs/SETTINGS.md	## Switches you can turn on (799)	settings_section_counts	each (N) header equals the table row count below it
 settings_names_strata	docs/SETTINGS.md	names start with `STRATA_`	settings_names_strata	all opt-in/rollback rows are STRATA_* and in the register (728+282=1010)
 settings_kva_example	docs/SETTINGS.md	for example `STRATA_KVA=1`	settings_kva_example	STRATA_KVA is opt-in in the register and a row in the page
 settings_launch_set	docs/SETTINGS.md	`strata launch --set NAME=value`	launch_set_flag	launch/cmd.py has --set and merges settings_from_pairs into s.extra; runner reads s.extra
-contrib_title_area	.github/CONTRIBUTING.md	a check on the title fails when the prefix is missing	title_area	title-area.yml lists the 6 areas; prefixed+description accepted, missing prefix/description rejected
+contrib_title_area	.github/CONTRIBUTING.md	The issue forms ask for the area and a CI check fails when the prefix is missing.	title_area	title-area.yml lists the 6 areas; prefixed+description accepted, missing prefix/description rejected
 contrib_tools_check_covers	.github/CONTRIBUTING.md	`python tools/check` runs what GitHub's **Checks** workflow runs	tools_check_covers	every only: step in check.yml is a step tools/check --list prints
-agents_version	AGENTS.md	Version 0.2.35, engine 0.1.85.	versions_consistent	AGENTS == app/host/package.json 0.2.35 == engine/CMakeLists.txt project VERSION 0.1.85
-readme_installers	README.md	Strata-0.2.35-windows-x64-setup.exe	readme_asset_version	README names the three installers at the package.json version
+agents_version	AGENTS.md	Version 0.2.40, engine 0.1.92.	versions_consistent	AGENTS == app/host/package.json 0.2.35 == engine/CMakeLists.txt project VERSION 0.1.85
+readme_installers	README.md	Strata-0.2.40-windows-x64-setup.exe	readme_asset_version	README names the three installers at the package.json version

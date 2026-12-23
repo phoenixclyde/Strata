@@ -75,7 +75,7 @@ namespace { struct OffloadNvtx { explicit OffloadNvtx(const char*){} }; }
 #include <unordered_set>
 #include <vector>
 
-#if defined(__HIP_PLATFORM_AMD__) || defined(STRATA_USE_HIP)
+#if defined(__HIP_PLATFORM_AMD__) || defined(STRATA_BUILD_WAVE32)
 #include <hip/hip_runtime.h>
 #else
 #include <cuda_runtime.h>

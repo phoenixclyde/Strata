@@ -27,3 +27,4 @@ engine/sycl/src/kernels/gr_fused_parity.cpp	upstream=v0.2.30; backend=sycl; no b
 engine/sycl/src/kernels/gr_q8_parity.cpp	upstream=v0.2.30; backend=sycl; no build file names it in this tree or in v0.2.30 itself (git grep on upstream/main: no hit)
 engine/sycl/src/kernels/mmvq_kreg_parity.cpp	upstream=v0.2.30; backend=sycl; no build file names it in this tree or in v0.2.30 itself (git grep on upstream/main: no hit)
 engine/sycl/src/kernels/resident_plan_ep_parity.cpp	upstream=v0.2.30; backend=sycl; no build file names it in this tree or in v0.2.30 itself (git grep on upstream/main: no hit)
+engine/tests/dsv41/ds4_engram_overlapped_test.cpp	upstream=v0.2.40; dsv41 engine test; no build file names it in the gfx906 tree; decision=report-upstream (a backend this fork does not configure)

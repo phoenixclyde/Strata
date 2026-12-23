@@ -192,11 +192,6 @@ if(STRATA_BUILD_TESTS)
 endif()
 
 # Optional GPU backend plug-ins (automatically wired when backend lane lands its subfolder!)
-# W1297/P1247: this used to be a bare `if(STRATA_ENABLE_CUDA)`, which is ON for the gfx906 build too
-# (STRATA_HIP_GFX906 rides on that switch), so configure ran enable_language(CUDA) ->
-# find_package(CUDAToolkit REQUIRED) and died with "Failed to find nvcc" on a box that has no CUDA
-# toolkit at all -- the whole engine became unconfigurable.  Same idiom as the rest of the tree
-# (cmake/strata_gpu_engine.cmake:317/:845/:876): CUDA-only means CUDA and not the gfx906 HIP lane.
 if(STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906)
   if(MSVC AND NOT DEFINED CMAKE_CUDA_RUNTIME_LIBRARY)
     set(CMAKE_CUDA_RUNTIME_LIBRARY Shared)
