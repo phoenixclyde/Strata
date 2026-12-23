@@ -1182,3 +1182,5 @@ W1370 在追"MI50 上还有谁在做"的时候撞到一个同名仓库，先把�
 - **边界**：未在 gfx906 加载完整模型（IQ1_M 112.73 + Engram 103.00 GiB 未下载；容量 IQ1_M 需 VRAM 22.2 GiB + RAM 92.0 GiB，166 在产可用 RAM 37.9 GiB / VRAM 30.9 GiB 被占，未变）；`engine/src/dsv41/hip/`（`strata_dsv41_hip`，wave32 cleanroom 后端）仍 RDNA-only，未接入 `strata-dsv41` exe、未在 gfx906 验证；父引擎 `STRATA_BUILD_DSV41` 默认仍 OFF（发布走 `build.py --variant mi50`）。
 - **落生产**：0 换件 / 0 config / 0 镜像 / 0 容器 / 0 参数（纯软件面；生产容器 `4d8051045440`、引擎 `a3b476cd`、config `74c0d76a` 未动，`/health` ok）。
 - **账本/队列**：+P1723 DONE（W1451 gfx906 dsv41 软件面移植，real accept）；floor 1404→1405；rows 1746→1747 / closed 1521→1522 / real 1433→1434 / NO_ACCEPT 88（不变）/ tot 1817→1818 / done 1763→1764；ROUND_INTEGRITY +W1451；证据 `albus/w1451/`。
+
+- **W1451c（证据补登）**：`ci/ENGINE_BUILD_EVIDENCE.tsv` +W1451 行（`src_sha` `c911762dc1`；父引擎生产 flags + `-DSTRATA_BUILD_DSV41=ON` 的 `--target strata-dsv41`：40/40 0 error，`strata-dsv41 0.1.92`，10,175,536 B，md5 `077f428dd46bc513a0925c9ef6abfb19`；工件/日志 `/home/albus/w1451/c911762dc1/`；满足 engine_build_gate R2/R5/R6 对 HEAD 的覆盖）；tag `mi50-0.2.31-r235`；`round_gate --status` 复跑 PASS。
