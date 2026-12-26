@@ -874,7 +874,7 @@ static mmq_q8_1_ds_layout strata_swiglu_q8_1_ds_layout(const ggml_type type_x) {
         case GGML_TYPE_NVFP4:
             return MMQ_Q8_1_DS_LAYOUT_D4;
         case GGML_TYPE_Q2_K:
-            return MMQ_Q8_1_DS_LAYOUT_D2S6;
+            return MMQ_Q8_1_DS_LAYOUT_D4;  // W1455: b13721 removed D2S6 (Q2_K re-quantized to Q8_0 on load)
         case GGML_TYPE_Q3_K:
             return MMQ_Q8_1_DS_LAYOUT_D4;
         case GGML_TYPE_Q4_K:
