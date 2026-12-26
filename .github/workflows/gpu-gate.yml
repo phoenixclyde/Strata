@@ -31,13 +31,13 @@ env:
   # (W1425).  The runner now owns /home/ghrunner/llama-b13467 (b13467 tree, tree OID
   # 116860e7f8ace374af9b52b78da3dfc8d88d3a2b, 5281 files, copied without .git, verified by the same
   # "git add -A -f && git write-tree" recipe) and the new production image is present in its docker.
-  # W1430: production moved to engine 0.1.85 / ggml b13524 / image
-  # mi50-u0.2.35-df162e6f-b13524-101 (mainline v0.2.35, llama.cpp build_pin b13524 = CUDA MMQ
-  # q2_k re-quant on load #35103); the runner owns /home/ghrunner/llama-b13524 (b13524 tree,
-  # tree OID eabd45d9fd2a14b0f7e3e3d6f0b7da753a81df98, 5291 files, 213 MB, copied without .git,
-  # tree OID recomputed as ghrunner).  b13518 image/tree stayed until this commit.
-  COMPILE_IMAGE: strata-gfx906:mi50-u0.2.35-df162e6f-b13524-101
-  COMPILE_GGML: /home/ghrunner/llama-b13524
+  # W1455: production moved to engine 0.1.96 / ggml b13721 / image
+  # mi50-u0.2.44-faf2f676-b13721-101 (mainline v0.2.44, llama.cpp build_pin b13721 = MMQ refactor +
+  # D2S6 removal); the runner owns /home/ghrunner/llama-b13721 (b13721 tree, tree OID
+  # bc19588c583bfd6877cae3247f72ff50c7bfe093, 5347 files, 214 MB, copied without .git, tree OID
+  # recomputed as ghrunner).  W1452's u0.2.44-a9b4bfe5-b13524-101 image/tree stayed until this commit.
+  COMPILE_IMAGE: strata-gfx906:mi50-u0.2.44-faf2f676-b13721-101
+  COMPILE_GGML: /home/ghrunner/llama-b13721
 
 on:
   workflow_dispatch:
