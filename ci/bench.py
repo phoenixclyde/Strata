@@ -99,7 +99,25 @@ def ask(url, tokens, prompt=None, system=None):
     dt = time.perf_counter() - t0
     u = d.get("usage", {})
     comp = u.get("completion_tokens", 0)
-    return dt, comp, (comp / dt if dt else 0.0)
+    # W1459: engine-reported timings (strata-dsv41 returns them); None when the server sends none.
+    eng = None
+    try:
+        tm = d.get("timings") or {}
+        pn = int(tm.get("predicted_n", 0) or 0)
+        pms = float(tm.get("predicted_ms", 0.0) or 0.0)
+        if pn > 0 and pms > 0:
+            eng = {
+                "predicted_n": pn, "predicted_ms": round(pms, 3),
+                "predicted_ms_per_token": round(pms / pn, 3),
+                "predicted_per_second": tm.get("predicted_per_second"),
+                "prompt_n": tm.get("prompt_n"), "prompt_ms": tm.get("prompt_ms"),
+                "prompt_per_second": tm.get("prompt_per_second"),
+                "cache_n": tm.get("cache_n"),
+                "draft_n": tm.get("draft_n"), "draft_n_accepted": tm.get("draft_n_accepted"),
+            }
+    except Exception:                                    # noqa: BLE001
+        eng = None
+    return dt, comp, (comp / dt if dt else 0.0), eng
 
 
 def stats(xs):
@@ -163,9 +181,9 @@ def main():
         if a.unique:   # a fresh prefix without touching the question: the nonce goes in the system line
             system = "Session reference %06x. Answer the user's question as asked." % (
                 (int(time.time_ns()) // 1000 + i * 7919) % 0xFFFFFF)
-        dt, comp, tps = ask(a.url, a.tokens, prompt, system)
+        dt, comp, tps, eng = ask(a.url, a.tokens, prompt, system)
         run["samples"].append({"dt_s": round(dt, 3), "completion_tokens": comp,
-                               "tok_s": round(tps, 3)})
+                               "tok_s": round(tps, 3), "engine": eng})
         print("  #%02d  %6.2f s  %3d tok  %6.2f tok/s" % (i + 1, dt, comp, tps))
 
     run["metrics"] = {}
@@ -174,6 +192,17 @@ def main():
     run["metrics"]["tok_s"] = stats([s["tok_s"] for s in warm])
     run["metrics"]["dt_s"] = stats([s["dt_s"] for s in warm])
     run["metrics"]["tok_s_all_including_warmup"] = stats([s["tok_s"] for s in run["samples"]])
+    # W1459: engine-side decode ms/token (warmup discarded) when the server reports timings.
+    ems = [s["engine"]["predicted_ms_per_token"] for s in warm if s.get("engine")]
+    if ems:
+        em = stats(ems)
+        em["cv_mean_pct"] = round(100.0 * em["sd"] / em["mean"], 3) if em["mean"] else None
+        em["metric"] = "predicted_ms / predicted_n from the response timings (engine-side decode)"
+        run["metrics"]["engine_ms_per_token"] = em
+        e_accept = sum(s["engine"]["draft_n_accepted"] or 0 for s in warm if s.get("engine"))
+        e_draft = sum(s["engine"]["draft_n"] or 0 for s in warm if s.get("engine"))
+        run["metrics"]["draft_accept"] = {"accepted": e_accept, "draft": e_draft,
+                                          "pct": round(100.0 * e_accept / e_draft, 2) if e_draft else None}
 
     m = run["metrics"]["tok_s"]
     print("\n--- after discarding %d warmup sample(s) ---" % a.warmup)
@@ -183,6 +212,13 @@ def main():
           % (2 * m["cv_pct"]))
     w = run["metrics"]["tok_s_all_including_warmup"]
     print("(with warmup it would look like CV %.2f%% -- that is the trap)" % w["cv_pct"])
+    if "engine_ms_per_token" in run["metrics"]:
+        em = run["metrics"]["engine_ms_per_token"]
+        print("engine ms/token: median %.2f  mean %.2f  sd %.2f  CV(mean) %.2f%%  n=%d"
+              % (em["median"], em["mean"], em["sd"], em["cv_mean_pct"], em["n"]))
+        da = run["metrics"].get("draft_accept") or {}
+        if da.get("draft"):
+            print("drafts accepted: %d of %d (%.1f%%)" % (da["accepted"], da["draft"], da["pct"]))
 
     os.makedirs(RUNS, exist_ok=True)
     p = os.path.join(RUNS, run["run_id"] + ".json")
