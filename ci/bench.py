@@ -28,7 +28,8 @@ import urllib.request
 # the model changed -- so the decode bench died on a metadata read before it ever sent a request, and
 # the failure looked like "the bench is broken" rather than "the path is stale".  Take it from the
 # environment, default to whatever the production config currently is.
-CFG = os.environ.get("STRATA_CFG") or "/home/albus/strata166/data/strata-qwen38flash-udq4kxl-v2.json"
+# W1458: the active model pointer (per-model config sets: strata-qwen38flash-udq4kxl-v2.json / strata-dsv41-iq1_m.json)
+CFG = os.environ.get("STRATA_CFG") or "/home/albus/strata166/data/strata-active.json"
 RUNS = "/home/albus/strata166/ci/state/runs"
 
 

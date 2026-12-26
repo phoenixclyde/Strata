@@ -15,7 +15,7 @@ ci_mirror	/home/albus/strata166/ci	ci/ mirror on 166	MIRROR	dir	从权威检出 
 ci_state	/home/albus/strata166/ci/state	runtime state on 166	STATE	dir	last_report.md、prod_history.tsv、backups/、runs/ 等运行期状态。
 deploy_dir	/home/albus/strata166/deploy	ledger + deploy tables	STATE	dir	PROGRESS.tsv、ROUND_INTEGRITY.tsv、CI_RUNS.tsv、params/、tmp/（旧 token 已随 W1404 清走）。
 data_bin	/home/albus/strata166/data/bin	production engine binaries	RUNTIME	dir	现役/回滚/前回滚引擎件的宿主镜像（W1404 后 30 文件 1.19G）。
-prod_config	/home/albus/strata166/data/strata-qwen38flash-udq4kxl-v2.json	production config json	RUNTIME	file	容器内 /data/strata-qwen38flash-udq4kxl-v2.json 的宿主副本；W1405 时 md5 8aa65cc2…
+prod_config	/home/albus/strata166/data/strata-active.json	production config pointer (W1458 two sets)	RUNTIME	file	容器内 /data/strata-active.json（symlink -> 现役模型配置）；两模型两套配置：qwen38=/data/strata-qwen38flash-udq4kxl-v2.json (md5 387853d7…)，dsv41=/data/strata-dsv41-iq1_m.json (md5 d277f80f…)；W1458 起不再混写
 evidence_archive	/home/albus/strata166/archive	backup archives	ARCHIVE	dir	W1405 备份保留策略的 tar.gz 与 manifest（deploy/state 旧 .bak/.pre_）。
 evidence_mirror	/home/albus/albus	albus/ mirror on 166	MIRROR	dir	工作区 albus/w<round>/ 证据在 166 的镜像（accept_spec 谓词的第三根）。
 image_src	/src	engine source inside image	IMAGE	nongit	生产镜像内编译源：非 git 仓（`git rev-parse` 报 not a git repository），身份看 /src/BUILD-IMAGE.json（source_sha=3d23de26…）。

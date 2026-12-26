@@ -33,8 +33,14 @@ BIN=$DATA/bin
 # 照旧值走 deploy.sh 会读一份没人用的 config、在重启后拿旧 ELOG 判「权重没变」，并在装机时
 # 报一个不存在的镜像 tag。默认值改成生产实况；换代时改这里（deploy.sh 0 步会断言它们存在，
 # 不再静默走错）。
-CFG=$DATA/strata-qwen38flash-udq4kxl-v2.json
-ELOG=$DATA/strata-qwen38flash-udq4kxl-v2.log
+# W1458: two models = two config sets, never overwritten by each other:
+#   qwen38  $DATA/strata-qwen38flash-udq4kxl-v2.json  (md5 387853d7...)
+#   dsv41   $DATA/strata-dsv41-iq1_m.json             (md5 d277f80f...)
+# strata-active.json is a symlink to whichever set serves now (repoint + restart to switch).
+CFG=$DATA/strata-active.json
+ELOG=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("log",""))' "$CFG" 2>/dev/null)
+case "$ELOG" in /data/*) ELOG="$DATA/${ELOG#/data/}" ;; esac   # config log paths are container paths
+ELOG=${ELOG:-$DATA/strata-dsv41-iq1_m.log}
 CONTAINER=strata166-407
 # IMG 不写死：构建要用生产容器**现在**跑的那个镜像，写死的 tag 一定会过期。
 # 容器不可达时退回显式传入（IMG=…），为空则 build.sh 会在 docker run 处失败而不是编出别的镜像的东西。

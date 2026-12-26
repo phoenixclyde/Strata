@@ -236,8 +236,13 @@ def main():
     if live("binary") and exe:
         rc, ver = sh(["docker", "exec", a.container, exe, "--version"])
         rc2, md5 = sh(["docker", "exec", a.container, "md5sum", exe])
+    # W1458/P1734: engine families print their own --version form: Qwen family "strata 0.1.96",
+    # dsv41 "strata-dsv41 0.1.96 build dsv41" (an independent engine, not linked to llama.cpp/ggml).
+    mver = re.match(r"(strata(?:-[a-z0-9]+)?)\s+([0-9]+(?:\.[0-9]+)+)\b", ver or "")
+    is_dsv41 = bool(cfg.get("arch") == "deepseek41" or (os.path.basename(exe) or "").startswith("strata-dsv41"))
     add("binary", "%s | %s | %s" % (os.path.basename(exe) or "?", ver or "?", (md5.split()[0] if md5 else "?")),
-        rc == 0 and ver.startswith("strata "), "the config's exe in the container must answer --version with strata <x.y.z>")
+        rc == 0 and bool(mver),
+        "the config's exe in the container must answer --version with strata [family] <x.y.z>")
 
     # 4. compile-time define cached in the build dir
     btxt = ""
@@ -251,7 +256,7 @@ def main():
         "a single value in build.ninja (or _ci_all.txt), or the build dir mixes versions")
 
     # agreement: binary == compile-time define == the engine version the image's source declares
-    engine_bin = (ver.split()[-1] if ver.startswith("strata ") else "")
+    engine_bin = mver.group(2) if mver else ""   # W1458/P1734: family-agnostic version token
     engine_def = versions[0] if len(versions) == 1 else ""
     engine_img = ""
     if live("engine versions agree") and img:
@@ -298,7 +303,10 @@ def main():
     # Host path comes from the rebuild recipe row of the running exe (/ggml=<path>); the tree OID
     # is computed from the bytes, so a damaged .git in that tree does not matter.
     th, tree_path, want_tree, ok_tree = "", "", build_pin.get("tree", ""), True
-    if live("llama.cpp tree (build)"):
+    if live("llama.cpp tree (build)") and is_dsv41:
+        # W1458/P1734: dsv41 is an independent engine; it does not link llama.cpp/ggml, so there is no /ggml tree.
+        th, tree_path, want_tree, ok_tree = "n/a", "dsv41 (independent engine, no llama.cpp/ggml)", "", True
+    elif live("llama.cpp tree (build)"):
         exe_base = os.path.basename(exe) if exe else ""
         rec_row = []
         if exe_base and os.path.isfile(a.recipe):
@@ -322,7 +330,8 @@ def main():
                    and (not rec_tree or not pin_tree or rec_tree == pin_tree))
     add("llama.cpp tree (build)", "%s %s claimed=%s" % (th[:12] or "?", tree_path or "(no /ggml= in recipe)", (want_tree or "(absent)")[:12]),
         ok_tree,
-        "git tree OID computed from the build's ggml tree bytes must equal PIN.toml build_pin tree (and the recipe's)")
+        ("dsv41 is an independent engine and does not link llama.cpp/ggml; no /ggml tree to verify" if is_dsv41 else
+         "git tree OID computed from the build's ggml tree bytes must equal PIN.toml build_pin tree (and the recipe's)"))
 
     # and the engine must have been compiled from a ggml tree, not from a stale copy
     refs = 0
