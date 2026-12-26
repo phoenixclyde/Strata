@@ -190,29 +190,58 @@ def check_tables(text):
             fails.append("T1 表结构：`%s` 行键是 %s（标准要 %s）" % (name, got_keys, want_rows))
 
     # the 3a args detail and 3b env detail must stay real lists, not "未变"
+    # W1457: two engine families share this four-section report.  Qwen's config carries >=15 CLI
+    # flags, >=8 env vars, DFlash2/MTP and a PLE table; DeepSeek-V4.1-Flash-1214 (strata-dsv41)
+    # is a separate program with 9 direct-GGUF flags, zero user env vars, DSpark-3 and an Engram
+    # table.  Detect the live engine from the 3a argv itself (--model without --pack) so every
+    # historical Qwen report keeps its exact thresholds and DS reports are judged on DS facts.
+    argv_rows = [table_cells(row)[2] for table in tables for row in table[4]
+                 if len(table_cells(row)) == 3 and table_cells(row)[0] == "3a"]
+    ds_engine = bool(argv_rows) and ("--model" in argv_rows[0]) and ("--pack" not in argv_rows[0])
     for table in tables:
         for row in table[4]:
             c = table_cells(row)
             if len(c) == 3 and c[0] == "3a":
                 nflag = len(set(re.findall(r"--[a-z][a-z0-9-]*", c[2])))
-                if nflag < 15:
-                    fails.append("3a args 明细只有 %d 个 --flag（要 >=15）" % nflag)
+                need = 8 if ds_engine else 15
+                if nflag < need:
+                    fails.append("3a args 明细只有 %d 个 --flag（要 >=%d）" % (nflag, need))
+                if ds_engine and ("--model" not in c[2] or "--engram" not in c[2]):
+                    fails.append("3a DS 引擎明细要含 --model 与 --engram")
             if len(c) == 3 and c[0] == "3b":
-                nenv = len(set(re.findall(r"(?:STRATA_|HSA_|LLAMA_CPP_|ROCM_)[A-Z0-9_]+", c[2])))
-                if nenv < 8:
-                    fails.append("3b env 明细只有 %d 个变量名（要 >=8）" % nenv)
+                if ds_engine:
+                    if "env" not in c[2]:
+                        fails.append("3b DS 引擎明细要写明 env 项数")
+                else:
+                    nenv = len(set(re.findall(r"(?:STRATA_|HSA_|LLAMA_CPP_|ROCM_)[A-Z0-9_]+", c[2])))
+                    if nenv < 8:
+                        fails.append("3b env 明细只有 %d 个变量名（要 >=8）" % nenv)
             if len(c) == 3 and c[0] == "6b":
-                if not re.search(r"DFlash2|MTP", c[2]):
-                    fails.append("6b 投机解码没写实际 drafter（DFlash2/MTP）")
-                if not re.search(r"接受率|accepted", c[2]):
-                    fails.append("6b 投机解码没写接受率（含样本量与口径）")
+                if ds_engine:
+                    if not re.search(r"DSpark", c[2]):
+                        fails.append("6b 投机解码没写实际 drafter（DSpark）")
+                    if not re.search(r"接受率|accepted|drafts", c[2]):
+                        fails.append("6b 投机解码没写接受率（含 drafts 样本量与口径）")
+                else:
+                    if not re.search(r"DFlash2|MTP", c[2]):
+                        fails.append("6b 投机解码没写实际 drafter（DFlash2/MTP）")
+                    if not re.search(r"接受率|accepted", c[2]):
+                        fails.append("6b 投机解码没写接受率（含样本量与口径）")
             if len(c) == 3 and c[0] == "6c":
-                if not re.search(r"PLE", c[2]):
-                    fails.append("6c Engram/PLE 没写 PLE 状态")
-                if not re.search(r"Q8_0|IQ4_NL|Q5_1|BF16", c[2]):
-                    fails.append("6c Engram/PLE 没写量化格式")
-                if not re.search(r"表|table|rows|行数", c[2]):
-                    fails.append("6c Engram/PLE 没写行数")
+                if ds_engine:
+                    if not re.search(r"Engram", c[2]):
+                        fails.append("6c Engram 没写 Engram 状态")
+                    if not re.search(r"Q8_0|IQ4_NL|Q5_1|BF16", c[2]):
+                        fails.append("6c Engram 没写量化格式")
+                    if not re.search(r"表|table|rows|行数", c[2]):
+                        fails.append("6c Engram 没写表信息")
+                else:
+                    if not re.search(r"PLE", c[2]):
+                        fails.append("6c Engram/PLE 没写 PLE 状态")
+                    if not re.search(r"Q8_0|IQ4_NL|Q5_1|BF16", c[2]):
+                        fails.append("6c Engram/PLE 没写量化格式")
+                    if not re.search(r"表|table|rows|行数", c[2]):
+                        fails.append("6c Engram/PLE 没写行数")
 
     # numbering must be unique (bold headers only), and the H1 must name the round
     if re.search(r"^##\s*[一二三四]、", text, re.M):
