@@ -3779,12 +3779,11 @@ struct Model::Impl {
             std::vector<std::string> paths;
             paths.reserve(pk.files.size());
             for (size_t i = 0; i < pk.files.size(); ++i) paths.push_back(pk.file_path(i));
-            // Windows: the Engram tables' files that hold nothing else are unmapped and read unbuffered - an SSD's
-            // queue kept by the reader threads instead of the page cache's (whose reads of one file from many threads
-            // went ~255K rows a second here); unbuffered reads of a mapped file take a slow path, so only unmapped
-            // ones (off by default: -8% on a 4K prompt here; DS4_EG_DIRECT=1 turns it on)
+            // The Engram tables' files that hold nothing else are unmapped and read unbuffered - an SSD's queue kept
+            // by the reader threads instead of the page cache's (whose reads of one file from many threads went ~255K
+            // rows a second here); unbuffered reads of a mapped file take a slow path on Windows, so only unmapped ones
+            // (off by default: -8% on a 4K prompt on Windows; DS4_EG_DIRECT=1 turns it on; W1472: POSIX uses O_DIRECT)
             std::vector<char> eg_direct(pk.files.size(), 0);
-#if defined(_WIN32)
             if (pk.gguf && std::getenv("DS4_EG_DIRECT") != nullptr && std::atoi(std::getenv("DS4_EG_DIRECT")) != 0) {
                 std::vector<char> eg_file(pk.files.size(), 0), other(pk.files.size(), 0);
                 for (const auto& kt : pk.t)
@@ -3801,7 +3800,6 @@ struct Model::Impl {
                                                     pk.files[i].c_str());
                     }
             }
-#endif
             eg_io.start(paths, nth, eg_direct);
             for (int li = 0; li < pk.eg_layers; ++li) eg_win.emplace_back(new EgBatch());
             if (o.verbose)

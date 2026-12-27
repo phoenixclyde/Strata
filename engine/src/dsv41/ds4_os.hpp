@@ -216,8 +216,7 @@ inline fd_t open_unbuffered(const std::string& path) {
                            nullptr);
     return h == INVALID_HANDLE_VALUE ? kBadFd : (fd_t) h;
 #else
-    (void) path;
-    return kBadFd;
+    return open_direct(path);   // W1472: O_DIRECT on Linux too (DS4_EG_DIRECT=1), the disk straight into the aligned row buffer
 #endif
 }
 /// File opened for overlapped random buffered reads (Windows: FILE_FLAG_OVERLAPPED | FILE_FLAG_RANDOM_ACCESS so
@@ -268,8 +267,7 @@ inline bool pread_unbuffered(fd_t f, void* buf, uint64_t n, uint64_t off) {
     }
     return got_total >= want;
 #else
-    (void) f, (void) buf, (void) n, (void) off;
-    return false;
+    return pread_direct(f, buf, n, off);   // W1472: POSIX O_DIRECT read (buf kDirectAlign-aligned, direct_span bytes)
 #endif
 }
 /// The same file opened for reads from many threads at once (Windows runs the reads of a synchronous handle one at a
