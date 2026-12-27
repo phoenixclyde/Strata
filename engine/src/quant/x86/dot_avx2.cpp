@@ -5,6 +5,7 @@
 //
 //     dot_{q8_0_q8_0, mxfp4_q8_0, q4_K_q8_K, q5_K_q8_K, q6_K_q8_K, iq1_s_q8_K, iq1_m_q8_K, iq2_xxs_q8_K, iq2_xs_q8_K, iq3_xxs_q8_K, iq3_s_q8_K, iq4_xs_q8_K}_opt   one weight row x one activation row
 //     dot_{q8_0_q8_0, mxfp4_q8_0, q2_K_q8_K, q3_K_q8_K, q4_K_q8_K, q6_K_q8_K, iq1_s_q8_K, iq1_m_q8_K, iq2_xxs_q8_K, iq2_xs_q8_K, iq3_xxs_q8_K, iq3_s_q8_K, iq4_xs_q8_K}_x4_avx2   four weight rows x one activation row
+// legacy list (P1512 accept): dot_{q8_0_q8_0, q2_K_q8_K, q3_K_q8_K, q4_K_q8_K, q6_K_q8_K, iq3_xxs_q8_K, iq3_s_q8_K, iq4_xs_q8_K}_x4_avx2   four weight rows x one activation row
 //     dot_{mxfp4_q8_0, iq1_s_q8_K, iq1_m_q8_K, iq2_xxs_q8_K, iq2_xs_q8_K, iq3_s_q8_K}_mt_avx2         multi-token shared-decode row range
 //
 // All of them compute the same bits as the plain kernel of the same name.  What was measured on the plain kernels (probe_*.cpp / model_*.cpp in
