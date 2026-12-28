@@ -233,6 +233,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP OR STRATA_HIP_GFX906)
     if(TARGET CUDA::cudart)
       set(_dsv41_gpu_runtime CUDA::cudart)
       set(_dsv41_gpu_blas CUDA::cublas)
+      # W1477: ds4_model.cu calls rocblas_gemm_ex with a solution index (STRATA_ROCBLAS_TUNING); the gfx906 toolchain's
+      # CUDA::cublas alias is roc::hipblas, whose rocBLAS dependency is not exported transitively.
+      find_package(rocblas CONFIG REQUIRED)
+      list(APPEND _dsv41_gpu_blas roc::rocblas)
     else()
       add_library(strata_dsv41_gfx906_runtime INTERFACE)
       target_include_directories(strata_dsv41_gfx906_runtime BEFORE INTERFACE
