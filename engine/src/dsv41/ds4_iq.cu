@@ -840,8 +840,8 @@ __global__ void __launch_bounds__(kThreads) set_kernel(const SetArgs a) {
     constexpr int RT = RM / (kThreads / (BN / TN));
     static_assert(RT >= 1 && RT * (kThreads / (BN / TN)) == RM, "the block's rows");
     __shared__ uint32_t tab[Ty<T>::TAB > 0 ? Ty<T>::TAB : 1];
-    __shared__ float wg[32][BN + 1];
-    __shared__ float wu[GATE_UP ? 32 : 1][BN + 1];
+    __shared__ __align__(16) float wg[32][BN + 4];   // (BN + 4: 16-byte aligned rows, the thread's TN columns read as one float4)
+    __shared__ __align__(16) float wu[GATE_UP ? 32 : 1][BN + 4];
     __shared__ float xs[RM][33];
     __shared__ int src[RM];
     const int e = blockIdx.z;
@@ -887,13 +887,18 @@ __global__ void __launch_bounds__(kThreads) set_kernel(const SetArgs a) {
         __syncthreads();
 #pragma unroll 8
         for (int kk = 0; kk < 32; ++kk) {
-            float xv[RT], gw[TN], uw[TN];
+            static_assert(TN == 4, "the float4 weight read below reads TN columns");
+            float xv[RT];
 #pragma unroll
             for (int i = 0; i < RT; ++i) xv[i] = xs[ty * RT + i][kk];
-#pragma unroll
-            for (int j = 0; j < TN; ++j) {
-                gw[j] = wg[kk][tx * TN + j];
-                if (GATE_UP) uw[j] = wu[kk][tx * TN + j];
+            const float4 g4 = *reinterpret_cast<const float4*>(&wg[kk][tx * TN]);
+            const float gw[4] = {g4.x, g4.y, g4.z, g4.w};
+            float uw[4];
+            if constexpr (GATE_UP) {
+                const float4 u4 = *reinterpret_cast<const float4*>(&wu[kk][tx * TN]);
+                uw[0] = u4.x; uw[1] = u4.y; uw[2] = u4.z; uw[3] = u4.w;
+            } else {
+                uw[0] = uw[1] = uw[2] = uw[3] = 0.0f;
             }
 #pragma unroll
             for (int i = 0; i < RT; ++i)
