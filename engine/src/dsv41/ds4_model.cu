@@ -1514,6 +1514,7 @@ struct Model::Impl {
     static constexpr int kPickMax = 2048;   // (from here on the flow: windows' work grows with every 16 tokens)
     static constexpr double kPickRes = 0.9;  // (this share of the CPU-lane experts in RAM: windows if predicted faster)
     std::atomic<int> lm_layers{0};           // (layer-major) the layers every chunk went through
+    std::atomic<int> pp_layers{0};           // W1479: layers of the current one-chunk read done (progress lines)
     WinPlan wplan;
     int head_dev = 0;
     x3::Mat head;
@@ -13415,6 +13416,7 @@ struct Model::Impl {
                     }
                 }
                 if (!run_layer(L0, mi, p0, T, wp, S, err, run, k, il)) return false;
+                if (di == head_dev && k == 0) pp_layers.store(il + 1, std::memory_order_release);   // W1479: a one-chunk read's progress
                 if (dump_l != nullptr && mi == 0) dump_layer(d, c.h, il, p0, T);
                 const bool last = il + 1 == g.nl || L[(size_t) il + 1].grp != L0.grp;
                 if (last && mi == 0 && il + 1 < g.nl) {   // the hand-off, once the next group took the chunk before last
@@ -14227,6 +14229,7 @@ struct Model::Impl {
             }
             chunk_rec.reset(new std::atomic<int>[chunk_done.size()]);
             for (size_t i = 0; i < chunk_done.size(); ++i) chunk_rec[i].store(0);
+            pp_layers.store(0, std::memory_order_release);   // W1479
         }
         prof_chunk = prof_on && !prof_sync_on;   // (DS4_PROF_SYNC: the decode profile only; the prompt events hang the driver)
         const bool lm = lm_begin(run);
@@ -14254,6 +14257,7 @@ struct Model::Impl {
                 if (!run_dev_chunks((int) di, run, e)) errs[di] = e.empty() ? "a device's thread failed" : e;
             });
         size_t reported = 0;
+        int pp_last_layers = 0;   // W1479: last layer-share reported for a one-chunk read
         for (;;) {
             bool all = true;
             for (auto& w : workers) all = all && w->idle();
@@ -14278,6 +14282,13 @@ struct Model::Impl {
                     ++reported;
                 if (reported > 0 && reported < run.T.size())
                     progress(run.p0[reported - 1] + run.T[reported - 1] - run.p0[0]);
+                else if (reported == 0 && run.T.size() == 1) {   // W1479: a prompt in one chunk reports its layers
+                    const int nd = pp_layers.load(std::memory_order_acquire);
+                    if (nd > pp_last_layers && nd < g.nl) {
+                        pp_last_layers = nd;
+                        progress((int64_t) ((long long) n * nd / g.nl));
+                    }
+                }
             }
             if (all) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(50));

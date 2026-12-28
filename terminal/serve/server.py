@@ -5633,7 +5633,10 @@ class Service:
         # since the server started (the Monitor's totals, issue #35)
         self.totals = {"since": time.time(), "requests": 0, "prompt_tokens": 0, "reused": 0, "output_tokens": 0,
                        "prompt_ms": 0.0, "wrapup_ms": 0.0, "decode_ms": 0.0,
-                       "drafts_offered": 0, "drafts_accepted": 0}   # #457: the MTP drafts, summed where reported
+                       "drafts_offered": 0, "drafts_accepted": 0,   # #457: the MTP drafts, summed where reported
+                       # W1479: the same prefill sums over prompts that read 96+ new tokens (the chunked prompt
+                       # path; shorter prompts read in windows and pay a fixed cost that is not a prefill rate)
+                       "prompt_read_long": 0, "prompt_ms_long": 0.0}
         self.last_timings = None                         # the last finished request's, llama.cpp's names (/v1/status)
         # /metrics/prometheus' two throughput gauges need the totals as they stood at the last scrape, because
         # llama.cpp averages them over the window between two scrapes (#2341).
@@ -8630,6 +8633,10 @@ class Service:
                                 t["reused"] += last.get("reused") or 0
                                 t["output_tokens"] += n
                                 t["prompt_ms"] += last.get("prompt_ms") or 0.0
+                                read_new = max(0, seen - (last.get("reused") or 0))
+                                if read_new >= 96:                      # W1479: the chunked prompt path
+                                    t["prompt_read_long"] = t.get("prompt_read_long", 0) + read_new
+                                    t["prompt_ms_long"] = t.get("prompt_ms_long", 0.0) + (last.get("prompt_ms") or 0.0)
                                 t["wrapup_ms"] += last.get("wrapup_ms") or 0.0
                                 t["decode_ms"] += last.get("decode_ms") or 0.0
                                 t["drafts_offered"] += last.get("drafts_offered") or 0

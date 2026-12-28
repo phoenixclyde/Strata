@@ -1016,8 +1016,15 @@ function renderMonitor(live, hw, st, eng, h, last, requests, totals, kept) {
     const read = totals.prompt_tokens - (totals.reused || 0);
     avg.push(["Decode avg", totals.decode_ms > 0 && totals.output_tokens > Math.max(1, totals.requests || 0) ? `${fmt(totals.output_tokens / (totals.decode_ms / 1000), 1)} t/s` : "–",
               "Average answer speed since the server started: answer tokens divided by the time spent writing them. Waiting in the queue and reading the prompt are not counted."]);
-    avg.push(["Prefill avg", totals.prompt_ms > 0 && read > 0 ? `${fmt(read / (totals.prompt_ms / 1000))} t/s` : "–",
-              "Average prompt speed since the server started, counting only the tokens that were really read. What came from the cache is left out."]);
+    // W1479: dsv41 reads prompts under 96 new tokens in windows of 16, a path with a fixed cost of its own; counting
+    // those in the since-start average makes a server with a few short requests read far slower than it is. Use the
+    // long-prompt sums when the server reports them (prompt_read_long/prompt_ms_long), else the old formula.
+    const longRate = eng.engine_kind === "ds4" && totals.prompt_ms_long > 0 && totals.prompt_read_long > 0
+      ? totals.prompt_read_long / (totals.prompt_ms_long / 1000) : null;
+    avg.push(["Prefill avg", longRate != null ? `${fmt(longRate)} t/s` : (totals.prompt_ms > 0 && read > 0 ? `${fmt(read / (totals.prompt_ms / 1000))} t/s` : "–"),
+              longRate != null
+                ? "Average prompt speed since the server started over prompts that read 96 or more new tokens (the chunked prompt path). Shorter prompts and cached tokens are left out."
+                : "Average prompt speed since the server started, counting only the tokens that were really read. What came from the cache is left out."]);
     avg.push(["Per request", `${fmt(totals.prompt_tokens / totals.requests)} in · ${fmt(totals.output_tokens / totals.requests, 1)} out`,
               "The average prompt and answer length of one request."]);
     avg.push(["Prompt reused", totals.prompt_tokens ? `${fmt((100 * totals.reused) / totals.prompt_tokens)}%` : "–",
