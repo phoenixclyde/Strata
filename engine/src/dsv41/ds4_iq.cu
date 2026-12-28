@@ -924,6 +924,142 @@ __global__ void __launch_bounds__(kThreads) set_kernel(const SetArgs a) {
     }
 }
 
+// ---------------------------------------------------------------- gfx906 prompt tiles: 512 threads, pipelined
+// The scalar HIP prompt tiles for experts of more than kLightRows rows (set_kernel's 64-row tiles): 512 threads a block
+// (eight wavefronts: twice the waves of the 256-thread tile); the next stage's activation values are prefetched into
+// registers during the FMA loop and the shared activation tile is read as float4; the gate+up pass takes two 32-value
+// sub-blocks a stage (KSTEP 2: half the barriers, the weight loads' latency amortised), the down pass one.  Every output's
+// FMA sequence runs in the same order as set_kernel's, so the bits are the same.
+#if defined(STRATA_BUILD_HIP) && !defined(STRATA_BUILD_WAVE32)
+constexpr int kSetPFThreads = 512;
+template <int T, bool GATE_UP, int KSTEP>
+__global__ void __launch_bounds__(kSetPFThreads) set_kernel_pf(const SetArgs a) {
+    constexpr int TN = 4, RM = BM, TYG = kSetPFThreads / (BN / TN), RT = RM / TYG;
+    constexpr int KV = 32 * KSTEP, XS = KV + 4, NX = (RM * KV) / kSetPFThreads;
+    static_assert(RT >= 1 && RT * TYG == RM && NX * kSetPFThreads == RM * KV, "the 64-row tile's tiling");
+    __shared__ uint32_t tab[Ty<T>::TAB > 0 ? Ty<T>::TAB : 1];
+    __shared__ __align__(16) float wg[KV][BN + 4];
+    __shared__ __align__(16) float wu[GATE_UP ? KV : 1][BN + 4];
+    __shared__ __align__(16) float xs[RM][XS];
+    __shared__ int src[RM];
+    const int e = blockIdx.z;
+    const int lo = a.bounds[e] - a.row0, hi = a.bounds[e + 1] - a.row0;
+    const int r0 = lo + blockIdx.x * RM;
+    if (r0 >= hi || hi - lo <= a.skip_le) return;   // (uniform)
+    if (a.skip_ge > 0 && hi - lo >= a.skip_ge) return;
+    load_tab<T>(tab);
+    const int nr = min(RM, hi - r0);
+    const int c0 = blockIdx.y * BN;
+    const uint8_t* blob = a.wbase + (size_t) e * a.stride;
+    const int K = GATE_UP ? a.n_embd : a.n_ff;
+    const size_t rb = row_bytes_t<T>(K);
+    const int tid = (int) threadIdx.x;
+    if (tid < RM) src[tid] = tid < nr ? (GATE_UP ? a.idx[r0 + tid] : r0 + tid) : -1;
+    __syncthreads();
+    const int ty = tid / (BN / TN), tx = tid % (BN / TN);
+    float ag[RT][TN], au[RT][TN];
+#pragma unroll
+    for (int i = 0; i < RT; ++i)
+#pragma unroll
+        for (int j = 0; j < TN; ++j) ag[i][j] = au[i][j] = 0.0f;
+    constexpr int PERMAT = BN * (KV / 8);
+    constexpr int NUNITS = (GATE_UP ? 2 : 1) * PERMAT;
+    const int nkb = K / 32;
+    int xr[NX], xc[NX];
+#pragma unroll
+    for (int t = 0; t < NX; ++t) {
+        const int i = tid + t * kSetPFThreads;
+        xr[t] = i / KV;
+        xc[t] = i % KV;
+    }
+    float vals[NX];
+    auto prefetch = [&](int kb) {
+#pragma unroll
+        for (int t = 0; t < NX; ++t) {
+            const int sr = src[xr[t]];
+            float v = 0.0f;
+            if (sr >= 0) {
+                const size_t at = (size_t) sr * a.ldx + (size_t) kb * 32 + xc[t];
+                v = GATE_UP ? a.xf[at] : __half2float(__ushort_as_half(a.xh[at]));
+            }
+            vals[t] = v;
+        }
+    };
+    auto store_xs = [&]() {
+#pragma unroll
+        for (int t = 0; t < NX; ++t) xs[xr[t]][xc[t]] = vals[t];
+    };
+    auto decode_store = [&](int kb0) {
+#pragma unroll
+        for (int u = tid; u < NUNITS; u += kSetPFThreads) {
+            const int mat = GATE_UP ? (u / PERMAT) : 0;
+            const int rest = GATE_UP ? (u % PERMAT) : u;
+            const int col = rest & 63;
+            const int piece = rest >> 6;   // 0 .. 4 * KSTEP - 1: 8 values of sub-block piece >> 2, piece 0..3
+            const int ib = piece >> 2, p = piece & 3;
+            float w8[8];
+            deq8<T>(blob + a.tr[GATE_UP ? mat : 2] + (size_t) (c0 + col) * rb, kb0 + ib, p, tab, w8);
+            if (!GATE_UP || mat == 0) {
+#pragma unroll
+                for (int j = 0; j < 8; ++j) wg[ib * 32 + p * 8 + j][col] = w8[j];
+            } else if constexpr (GATE_UP) {
+#pragma unroll
+                for (int j = 0; j < 8; ++j) wu[ib * 32 + p * 8 + j][col] = w8[j];
+            }
+        }
+    };
+    prefetch(0);
+    for (int kb0 = 0; kb0 < nkb; kb0 += KSTEP) {
+        decode_store(kb0);
+        store_xs();
+        __syncthreads();
+        if (kb0 + KSTEP < nkb) prefetch(kb0 + KSTEP);
+#pragma unroll
+        for (int kg = 0; kg < KV / 4; ++kg) {
+            float xv4[RT][4];
+#pragma unroll
+            for (int i = 0; i < RT; ++i) {
+                const float4 v = *reinterpret_cast<const float4*>(&xs[ty * RT + i][kg * 4]);
+                xv4[i][0] = v.x; xv4[i][1] = v.y; xv4[i][2] = v.z; xv4[i][3] = v.w;
+            }
+#pragma unroll
+            for (int q = 0; q < 4; ++q) {
+                const int kk = kg * 4 + q;
+                const float4 g4 = *reinterpret_cast<const float4*>(&wg[kk][tx * TN]);
+                const float gw[4] = {g4.x, g4.y, g4.z, g4.w};
+                float uw[4];
+                if constexpr (GATE_UP) {
+                    const float4 u4 = *reinterpret_cast<const float4*>(&wu[kk][tx * TN]);
+                    uw[0] = u4.x; uw[1] = u4.y; uw[2] = u4.z; uw[3] = u4.w;
+                } else {
+                    uw[0] = uw[1] = uw[2] = uw[3] = 0.0f;
+                }
+#pragma unroll
+                for (int i = 0; i < RT; ++i)
+#pragma unroll
+                    for (int j = 0; j < TN; ++j) {
+                        ag[i][j] = fmaf(xv4[i][q], gw[j], ag[i][j]);
+                        if constexpr (GATE_UP) au[i][j] = fmaf(xv4[i][q], uw[j], au[i][j]);
+                    }
+            }
+        }
+        __syncthreads();
+    }
+#pragma unroll
+    for (int i = 0; i < RT; ++i) {
+        const int r = ty * RT + i;
+        if (r >= nr) continue;
+        const size_t lr = (size_t) (r0 + r);
+#pragma unroll
+        for (int j = 0; j < TN; ++j) {
+            const int c = c0 + tx * TN + j;
+            if constexpr (GATE_UP) a.h[lr * a.ldo + c] = __half_as_ushort(__float2half_rn(swiglu(ag[i][j], au[i][j], a.limit)));
+            else a.y[lr * a.ldo + c] = ag[i][j];
+        }
+    }
+}
+#endif
+
 #if !defined(STRATA_BUILD_HIP)
 // the same on the tensor cores (sm_70+): 8 warps each 16 rows x 32 outputs, the tiles F16 in shared memory
 constexpr int kLdT = 40;
@@ -1523,6 +1659,13 @@ void launch_set(const SetArgs& a, dim3 grid, cudaStream_t s) {
 #if !defined(STRATA_BUILD_HIP)
     if (tc_ok()) {
         strata_ds4_launch(set_tc_kernel<T, GU>, grid, kThreads, 0, s, a);
+        return;
+    }
+#endif
+#if defined(STRATA_BUILD_HIP) && !defined(STRATA_BUILD_WAVE32)
+    if (a.max_rows > 16) {   // (the 512-thread pipelined 64-row tile; KSTEP 2 gate+up, 1 down)
+        if constexpr (GU) strata_ds4_launch(set_kernel_pf<T, true, 2>, grid, kSetPFThreads, 0, s, a);
+        else strata_ds4_launch(set_kernel_pf<T, false, 1>, grid, kSetPFThreads, 0, s, a);
         return;
     }
 #endif
