@@ -45,6 +45,11 @@
 #include "wmma_gemm.h"   // strata_pf_gemm_f16_ld: the RDNA3 WMMA dense GEMM (gemm() prefers it over hipBLAS on gfx11; -Isrc/prefill)
 #endif
 
+#if defined(STRATA_BUILD_HIP) && !defined(STRATA_METAL)
+#define ROCBLAS_BETA_FEATURES_API
+#include <rocblas/rocblas.h>
+#include "ds4_rocblas_tuning.hpp"
+#endif
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
 
@@ -832,6 +837,68 @@ __global__ void pred_proj_k(const float* x, int D, float* out) {
     out[(size_t) t * 256 + j] = a * rsqrtf((float) D);
 }
 
+#if defined(STRATA_BUILD_HIP) && !defined(STRATA_METAL)
+// rocBLAS solution table of dsv41's prompt-path dense GEMMs (STRATA_ROCBLAS_TUNING: a file of f32o rows for this GPU
+// and rocBLAS build; ds4_rocblas_tuning.hpp).  gemm_f16_ex() otherwise takes rocBLAS's default pick, which on gfx906
+// is up to 1.5x slower than a solution the library already holds for some slab shapes (W1477 tune_dsv41).
+struct Ds4RocBlasTune {
+    rocblas_handle handle = nullptr;
+    strata::ds4::rocblas_tuning::Table table;
+    struct Pick { bool tuned = false; int solution = 0; int refusals = 0; };
+    std::map<std::array<int, 4>, Pick> cache;   // (N, rows, K, ldy)
+    std::mutex m;
+    unsigned long long tuned_launches = 0, fallbacks = 0;
+    ~Ds4RocBlasTune() {
+        if (std::getenv("DS4_ROCBLAS_VERBOSE")) {
+            std::fprintf(stderr, "ds4: rocBLAS tuning summary tuned_launches=%llu fallbacks=%llu\n", tuned_launches,
+                         fallbacks);
+        }
+        if (handle) rocblas_destroy_handle(handle);
+    }
+};
+inline Ds4RocBlasTune& ds4_rocblas_tune() {
+    static Ds4RocBlasTune s;
+    static const bool once = [] {
+        const char* path = std::getenv("STRATA_ROCBLAS_TUNING");
+        if (!path || !*path) return true;
+        rocblas_handle h = nullptr;
+        if (rocblas_create_handle(&h) != rocblas_status_success) {
+            std::fprintf(stderr, "ds4: rocBLAS tuning: handle creation failed; the default kernels run\n");
+            return true;
+        }
+        char version[128] = {0};
+        if (rocblas_get_version_string(version, sizeof version) != rocblas_status_success) {
+            std::fprintf(stderr, "ds4: rocBLAS tuning: version query failed; the default kernels run\n");
+            rocblas_destroy_handle(h);
+            return true;
+        }
+        int dev = 0;
+        cudaDeviceProp prop{};
+        if (cudaGetDevice(&dev) != cudaSuccess || cudaGetDeviceProperties(&prop, dev) != cudaSuccess) {
+            std::fprintf(stderr, "ds4: rocBLAS tuning: device query failed; the default kernels run\n");
+            rocblas_destroy_handle(h);
+            return true;
+        }
+        std::string arch(prop.gcnArchName);
+        if (const auto suffix = arch.find(':'); suffix != std::string::npos) arch.resize(suffix);
+        std::string error;
+        if (!s.table.load(path, arch, version, error)) {
+            std::fprintf(stderr, "ds4: rocBLAS tuning: %s (%s); the default kernels run\n", error.c_str(), path);
+            rocblas_destroy_handle(h);
+            return true;
+        }
+        s.handle = h;
+        size_t tuned_rows = 0;
+        for (const auto& row : s.table.rows()) tuned_rows += row.tuned ? 1 : 0;
+        std::fprintf(stderr, "ds4: rocBLAS tuning enabled (%zu rows, %zu with a solution, %s, rocBLAS %s)\n",
+                     s.table.rows().size(), tuned_rows, arch.c_str(), version);
+        return true;
+    }();
+    (void) once;
+    return s;
+}
+#endif
+
 struct Chunk {
     int C = 0, A = 0, AI = 0;
     int HQ = 0, OG = 0, FF = 0;              // (lay_chunk: this device's heads' width, wo_a groups, FFN share)
@@ -866,6 +933,7 @@ struct Chunk {
     size_t stage_stride = 0;
     std::unique_ptr<Pool> readers;
     cublasHandle_t blas = nullptr;
+    cudaStream_t st = nullptr;   // the device's main stream (the rocBLAS tuning state's handle runs on it)
     // the busy experts' path (run_set, DS4_FAT_ROWS): one expert's weights as FP16 (gate and up, then down), the rows
     // gathered for its GEMM, the GEMM's gate | up output - fat_r rows a piece; allocated at the first use
     uint16_t *fat_w = nullptr, *fat_x = nullptr;
@@ -4545,6 +4613,7 @@ struct Model::Impl {
                 err = "cuBLAS on CUDA" + std::to_string(d.id);
                 return false;
             }
+            c.st = d.st;
             // (the hand-offs between groups: none where one group holds every layer - a chunk's h alone is 80 KB a row)
             const bool hands = d.mi == 0 && groups.size() > 1;
             for (int sl = 0; sl < 2; ++sl) {
@@ -4566,6 +4635,61 @@ struct Model::Impl {
     bool gemm_f16_ex(Chunk& c, int n, int rows, int k, float alpha, const uint16_t* w16, int ldw,
                      const uint16_t* x16, int ldx, float beta, float* y, int ldy, std::string& err) {
         if (n <= 0 || rows <= 0 || k <= 0) return true;
+#if defined(STRATA_BUILD_HIP) && !defined(STRATA_METAL)
+        {
+            Ds4RocBlasTune& ts = ds4_rocblas_tune();
+            if (ts.handle != nullptr) {
+                const std::array<int, 4> key{n, rows, k, ldy};
+                bool call_tuned = false;
+                int solution = 0;
+                {
+                    std::lock_guard<std::mutex> lk(ts.m);
+                    auto it = ts.cache.find(key);
+                    if (it == ts.cache.end()) {
+                        Ds4RocBlasTune::Pick pick;
+                        if (const auto* row = ts.table.closest(n, k, ldy, rows); row != nullptr && row->tuned) {
+                            pick.tuned = true;
+                            pick.solution = row->solution;
+                        }
+                        if (std::getenv("DS4_ROCBLAS_VERBOSE") && pick.tuned)
+                            std::fprintf(stderr, "ds4: rocBLAS solution %d for N=%d T=%d K=%d ldy=%d\n", pick.solution, n,
+                                         rows, k, ldy);
+                        it = ts.cache.emplace(key, pick).first;
+                    }
+                    call_tuned = it->second.tuned;
+                    solution = it->second.solution;
+                }
+                if (call_tuned) {
+                    rocblas_set_stream(ts.handle, (hipStream_t) c.st);
+                    const rocblas_status st = rocblas_gemm_ex(
+                        ts.handle, rocblas_operation_transpose, rocblas_operation_none, n, rows, k, &alpha, w16,
+                        rocblas_datatype_f16_r, ldw, x16, rocblas_datatype_f16_r, ldx, &beta, y,
+                        rocblas_datatype_f32_r, ldy, y, rocblas_datatype_f32_r, ldy, rocblas_datatype_f32_r,
+                        rocblas_gemm_algo_solution_index, solution, 0);
+                    if (st == rocblas_status_success) {
+                        std::lock_guard<std::mutex> lk(ts.m);
+                        ++ts.tuned_launches;
+                        return true;
+                    }
+                    std::lock_guard<std::mutex> lk(ts.m);
+                    ++ts.fallbacks;
+                    auto it = ts.cache.find(key);
+                    if (it != ts.cache.end() && ++it->second.refusals >= 3) {
+                        std::fprintf(stderr,
+                                     "ds4: rocBLAS solution %d refused (status %d) for N=%d T=%d K=%d ldy=%d three times; "
+                                     "the default kernel runs for this shape\n",
+                                     solution, (int) st, n, rows, k, ldy);
+                        it->second.tuned = false;
+                    } else if (std::getenv("DS4_ROCBLAS_VERBOSE")) {
+                        std::fprintf(stderr,
+                                     "ds4: rocBLAS solution %d refused (status %d) for N=%d T=%d K=%d ldy=%d; the default "
+                                     "kernel this time\n",
+                                     solution, (int) st, n, rows, k, ldy);
+                    }
+                }
+            }
+        }
+#endif
 #if !defined(STRATA_BUILD_HIP) && !defined(STRATA_METAL)
         if (gg::iq::use_fp32_dense_gemm()) {
             cudaStream_t st = nullptr;
