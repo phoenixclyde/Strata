@@ -60,12 +60,12 @@ tree_manifest_sha256 = "1a95b40a28338c215cc8cf89709878e277de0074cb914325c429467b
 note = "W1455: demoted from build_pin to build_pin_previous in the b13524 -> b13721 adoption; was build_pin from W1430 to W1455 (engine 0.1.96 3108b6ea; 5291 files, manifest sha256 verified from bytes in W1430; assembled from verified b13518 tree + commits b13519..b13524)."
 [[pin]]
 role = "upstream_latest_tag"
-sha = "9835ebd03ce75497e8c6ab04397d1ef4a5c47ebe"
-alias = "b13721"
-where = "tracking (2026-12-26 21:20 +0800). git ls-remote --tags https://github.com/ggml-org/llama.cpp numeric b-tags newest is b13721 = 9835ebd03ce75497e8c6ab04397d1ef4a5c47ebe (tree bc19588c583bfd6877cae3247f72ff50c7bfe093; commit `sycl: enable XMX ESIMD kernels on Panther Lake and Wildcat Lake (#35073)`, 2026-12-26T09:03:03Z). Adopted as build_pin (see the build_pin block)."
+sha = "fb64e154a6a6a0615c3520a5c24559a80794fd2d"
+alias = "b13759"
+where = "tracking (2026-12-29 00:42 +0800). git ls-remote --tags https://github.com/ggml-org/llama.cpp (numeric b-tags sorted) newest is b13759 = fb64e154a6a6a0615c3520a5c24559a80794fd2d (tree 006280ebcf6e00035eb6a1e3023755c3dcfaea10, 5369 blobs; commit `app: run llama serve without a model as the service (#35585)`, 2026-12-28T15:39:10Z). Not adopted as build_pin yet: build_pin stays b13721 until the W1455 recipe (main-engine rebuild + numeric gate + image rebuild) runs; the dsv41 engine is cleanroom and links no ggml."
 status = "TRACKED"
 k10_production = false
-note = "W1455 (2026-12-26): refreshed b13524 -> b13721 (9835ebd0, tree bc19588c); exact tree /home/albus/w1455/ggml13721, manifest sha256 bc57c719...; adopted as build_pin. | W1430 (2026-12-20): refreshed b13518 -> b13524 (f863e431, tree eabd45d9); b13518..b13524 = 5 commits / 58 blob changes; exact tree /home/albus/w1430/ggml13524, manifest sha256 1a95b40a...; adopted as build_pin. | W1428d: refreshed b13516 -> b13518 (67c5ad3d, tree 1402a042). | W1428: refreshed b13468 -> b13516 (8f3abefc, tree a0ba9dc)."
+note = "W1480 (2026-12-29): refreshed b13721 -> b13759 (fb64e154, tree 006280eb); exact tree /home/albus/w1480/ggml13759 (depth-1 tag), manifest 5369 blobs sha256 c58183d41aebd03a501ea756c765f937e588baa3fbf9a362909b32e4accd4ab4; b13721..b13759 = 38 commits, no deepseek41 change; pending adoption P1793. | W1455 (2026-12-26): refreshed b13524 -> b13721 (9835ebd0, tree bc19588c); exact tree /home/albus/w1455/ggml13721, manifest sha256 bc57c719...; adopted as build_pin. | W1430 (2026-12-20): b13518 -> b13524 (f863e431, tree eabd45d9); b13518..b13524 = 5 commits / 58 blob changes; exact tree /home/albus/w1430/ggml13524, manifest sha256 1a95b40a...; adopted as build_pin. | W1428d: refreshed b13516 -> b13518 (67c5ad3d, tree 1402a042). | W1428: refreshed b13468 -> b13516 (8f3abefc, tree a0ba9dc)."
 # PIN lineage (kept so the ledger's historical predicates on this file stay anchored; W1428e):
 #   adopted build_pin order: b13032 -> b13085 -> b13467 (W1425) -> b13516 (W1428b) -> b13518 (W1428d);
 #   upstream_latest_tag observations recorded earlier in this file include b13235 and b13432 (W1415).
