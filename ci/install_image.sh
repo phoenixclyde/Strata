@@ -204,7 +204,9 @@ echo "     new container id = ${NEW_ID:0:12}"
 say "6/7 HostConfig equality (old $NAME vs new)"
 python3 - "$SNAP/old_container.json" "$NAME" <<'PY' || { rollback; fail "HostConfig drift -- see above"; }
 import json, subprocess, sys
-old = json.load(open(sys.argv[1])); new_name = sys.argv[2]
+old = json.load(open(sys.argv[1]))
+if isinstance(old, list): old = old[0]   # W1479: docker inspect returns a list
+new_name = sys.argv[2]
 new = json.loads(subprocess.run(["docker", "inspect", new_name], capture_output=True, text=True).stdout)[0]
 keys = [("HostConfig", "Binds"), ("HostConfig", "Devices"), ("HostConfig", "PortBindings"),
         ("HostConfig", "ShmSize"), ("HostConfig", "Ulimits"), ("HostConfig", "NetworkMode"),
@@ -213,6 +215,8 @@ keys = [("HostConfig", "Binds"), ("HostConfig", "Devices"), ("HostConfig", "Port
 bad = 0
 for sec, k in keys:
     a, b = old[sec].get(k), new[sec].get(k)
+    if isinstance(a, list) and isinstance(b, list) and k in ("Binds", "Env", "Devices", "Ulimits"):
+        a, b = sorted(map(repr, a)), sorted(map(repr, b))   # W1479: these are sets; docker returns them in any order
     if a != b:
         bad += 1
         print("     DRIFT %s.%s:\n       old=%r\n       new=%r" % (sec, k, a, b))
