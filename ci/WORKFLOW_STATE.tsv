@@ -23,3 +23,4 @@ upstream-watch.yml	opt_in	active	cron + workflow_dispatch: reports upstream move
 intake.yml	opt_in	disabled_manually	W1412 decision (P1576): upstream intake bot labels/comments/closes issues with a write token; a downstream fork needs no outbound-writing bot -- keep disabled	W1412
 reopen.yml	opt_in	disabled_manually	W1412 decision (P1576): issue_comment bot writes to issues/PRs; upstream PR helper guarding no gate on this fork -- keep disabled	W1412
 docker-images.yml	opt_in	disabled_manually	W1412 decision (P1576): manual image publish pushes to upstream ghcr.io/niko1221 namespace; cannot serve this fork, fires on nothing -- keep disabled	W1412
+winget-release.yml	opt_in	active	upstream winget-releaser publish (release/workflow_dispatch); no push guard; skips without WINGET_TOKEN	W1483

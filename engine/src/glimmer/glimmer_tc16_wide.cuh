@@ -174,7 +174,7 @@ template <int BN>
 __device__ __forceinline__ void stage_act_raw592_k512(
     const uint8_t* xraw_tile, int pair, int tid, size_t xrow_bytes, int T_cur,
     uint8_t (&s_raw)[BN][592]) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     static_assert(BN == 16, "stage_act_raw592_k512 requires BN == 16");
     constexpr int N_IT = (BN * 36 + 255) / 256;
     const size_t poff = static_cast<size_t>(pair) * 576u;
@@ -542,7 +542,7 @@ template <int RM, int NTILES>
 __global__ void __launch_bounds__(256) k_tc16_q4k_wide_3stage_gm(
     const uint8_t* __restrict__ weights, const Q81Block* xq, float* y,
     int n_in, int n_out, int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int BM = RM * 16;
     constexpr int BN = NTILES * 8;
     const int t_base = static_cast<int>(blockIdx.y) * BN;
@@ -669,7 +669,7 @@ template <int RM, int NTILES>
 __global__ void __launch_bounds__(256) k_tc16_q4k_wide_splitk_s1_gm(
     const uint8_t* __restrict__ weights, const Q81Block* xq,
     float* part, int n_in, int n_out, int T, int num_splits) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int BM = RM * 16;
     constexpr int BN = NTILES * 8;
     const int t_base = static_cast<int>(blockIdx.z) * BN;
@@ -3746,7 +3746,7 @@ __global__ void __launch_bounds__(256, 3) k_tc16_q4k_ffn_gu_swiglu_q8_1_2s(
     const uint8_t* __restrict__ wg, const uint8_t* __restrict__ wu,
     const Q81Block* __restrict__ xq, Q81Block* __restrict__ y_q8,
     int n_in, int n_out, int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int RM = 2;
     constexpr int BM = 32;
     constexpr int BN = NTILES * 8;
@@ -3980,7 +3980,7 @@ __global__ void __launch_bounds__(256) k_tc16_q4k_multi_3stage_gm(
     const uint8_t* __restrict__ w2, float* __restrict__ y2, int n2,
     const uint8_t* __restrict__ w3, float* __restrict__ y3, int n3,
     const Q81Block* xq, int n_in, int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 800)
     constexpr int BM = RM * 16;
     constexpr int BN = NTILES * 8;
     const int t_base = static_cast<int>(blockIdx.y) * BN;

@@ -29,7 +29,7 @@ template <bool kQ8>
 __global__ void __launch_bounds__(prefill70::kWarps * 32, 1) k_prefill_attention70(
     const float* __restrict__ q, const void* __restrict__ cache_k, const void* __restrict__ cache_v, float* __restrict__ out,
     const int* __restrict__ d_pos, int T, int n_head, int n_kv, int sw_win, int kv_cap, float scale) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ == 700)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH == 700)
     using namespace nvcuda;
     using namespace prefill70;
     constexpr int kDim = 128, kSteps = kKeys * (kDim / 8) / (kWarps * 32);   // of 8 values, a thread and tile

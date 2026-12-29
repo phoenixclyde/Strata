@@ -7,7 +7,7 @@ namespace strata::kernels {
 
 // Four codes from one of the eight 32-value slices. Set the top bit before
 // subtracting the bias so no byte can borrow from its neighbour.
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 __host__ __device__
 #endif
 constexpr uint32_t i8_q3k_codes(uint32_t low, uint32_t mask, int ib) {
@@ -18,7 +18,7 @@ constexpr uint32_t i8_q3k_codes(uint32_t low, uint32_t mask, int ib) {
 
 // Both 16-value scales at once. The low nibbles repeat after four slices,
 // the top two bits after two. Return two biased bytes (subtract 32 on unpack).
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(STRATA_COMPILER_CUDA) || defined(STRATA_COMPILER_HIP)
 __host__ __device__
 #endif
 constexpr uint32_t i8_q3k_scales(uint32_t low, uint32_t high, int ib) {

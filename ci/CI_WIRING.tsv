@@ -18,3 +18,4 @@ title-area.yml	-	opt_in	read-only title check; enabled in W1352 (opt_in: guards 
 terminal-minimal-server.yml	gfx906/mi50	required	the minimal serving runtime
 terminal-portable-monitor.yml	gfx906/mi50	required	the portable monitor client
 upstream-watch.yml	-	opt_in	cron + workflow_dispatch: it reports upstream movement, it does not guard a push
+winget-release.yml	-	opt_in	upstream Windows installer winget publish (release/workflow_dispatch); guards no push; upstream file kept byte-identical

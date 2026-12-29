@@ -39,6 +39,7 @@ STUBS = {
     "cstdint": "",
     "cstring": "",
     "cstdlib": "",
+    "atomic": "",
 }
 
 

@@ -290,7 +290,7 @@ __global__ void __launch_bounds__(32) k_cond_verify_and_publish(
             (next_rem >= min_rem) &&
             (next_prod < max_out) &&
             (next_pos + kBlockSize <= pos_limit);
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 700)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH >= 700)
         cudaGraphSetConditional(repeat_handle, keep_going ? 1u : 0u);
 #else
         (void)repeat_handle;

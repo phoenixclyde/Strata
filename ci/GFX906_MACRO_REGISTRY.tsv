@@ -193,3 +193,10 @@ STRATA_W_NOCAP24	PROJECT_FEATURE	project feature switch (compile-time); not an a
 STRATA_W_NO_COMB	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
 STRATA_W_NO_OCC	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
 STRATA_W_NO_T16	PROJECT_FEATURE	project feature switch (compile-time); not an architecture selector - registered so a new switch cannot appear silently
+STRATA_METAL	OTHER_PLATFORM	Metal backend feature/build switch (not the gfx906 build)
+STRATA_MOE_PROVIDER	PROJECT_FEATURE	moe provider selection feature switch (upstream v0.2.45)
+STRATA_SELECT_LONG_BUILT	PROJECT_FEATURE	qsa long-score build flag (upstream v0.2.45)
+STRATA_PAIRED_Q8_BUILD	PROJECT_FEATURE	paired q8 build flag (upstream v0.2.45)
+STRATA_KERNELS_HAVE_FP4	PROJECT_FEATURE	FP4 kernel availability build flag (upstream v0.2.45)
+STRATA_Q8_V70_86	PROJECT_FEATURE	SM70/86 q8 variant build flag (upstream v0.2.45)
+STRATA_DF2_G4X	PROJECT_FEATURE	DF2 G4X build flag (upstream v0.2.45)

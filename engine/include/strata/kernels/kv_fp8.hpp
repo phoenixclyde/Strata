@@ -15,6 +15,9 @@
 
 #include <cstdint>
 #include <cstring>
+#if defined(STRATA_COMPILER_HIP) && !defined(__forceinline__)
+#define __forceinline__ inline __attribute__((always_inline))
+#endif
 
 #if defined(STRATA_COMPILER_CUDA) && !defined(STRATA_COMPILER_HIP)
 #include <cuda_fp16.h>

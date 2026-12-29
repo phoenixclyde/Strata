@@ -19,9 +19,12 @@ on:
       - engine/cmake/**
       - engine/src/**
       - engine/include/**
+      - engine/tests/**
       - engine/bench/micro/**
       - engine/third_party/**
       - tests/**
+      - terminal/tests/**
+      - terminal/data/**
       - terminal/serve/**
       - terminal/strata.py
       - terminal/setup.py
@@ -47,9 +50,12 @@ on:
       - engine/cmake/**
       - engine/src/**
       - engine/include/**
+      - engine/tests/**
       - engine/bench/micro/**
       - engine/third_party/**
       - tests/**
+      - terminal/tests/**
+      - terminal/data/**
       - terminal/serve/**
       - terminal/strata.py
       - terminal/setup.py
@@ -68,11 +74,8 @@ permissions:
   contents: read
 
 concurrency:
-  # W1345/P1556: a schedule run is always for the default branch, so a plain
-  # `checks-${{ github.ref }}` group would have the nightly run cancel the push run and vice
-  # versa.  The event name is part of the group so the two never see each other.
-  group: checks-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  group: checks-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
 
 jobs:
   cleanroom:
@@ -113,7 +116,7 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements*.txt
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+      - uses: actions/setup-node@49933ea5288acaeca8642d1e84afbd3f7d6820020  # v4
         if: ${{ startsWith(matrix.only, 'host') }}
         with:
           node-version: '24'
@@ -160,7 +163,7 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements*.txt
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+      - uses: actions/setup-node@49933ea5288acaeca8642d1e84afbd3f7d6820020  # v4
         if: ${{ startsWith(matrix.only, 'host') }}
         with:
           node-version: '24'
@@ -220,7 +223,7 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements*.txt
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+      - uses: actions/setup-node@49933ea5288acaeca8642d1e84afbd3f7d6820020  # v4
         if: ${{ startsWith(matrix.only, 'host') }}
         with:
           node-version: '24'

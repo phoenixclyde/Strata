@@ -45,7 +45,7 @@ __global__ void __launch_bounds__(kWarps * 32) k_split_attention70(
     float* __restrict__ part_o, float* __restrict__ part_m, float* __restrict__ part_l,
     const int* __restrict__ d_pos, int T, int n_head, int n_kv, int sw_win, int kv_cap, float scale, int splits,
     const int* __restrict__ row_depth = nullptr, const uint32_t* __restrict__ row_mask = nullptr) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ == 700)
+#if defined(STRATA_CUDA_ARCH) && (STRATA_CUDA_ARCH == 700)
     using namespace nvcuda;
     using namespace split70;
     constexpr int kD = 128, kTok = 16 / kHpk;
