@@ -1206,6 +1206,201 @@ __global__ void __launch_bounds__(kThreads) sparse_attn_packed_kernel(const floa
     }
 }
 
+
+// W1482/P1796: 16 heads a block (2 heads a warp) over the packed rows.  The 16-row BF16 stage tile is shared by
+// 16 heads instead of 8 (halves the decode, row loads and bf16->float conversions per head).  Each head's
+// arithmetic is sparse_attn_packed_kernel's operation for operation: the same 16-value per-lane sum in order,
+// the same butterfly warp_sum, the same 64-row tile softmax and the same PV row order.
+__global__ void __launch_bounds__(kThreads) sparse_attn_packed_kernel16(const float* __restrict__ q,
+                                                                        const uint16_t* __restrict__ win,
+                                                                        const uint8_t* __restrict__ ckv,
+                                                                        const int* __restrict__ sel, int sel_stride,
+                                                                        AttnRows ar, const float* __restrict__ sink,
+                                                                        int heads, float scale, float* __restrict__ out) {
+    constexpr int G = 16, d = 512;
+    const int hb = blockIdx.x * G, t = blockIdx.y;
+    int n_win, n_sel, w0;
+    if (ar.gen) {
+        const long long ta = ar.t0 + t, pa = ar.p0 + ta;
+        const long long first = max((long long) ar.win - ar.p0, ta + 1);
+        w0 = (int) first;
+        n_win = (int) (ar.win + ta - first + 1);
+        n_sel = ar.R > 0 ? (int) min((long long) ar.kcap, (pa + 1) / ar.R) : 0;
+    } else {
+        n_win = ar.nwin[t], n_sel = ar.nsel[t], w0 = ar.win0[t];
+    }
+    const uint16_t* wbase = win + (size_t) w0 * d;
+    const int* sl = sel + (size_t) t * sel_stride;
+    const size_t crow = kv_row_bytes(kKvFp4, d);
+    __shared__ __align__(16) uint16_t tile[kStage * d];
+    __shared__ float sc[G][kAttTile];
+    __shared__ const uint8_t* rows[kAttTile];
+    __shared__ float m_run_s[G], tile_scale_s[G], den_s[G];
+    const int lane = threadIdx.x & 31, wp = threadIdx.x >> 5;
+    const int gw0 = wp * 2, gw1 = wp * 2 + 1;
+    float qr0[16], qr1[16];
+#pragma unroll
+    for (int x = 0; x < 16; ++x) {
+        qr0[x] = q[((size_t) t * heads + hb + gw0) * d + lane * 16 + x];
+        qr1[x] = q[((size_t) t * heads + hb + gw1) * d + lane * 16 + x];
+    }
+    if (threadIdx.x < G) {
+        m_run_s[threadIdx.x] = -1e30f;
+        den_s[threadIdx.x] = 0.0f;
+    }
+    float o0[G], o1[G];
+#pragma unroll
+    for (int g = 0; g < G; ++g) o0[g] = o1[g] = 0.0f;
+    const int c = threadIdx.x * 2;
+    const int sr = threadIdx.x >> 4, part = threadIdx.x & 15;
+    auto stage = [&](int t0, int s0, int n) {
+        if (sr >= n) return;
+        const int j = s0 + sr;
+        uint4* dst = (uint4*) (tile + sr * d + part * 32);
+        if (t0 + j < n_win) {
+            const uint4* src = (const uint4*) (rows[j] + part * 64);
+            dst[0] = src[0];
+            dst[1] = src[1];
+            dst[2] = src[2];
+            dst[3] = src[3];
+            return;
+        }
+        unpack32(rows[j], part, dst);
+    };
+    // one row's two heads: the 16 values in order, each lane, then the same butterfly for both heads interleaved
+    auto dot2 = [&](const uint16_t* vr, float& a, float& b) {
+        const uint4 va = *(const uint4*) vr;
+        const uint4 vb = *(const uint4*) (vr + 8);
+        const uint32_t wa[4] = {va.x, va.y, va.z, va.w};
+        const uint32_t wb[4] = {vb.x, vb.y, vb.z, vb.w};
+#pragma unroll
+        for (int k = 0; k < 4; ++k) {
+            const int x = 2 * k;
+            const float lo = __uint_as_float(wa[k] << 16);
+            const float hi = __uint_as_float(wa[k] & 0xffff0000u);
+            a += qr0[x] * lo;
+            b += qr1[x] * lo;
+            a += qr0[x + 1] * hi;
+            b += qr1[x + 1] * hi;
+        }
+#pragma unroll
+        for (int k = 0; k < 4; ++k) {
+            const int x = 8 + 2 * k;
+            const float lo = __uint_as_float(wb[k] << 16);
+            const float hi = __uint_as_float(wb[k] & 0xffff0000u);
+            a += qr0[x] * lo;
+            b += qr1[x] * lo;
+            a += qr0[x + 1] * hi;
+            b += qr1[x + 1] * hi;
+        }
+    };
+    auto wsum = [](float& a, float& b) {
+#pragma unroll
+        for (int o = 16; o > 0; o >>= 1) {
+            a += __shfl_xor_sync(0xffffffffu, a, o);
+            b += __shfl_xor_sync(0xffffffffu, b, o);
+        }
+    };
+    const int total = n_win + n_sel;
+    for (int t0 = 0; t0 < total; t0 += kAttTile) {
+        const int nt = min(kAttTile, total - t0);
+        if (threadIdx.x < nt) {
+            const int j = t0 + threadIdx.x;
+            rows[threadIdx.x] = j < n_win ? (const uint8_t*) (wbase + (size_t) j * d) : ckv + (size_t) sl[j - n_win] * crow;
+        }
+        __syncthreads();
+        for (int s0 = 0; s0 < nt; s0 += kStage) {
+            const int n = min(kStage, nt - s0);
+            stage(t0, s0, n);
+            __syncthreads();
+            int r = 0;
+            for (; r + 1 < n; r += 2) {   // two rows' two heads at once (four independent chains)
+                float s00 = 0.0f, s01 = 0.0f, s10 = 0.0f, s11 = 0.0f;
+                dot2(tile + r * d + lane * 16, s00, s01);
+                dot2(tile + (r + 1) * d + lane * 16, s10, s11);
+#pragma unroll
+                for (int o = 16; o > 0; o >>= 1) {
+                    s00 += __shfl_xor_sync(0xffffffffu, s00, o);
+                    s01 += __shfl_xor_sync(0xffffffffu, s01, o);
+                    s10 += __shfl_xor_sync(0xffffffffu, s10, o);
+                    s11 += __shfl_xor_sync(0xffffffffu, s11, o);
+                }
+                if (lane == 0) {
+                    sc[gw0][s0 + r] = s00 * scale;
+                    sc[gw1][s0 + r] = s01 * scale;
+                    sc[gw0][s0 + r + 1] = s10 * scale;
+                    sc[gw1][s0 + r + 1] = s11 * scale;
+                }
+            }
+            if (r < n) {
+                float s00 = 0.0f, s01 = 0.0f;
+                dot2(tile + r * d + lane * 16, s00, s01);
+                wsum(s00, s01);
+                if (lane == 0) {
+                    sc[gw0][s0 + r] = s00 * scale;
+                    sc[gw1][s0 + r] = s01 * scale;
+                }
+            }
+            __syncthreads();
+        }
+        {   // each warp's two heads' softmax over the tile (wp 0..7 cover the 16 heads)
+            const int gws[2] = {gw0, gw1};
+#pragma unroll
+            for (int k = 0; k < 2; ++k) {
+                const int gw = gws[k];
+                float* scg = sc[gw];
+                float m = -INFINITY;
+                for (int j = lane; j < nt; j += 32) m = fmaxf(m, scg[j]);
+                m = warp_max(m);
+                const float m_old = m_run_s[gw];
+                const float m_new = fmaxf(m_old, m);
+                float s = 0.0f;
+                for (int j = lane; j < nt; j += 32) {
+                    const float p = expf(scg[j] - m_new);
+                    scg[j] = p;
+                    s += p;
+                }
+                s = warp_sum(s);
+                __syncwarp();
+                if (lane == 0) {
+                    tile_scale_s[gw] = expf(m_old - m_new);
+                    den_s[gw] = den_s[gw] * tile_scale_s[gw] + s;
+                    m_run_s[gw] = m_new;
+                }
+            }
+        }
+        __syncthreads();
+#pragma unroll
+        for (int g = 0; g < G; ++g) {
+            const float cs = tile_scale_s[g];
+            o0[g] *= cs;
+            o1[g] *= cs;
+        }
+        for (int s0 = 0; s0 < nt; s0 += kStage) {   // the weighted sums
+            const int n = min(kStage, nt - s0);
+            stage(t0, s0, n);
+            __syncthreads();
+            for (int r = 0; r < n; ++r) {
+                const uint32_t pr = *(const uint32_t*) (tile + r * d + c);
+                const float v0 = bf16f((uint16_t) (pr & 0xffffu)), v1 = bf16f((uint16_t) (pr >> 16));
+#pragma unroll
+                for (int g = 0; g < G; ++g) {
+                    o0[g] += sc[g][s0 + r] * v0;
+                    o1[g] += sc[g][s0 + r] * v1;
+                }
+            }
+            __syncthreads();
+        }
+    }
+#pragma unroll
+    for (int g = 0; g < G; ++g) {
+        const float den = den_s[g] + expf(sink[hb + g] - m_run_s[g]);
+        float* ov = out + ((size_t) t * heads + hb + g) * d;
+        ov[c] = o0[g] / den;
+        ov[c + 1] = o1[g] / den;
+    }
+}
+
 // DS4_FAST_ATTN=1: the chunked prompt's packed-KV attention on the matrix cores (gfx11/gfx12 WMMA; the R9700's gfx12).
 // The matrix's rows are 16 heads of ONE query, so a block stages a 16-key tile once for all of them: Q (16 heads x 512
 // dims) is the A operand of the scores' product, the key tile is B, and the same tile is B of the values' product (the
@@ -2729,14 +2924,15 @@ void sparse_attn(const float* q, const uint16_t* win, const void* ckv, const int
     }
 #endif
     // packed rows: as many heads a block as still leaves two blocks a multiprocessor (a decoded row serves them all)
-    int G = heads_per_block;    if (G != 1 && G != 2 && G != 4 && G != 8) {
-        G = 8;
+    int G = heads_per_block;    if (G != 1 && G != 2 && G != 4 && G != 8 && G != 16) {
+        G = 16;
         while (G > 1 && (heads % G != 0 || (heads / G) * T < 2 * sm_count())) G /= 2;
     }
     if (heads % G != 0) G = 1;
     const dim3 grid(heads / G, T);
     const uint8_t* c = (const uint8_t*) ckv;
-    if (G == 8) strata_ds4_launch(sparse_attn_packed_kernel<8>, grid, kThreads, 0, s, q, win, c, sel, sel_stride, a, sink, heads, scale, out);
+    if (G == 16) strata_ds4_launch(sparse_attn_packed_kernel16, grid, kThreads, 0, s, q, win, c, sel, sel_stride, a, sink, heads, scale, out);
+    else if (G == 8) strata_ds4_launch(sparse_attn_packed_kernel<8>, grid, kThreads, 0, s, q, win, c, sel, sel_stride, a, sink, heads, scale, out);
     else if (G == 4) strata_ds4_launch(sparse_attn_packed_kernel<4>, grid, kThreads, 0, s, q, win, c, sel, sel_stride, a, sink, heads, scale, out);
     else if (G == 2) strata_ds4_launch(sparse_attn_packed_kernel<2>, grid, kThreads, 0, s, q, win, c, sel, sel_stride, a, sink, heads, scale, out);
     else strata_ds4_launch(sparse_attn_packed_kernel<1>, grid, kThreads, 0, s, q, win, c, sel, sel_stride, a, sink, heads, scale, out);
