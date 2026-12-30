@@ -73,6 +73,13 @@
 #define STRATA_ATOMIC_WAIT 1   // #1488: std::atomic::wait / notify_all are a GCC 11 library feature; GCC 10 spins instead
 #endif
 #include "per_device_cache.hpp"
+// W1484: gfx906 HIP force-includes strata_hip.h, whose __vsub4/__vsubss4/__vcmpeq4/__vcmpne4
+// macros collide with the static functions of those names in llama.cpp's ggml-cuda/vendors/hip.h.
+// Undefine them here (before the ggml-cuda headers) so ggml's own definitions are used.
+#undef __vsub4
+#undef __vsubss4
+#undef __vcmpeq4
+#undef __vcmpne4
 #include "mmq_resident_sort.hpp"
 #include "wmma_gemm.h"
 #include "strata/core/kv_host_dma.hpp"

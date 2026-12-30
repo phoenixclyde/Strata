@@ -5,6 +5,13 @@
 // P100).  Here they load only when moe_mmq.cu opens this library - for a model with these experts, before the expert
 // cache is sized - and never otherwise.  The library has its own copy of ggml_cuda_host.cu's symbols and of the static
 // CUDA runtime; it works in the engine's context on the stream it is given.
+// W1484: gfx906 HIP force-includes strata_hip.h, whose __vsub4/__vsubss4/__vcmpeq4/__vcmpne4
+// macros collide with the static functions of those names in llama.cpp's ggml-cuda/vendors/hip.h.
+// Undefine them here (before the ggml-cuda headers) so ggml's own definitions are used.
+#undef __vsub4
+#undef __vsubss4
+#undef __vcmpeq4
+#undef __vcmpne4
 #include "common.cuh"
 #include "mmq.cuh"
 

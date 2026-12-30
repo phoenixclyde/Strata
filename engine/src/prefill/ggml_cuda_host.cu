@@ -1,6 +1,13 @@
 // src/prefill/ggml_cuda_host.cu - prompt-speed plan step 2b: the host-side symbols of llama.cpp's ggml-cuda that its MMQ
 // and quantize code reference, for the MMQ kernels compiled into strata_mmq without the rest of ggml-cuda.cu.
 #include "strata/core/emulate.hpp"
+// W1484: gfx906 HIP force-includes strata_hip.h, whose __vsub4/__vsubss4/__vcmpeq4/__vcmpne4
+// macros collide with the static functions of those names in llama.cpp's ggml-cuda/vendors/hip.h.
+// Undefine them here (before the ggml-cuda headers) so ggml's own definitions are used.
+#undef __vsub4
+#undef __vsubss4
+#undef __vcmpeq4
+#undef __vcmpne4
 #include "common.cuh"
 #include "graph.cuh"   // ggml_cuda_stream_context: the context owns one by unique_ptr
 

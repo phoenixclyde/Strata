@@ -3,9 +3,9 @@
 // few host symbols of ggml-cuda.cu it references.
 #include "strata/prefill/moe_mmq.hpp"
 
-// W1484: on the gfx906 HIP backend the force-included strata_hip.h maps __vsub4/__vsubss4/__vcmpeq4/__vcmpne4
-// to Strata helpers as macros; llama.cpp's ggml-cuda/vendors/hip.h (below, via common.cuh) defines functions of
-// those same names, which the macros turn into syntax errors.  Use ggml's own definitions in this file.
+// W1484: gfx906 HIP force-includes strata_hip.h, whose __vsub4/__vsubss4/__vcmpeq4/__vcmpne4
+// macros collide with the static functions of those names in llama.cpp's ggml-cuda/vendors/hip.h.
+// Undefine them here (before the ggml-cuda headers) so ggml's own definitions are used.
 #undef __vsub4
 #undef __vsubss4
 #undef __vcmpeq4

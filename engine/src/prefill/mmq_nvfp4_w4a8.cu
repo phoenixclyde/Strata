@@ -7,6 +7,13 @@
 // sm_120 by hiding Blackwell's FP4 MMA from mmq.cuh on both sides: the device code (BLACKWELL_MMA_AVAILABLE) and
 // the host's tile config (blackwell_mma_available(cc)) - they must agree, the host sizes shared memory for the
 // device's layout. The two non-static templates are renamed so the linker cannot fold them with the W4A4 instance.
+// W1484: gfx906 HIP force-includes strata_hip.h, whose __vsub4/__vsubss4/__vcmpeq4/__vcmpne4
+// macros collide with the static functions of those names in llama.cpp's ggml-cuda/vendors/hip.h.
+// Undefine them here (before the ggml-cuda headers) so ggml's own definitions are used.
+#undef __vsub4
+#undef __vsubss4
+#undef __vcmpeq4
+#undef __vcmpne4
 #include "common.cuh"
 
 // W1411: b13379 split common.cuh and defines blackwell_mma_available in common-arch.cuh. Parse that header before

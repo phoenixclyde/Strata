@@ -5,6 +5,13 @@
 // architectures and runs on every Blackwell card (sm_121 too). Here mmq.cuh's NVFP4 tile loader and quantize.cu's
 // FP4 activation quantizer see BLACKWELL_MMA_AVAILABLE together - they must agree on the activations' layout.
 // Their non-static symbols are renamed so they cannot fold with strata_mmq's plain-arch copies.
+// W1484: gfx906 HIP force-includes strata_hip.h, whose __vsub4/__vsubss4/__vcmpeq4/__vcmpne4
+// macros collide with the static functions of those names in llama.cpp's ggml-cuda/vendors/hip.h.
+// Undefine them here (before the ggml-cuda headers) so ggml's own definitions are used.
+#undef __vsub4
+#undef __vsubss4
+#undef __vcmpeq4
+#undef __vcmpne4
 #include "common.cuh"
 
 #define mul_mat_q_switch_J strata_w4a4_mul_mat_q_switch_J
