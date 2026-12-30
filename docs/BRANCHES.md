@@ -1497,3 +1497,13 @@ W1370 在追"MI50 上还有谁在做"的时候撞到一个同名仓库，先把�
 - **P1756 `--suffix-lookahead on`（Q77，DONE_NEG）**：`--score` identity `249a7969` 位同（231.1 s）；贪心身份内容 sha 六臂全同；prose tail6 −1.17%（噪声内）；补测窗 W1484b（4 臂 12×128 重复行，content 含重复行 alpha×4）：tail6 base 27.18 vs suffix 26.62（−2.06% 在 2×CV 内），四臂 drafts 全同 verified 1297 / accepted 892 → DSpark 开时 suffix 回退分支零触发零收益；默认保持 off。
 - **P1729 复核（Q63，OPEN）**：Kimi K3.2 Flash 权重未放（AA v5.1 43 / v5.1.1 43.7）；GLM-5.4 已开放 780 GB（754B/32B active，4×GB300）>146 GiB 不可装；Hy4.1 Flash 12-24 开源（220B/12B，BF16 ~441 GB/INT4 ~215 GB，Tencent Hy License 1.0）尚无 AA 独立分。
 - **台账/队列**：+P1801（上游 v0.2.46 DONE）、+P1802（收口 DONE）；P1762/P1756 OPEN→DONE_NEG；Q81/Q77→DONE_NEG；+Q118/P1801 DONE；floor 1454→1458；rows 1824→1826、closed 1583→1587、real 1495→1499。生产零改动（仍 `w1482-p1796`/`c951b31f`，config `de43b9b4`，PROD_SETS `20d9a545`；两次诊断窗口后均 `docker start` 恢复 51.0 s ok）。
+- **推后 CI 修复（C3 `b2831d1f` / C4 `277bd1e5` / C5，tag `mi50-0.2.31-r273`/`r274`）**：
+  `docs/CAPABILITIES.md` 由 `tools/capability_table.py --write` 重生（v0.2.46/engine 0.1.98）；`Cargo.lock` bump
+  `zbus 5.19.2`（RUSTSEC-2026-0740）、`zvariant 5.15.2`（RUSTSEC-2026-0741，`zvariant_utils 4.2.1`），
+  `cargo metadata --locked` rc=0、`osv_scan` findings=0；`engine/src/hy4flash/sycl/hy4s_cpuexp.cpp` 用 `TypeInfo::blck/bytes`
+  （修 cpu CMake preset 的 hy4s_cpuexp_test）；gfx906 HIP 强制包含的 `strata_hip.h` 宏 `__vsub4/__vsubss4/__vcmpeq4/__vcmpne4`
+  与 llama.cpp `ggml-cuda/vendors/hip.h` 同名函数冲突 → 在 20 个 include ggml-cuda 的 prefill TU（含 `moe_mmq.cu`）的
+  include 前 `#undef` 四宏；本机按 gpu-gate 同配置重编 target `strata` 达 `[182/182] Linking`（BUILD=0），
+  Q4-Lite MI50 / gpu-smoke 路径修复；C5 新增 `ENGINE_BUILD_EVIDENCE` W1484d 行（C4 树 `277bd1e5`，干净重编
+  `3ee21c52`，10,343,352 B）；dsv41 源集与 C3 相同（27 TU 不含 prefill），C3 构建 `daa64efd` 的 D4 `--score`
+  TSV md5 `249a7969…` 逐位一致（226.0 s）。CI 观察：C3 上 Docs success、Dependency scan success、Downstream gate success。
