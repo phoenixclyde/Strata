@@ -85,6 +85,7 @@ COVERAGE	src/dsv41/sycl/ds4_sycl_rt.dp.cpp	UNCLASSIFIED
 COVERAGE	src/dsv41/sycl/ds4_sycl_vision.dp.cpp	UNCLASSIFIED
 COVERAGE	src/dsv41/sycl/ds4_sycl_w2_esimd.dp.cpp	UNCLASSIFIED
 COVERAGE	src/dsv41/sycl/ds4_sycl_w3_esimd.dp.cpp	UNCLASSIFIED
+COVERAGE	src/dsv41/sycl/ds4_sycl_w4_esimd.dp.cpp	UNCLASSIFIED
 COVERAGE	src/dsv41/sycl/ds4_sycl_xmx.dp.cpp	UNCLASSIFIED
 COVERAGE	src/dsv41/sycl/xe2_w3/xe2_replay.dp.cpp	UNCLASSIFIED
 COVERAGE	src/dsv41/vendor/exl3_legacy.cu	UNCLASSIFIED
@@ -227,6 +228,7 @@ COVERAGE	src/hy4flash_gguf/own/rms_norm.cu	OTHER_ENGINE_HY4
 COVERAGE	src/hy4flash_gguf/own/router.cu	OTHER_ENGINE_HY4
 COVERAGE	src/hy4flash_gguf/own/slab_tierpool_v2.cu	OTHER_ENGINE_HY4
 COVERAGE	src/hy4flash_gguf/own/sm120_backend.cu	OTHER_ENGINE_HY4
+COVERAGE	src/hy4flash_gguf/own/sm120_v3_backend.cu	OTHER_ENGINE_HY4
 COVERAGE	src/hy4flash_gguf/own/verify_dedup_v2.cu	OTHER_ENGINE_HY4
 COVERAGE	src/hy4flash_gguf/own/vhead_bitplane.cu	OTHER_ENGINE_HY4
 COVERAGE	src/hy4flash_gguf/own/wide_verify_w32.cu	OTHER_ENGINE_HY4
@@ -434,6 +436,7 @@ COVERAGE	src/nemochonk/ncx/ncx_peer.cu	OTHER_ENGINE_NEMOCHONK
 COVERAGE	src/nemochonk/ncx/ncx_peer_hip_stub.cpp	OTHER_ENGINE_NEMOCHONK
 COVERAGE	src/nemochonk/ncx/ncx_sm120.cu	OTHER_ENGINE_NEMOCHONK
 COVERAGE	src/nemochonk/ncx/ncx_sm120_stub.cpp	OTHER_ENGINE_NEMOCHONK
+COVERAGE	src/nemochonk/ncx/ncx_sm120_v3.cu	OTHER_ENGINE_NEMOCHONK
 COVERAGE	src/nemochonk/ncx/ncx_sm86_stats.cpp	OTHER_ENGINE_NEMOCHONK
 COVERAGE	src/nemochonk/ncx/ncx_vision.cu	OTHER_ENGINE_NEMOCHONK
 COVERAGE	src/nemochonk/ncx/ncx_vision_cpu.cpp	OTHER_ENGINE_NEMOCHONK
@@ -506,6 +509,7 @@ COVERAGE	src/program/conv_cache_test.cpp	TEST_OPT_IN_OR_OTHER_LANE
 COVERAGE	src/program/draft_kv_plan_test.cpp	TEST_OPT_IN_OR_OTHER_LANE
 COVERAGE	src/program/message_boundary_test.cpp	TEST_OPT_IN_OR_OTHER_LANE
 COVERAGE	src/program/reply_branch_test.cpp	TEST_OPT_IN_OR_OTHER_LANE
+COVERAGE	src/program/root_boundary_test.cpp	TEST_OPT_IN_OR_OTHER_LANE
 COVERAGE	src/program/slot_slim_test.cpp	TEST_OPT_IN_OR_OTHER_LANE
 COVERAGE	src/program/split_ring_test.cpp	TEST_OPT_IN_OR_OTHER_LANE
 COVERAGE	src/q4lite/q4_file.cpp	Q4_LITE_SHAPE

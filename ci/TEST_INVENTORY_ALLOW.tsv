@@ -22,6 +22,7 @@ engine/tests/clean_p2/dp4a_sycl_test.cpp	upstream=v0.2.29; backend=sycl; no buil
 engine/tests/clean_p2/rope_yarn_sycl_test.cpp	upstream=v0.2.29; backend=sycl; no build file names it in this tree or in v0.2.29 either, so it is compiled nowhere; decision=report-upstream (a backend this fork does not configure)
 engine/tests/cuda/ink_q8f_gemm_test.cu	upstream=v0.2.29; backend=cuda; no build file names it in this tree or in v0.2.29 either, so it is compiled nowhere; decision=report-upstream (a backend this fork does not configure)
 engine/tests/cuda/ink_topk_gpu_test.cu	upstream=v0.2.29; backend=cuda; no build file names it in this tree or in v0.2.29 either, so it is compiled nowhere; decision=report-upstream (a backend this fork does not configure)
+engine/tests/nemochonk/mxfp4_dot_test.cu	upstream=v0.2.47; nemochonk (Mistral 5 Nano) test, no gfx906 build names it; decision=report-upstream (not compiled on gfx906)
 engine/tests/quant/sk_cuda_test.cu	upstream=v0.2.29; backend=cuda; no build file names it in this tree or in v0.2.29 either, so it is compiled nowhere; decision=report-upstream (a backend this fork does not configure)
 engine/sycl/src/kernels/gr_fused_parity.cpp	upstream=v0.2.30; backend=sycl; no build file names it in this tree or in v0.2.30 itself (git grep on upstream/main: no hit)
 engine/sycl/src/kernels/gr_q8_parity.cpp	upstream=v0.2.30; backend=sycl; no build file names it in this tree or in v0.2.30 itself (git grep on upstream/main: no hit)
