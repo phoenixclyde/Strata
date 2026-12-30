@@ -101297,6 +101297,58 @@
    "retired_in": ""
   },
   {
+   "name": "STRATA_SUFFIX_DRAFT",
+   "backends": [
+    "cuda-hip"
+   ],
+   "reads": [
+    {
+     "file": "engine/src/core/arch_defaults.cpp",
+     "line": 437,
+     "backend": "cuda-hip",
+     "fn": "setenv"
+    },
+    {
+     "file": "engine/src/core/arch_defaults.cpp",
+     "line": 646,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    },
+    {
+     "file": "engine/src/core/arch_defaults_test.cpp",
+     "line": 124,
+     "backend": "cuda-hip",
+     "fn": "getenv"
+    }
+   ],
+   "parse": "flag",
+   "default_state": "off",
+   "code_default": null,
+   "engine_sets": [],
+   "engine_defaults": [
+    {
+     "file": "engine/src/core/arch_defaults.cpp",
+     "line": 437,
+     "value": "0",
+     "arch": "gfx12"
+    }
+   ],
+   "launch_files": [],
+   "launch_sets": [],
+   "launch_reads": [],
+   "doc_mentions": [],
+   "first_commit": "1e45e1e72dd03c15827292f5f1287b77fc6173f5",
+   "first_date": "2026-12-29",
+   "since": "v0.2.46",
+   "last_commit": "1e45e1e72dd03c15827292f5f1287b77fc6173f5",
+   "last_date": "2026-12-29",
+   "status": "research",
+   "owner": "core",
+   "note": "W1484: new in upstream v0.2.46; gfx12 (RDNA4) Windows prompt-lookup drafts off by default (#10781, PR #12274); auto-triaged research (first read: engine/src/core/arch_defaults.cpp:437)",
+   "retire_after": "",
+   "retired_in": ""
+  },
+  {
    "name": "STRATA_SUFFIX_SHADOW",
    "backends": [
     "cuda-hip"

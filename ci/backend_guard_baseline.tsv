@@ -11,6 +11,9 @@
 # guards frozen as debt, 3 stale rows dropped: glimmer CM1 + nemochonk SRC1/SRC2 guards upstream rewrote); the
 # W1397/P1597 and W1450 notes above are restored verbatim (same shape as W1420d / W1428e); the gfx906 build
 # paths remain covered by ci/gfx906_guard_gate.py (0 FAIL) and the merge window D4 bit-identical (249a7969).
+# W1484: upstream v0.2.46 merge re-froze the baseline with --write-baseline (305 rows; 3 new upstream SRC2N
+# guards frozen as debt (nemochonk ncx_kv_stream.hpp x2, ncx_main.cu x1) and 1 stale upstream row dropped (ncx_main.cu elif);
+# the W1397/P1597, W1450 and W1483 notes above are restored verbatim; gfx906 build paths remain covered by ci/gfx906_guard_gate.py (0 FAIL).
 #
 # Rewritten W1353/P1574, 2026-12-13, after the first run in which this tool could see the tree at
 # all (W1352 fixed --engine; it had pointed outside the repo and exited 2 for every caller).
@@ -270,8 +273,9 @@ SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#9
 SRC2	src/nemochonk/ncx/ncx_kernels.hpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_kernels.hpp::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/nemochonk/ncx/ncx_kv_stream.hpp::#ifdefined(STRATA_USE_HIP)#1
+SRC2	src/nemochonk/ncx/ncx_kv_stream.hpp::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#1
+SRC2	src/nemochonk/ncx/ncx_kv_stream.hpp::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#2
 SRC2	src/nemochonk/ncx/ncx_kvarena.hpp::#ifdefined(STRATA_USE_HIP)#1
-SRC2	src/nemochonk/ncx/ncx_main.cu::#elifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#10
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#11
@@ -323,6 +327,7 @@ SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#7
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#8
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#9
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)&&defined(_WIN32)#1
+SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#1
 SRC2	src/nemochonk/ncx/ncx_pack.cpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_pack.hpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_pack.hpp::#ifdefined(STRATA_USE_HIP)#2
