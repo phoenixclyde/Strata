@@ -861,8 +861,8 @@ bool hy4s_gguf_cpu_dot_rows(int gguf_type, const uint8_t* W, int nrows, int K,
     const sq::ActKernel* ak = (ai && ai->is_act) ? sq::checked_act_kernel(ai->type, arith) : nullptr;
     if (!dk || !dk->fn || !ak || !ak->fn) return false;
 
-    const size_t act_bytes = (static_cast<size_t>(K) / static_cast<size_t>(ai->block_elems)) * static_cast<size_t>(ai->block_bytes);
-    const size_t row_bytes = (static_cast<size_t>(K) / static_cast<size_t>(ti->block_elems)) * static_cast<size_t>(ti->block_bytes);
+    const size_t act_bytes = (static_cast<size_t>(K) / static_cast<size_t>(ai->blck)) * static_cast<size_t>(ai->bytes);
+    const size_t row_bytes = (static_cast<size_t>(K) / static_cast<size_t>(ti->blck)) * static_cast<size_t>(ti->bytes);
     std::vector<uint8_t> act_buf(act_bytes);
     ak->fn(x_f32, act_buf.data(), K);
 
