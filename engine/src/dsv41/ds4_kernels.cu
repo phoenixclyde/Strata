@@ -3093,6 +3093,7 @@ void finish(float* x, int n_vec, int len, long long stride, const Finish& f, cud
         const auto& mf = *reinterpret_cast<const strata::dsv41::metal_host::FinishIn*>(&f);
         if (strata::dsv41::metal_host::finish(x, n_vec, len, stride, mf)) return;   // the ported MSL kernel
 #endif
+#if !defined(STRATA_BUILD_HIP)   // W1486: gfx906 keeps finish_kernel<false> (upstream rope-only / 512-q1 fast paths round ~1 ulp differently)
         if (f.w == nullptr && f.dst == nullptr) {
             if (f.quant == 0 && f.rd > 0 && (f.rd & 1) == 0 && f.rd <= len && ((len - f.rd) & 1) == 0 && (stride & 1) == 0) {
                 const long long total_pairs = (long long) n_vec * (f.rd >> 1);
@@ -3105,6 +3106,7 @@ void finish(float* x, int n_vec, int len, long long stride, const Finish& f, cud
                 return;
             }
         }
+#endif
         strata_ds4_launch(finish_kernel<false>, n_vec, kThreads, 0, s, x, len, stride, f);
     }
 }

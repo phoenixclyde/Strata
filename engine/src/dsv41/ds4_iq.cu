@@ -3718,8 +3718,149 @@ static bool dq_q5k_old() {
     return old;
 }
 
+#if defined(STRATA_BUILD_HIP)
+// W1486: v0.2.46 gfx906 Q5_K GEMV kernel (upstream replaced it with pair/sub8 variants whose rounding differs ~1 ulp)
+// Coalesced 1-row/warp (4 contiguous 176-byte Q5_K blocks/warp = 704 contiguous bytes = 44 uint4s, 8 lanes/block) GEMV kernel.
+// Saturates high-SM GPUs (PRO 6000 188 SMs, 5090 170 SMs, GB10 48 SMs) with 2 warp-coalesced uint4 loads per 1024 weights
+// and 100% lane utilization on k=5120 (s1/s3/head) and k=8192 (wo_b).
+template <int NC>
+__global__ void __launch_bounds__(kThreads) mv_q5k_kernel(const Jobs J) {
+    __shared__ __align__(16) uint4 stage[kWarps][4][11];
+    const MvJob& b = J.j[blockIdx.y];
+    const int warp = threadIdx.x >> 5;
+    const int row = blockIdx.x * kWarps + warp;
+    if (row >= b.n) return;
+    const int lane32 = threadIdx.x & 31;
+    const int bg = lane32 >> 3;
+    const int ib = lane32 & 7;
+    const uint8_t* w = b.w + (size_t) row * b.ld;
+    const int nblk = b.k / 256;
+    const int nsb = b.k / 32;
+    uint4* wst = &stage[warp][0][0];
+    uint4* st = stage[warp][bg];
+    float acc[NC];
+#pragma unroll
+    for (int c = 0; c < NC; ++c) acc[c] = 0.0f;
+    for (int blk0 = 0; blk0 < nblk; blk0 += 4) {
+        const int blk = blk0 + bg;
+        const bool ok = (blk < nblk);
+        if (blk0 + 4 <= nblk) {
+            const uint4* wsrc = (const uint4*) (w + (size_t) blk0 * 176);
+            wst[lane32] = wsrc[lane32];
+            if (lane32 < 12) wst[32 + lane32] = wsrc[32 + lane32];
+        } else if (ok) {
+            const uint4* src = (const uint4*) (w + (size_t) blk * 176);
+            st[ib] = src[ib];
+            if (ib < 3) st[8 + ib] = src[8 + ib];
+        }
+        __syncwarp();
+        if (ok) {
+            const uint8_t* bp = (const uint8_t*) st;
+            int sc, m;
+            q4k_scale(bp + 4, ib, sc, m);
+            const float d_sc = __fmul_rn(h2f(bp), (float) sc);
+            const float m_val = __fmul_rn(h2f(bp + 2), (float) m);
+            const uint8_t* qs = bp + 48 + 32 * (ib >> 1);
+            const uint8_t* qh = bp + 16;
+            const int sh = 4 * (ib & 1);
+            int q[8];
+#pragma unroll
+            for (int t = 0; t < 8; ++t) {
+                q[t] = (int) (((ld4(qs + 4 * t) >> sh) & 0x0f0f0f0fu) |
+                              (((ld4(qh + 4 * t) >> ib) & 0x01010101u) << 4));
+            }
+            const int kb = blk * 8 + ib;
+#pragma unroll
+            for (int c = 0; c < NC; ++c)
+                if (c < b.ncol) {
+                    const int4* xp = (const int4*) (b.xq + (size_t) c * b.k + (size_t) kb * 32);
+                    const int4 xa = xp[0], xb = xp[1];
+                    int dot = __dp4a(q[0], xa.x, 0);
+                    dot = __dp4a(q[1], xa.y, dot);
+                    dot = __dp4a(q[2], xa.z, dot);
+                    dot = __dp4a(q[3], xa.w, dot);
+                    dot = __dp4a(q[4], xb.x, dot);
+                    dot = __dp4a(q[5], xb.y, dot);
+                    dot = __dp4a(q[6], xb.z, dot);
+                    dot = __dp4a(q[7], xb.w, dot);
+                    int xs = __dp4a(0x01010101, xa.x, 0);
+                    xs = __dp4a(0x01010101, xa.y, xs);
+                    xs = __dp4a(0x01010101, xa.z, xs);
+                    xs = __dp4a(0x01010101, xa.w, xs);
+                    xs = __dp4a(0x01010101, xb.x, xs);
+                    xs = __dp4a(0x01010101, xb.y, xs);
+                    xs = __dp4a(0x01010101, xb.z, xs);
+                    xs = __dp4a(0x01010101, xb.w, xs);
+                    const float v = __fsub_rn(__fmul_rn(d_sc, (float) dot), __fmul_rn(m_val, (float) xs));
+                    acc[c] = fmaf(b.xd[(size_t) c * nsb + kb], v, acc[c]);
+                }
+        }
+        __syncwarp();
+    }
+#pragma unroll
+    for (int c = 0; c < NC; ++c)
+        if (c < b.ncol) {
+            const float v = warp_sum(acc[c]);
+            if (lane32 == 0) b.y[c * b.ycs + row] = b.alpha * v + (b.bias != nullptr ? b.bias[row] : 0.0f);
+        }
+}
+
+#endif
+
 template <int T>
 void mv_nc(const Jobs& J, int nj, int max_n, int max_c, cudaStream_t s) {
+#if defined(STRATA_BUILD_HIP)
+    // W1486: gfx906 keeps v0.2.46 mv dispatch (upstream Q5_K pair/sub8, Q1_0/IQ1_S sub8, and 2/6-col kernels round ~1 ulp differently)
+
+    if constexpr (T == kQ5_K) {
+        if (!dq_q5k_old()) {
+            bool aligned16 = true;
+            for (int j = 0; j < nj; ++j) {
+                if (((uintptr_t) J.j[j].w & 15u) != 0 || (J.j[j].ld & 15u) != 0) {
+                    aligned16 = false;
+                    break;
+                }
+            }
+            if (aligned16) {
+                const dim3 qgrid((unsigned) ((max_n + kWarps - 1) / kWarps), (unsigned) nj);
+                if (max_c <= 1) strata_ds4_launch(mv_q5k_kernel<1>, qgrid, kThreads, 0, s, J);
+                else if (max_c <= 4) strata_ds4_launch(mv_q5k_kernel<4>, qgrid, kThreads, 0, s, J);
+                else if (max_c <= 8) strata_ds4_launch(mv_q5k_kernel<8>, qgrid, kThreads, 0, s, J);
+                else strata_ds4_launch(mv_q5k_kernel<16>, qgrid, kThreads, 0, s, J);
+                return;
+            }
+        }
+    }
+    const dim3 grid((unsigned) ((max_n + kWarps - 1) / kWarps), (unsigned) nj);
+#if defined(STRATA_BUILD_WAVE32)
+    // gfx12 (HIP), Q2_K: the 1-column and the 4/16-column instantiations of this GEMV round a column one ulp apart on some outputs
+    // (ds4_gguf_test --rows on p620 and r9700: about 0.4% of the outputs on random data; it depends on the call's column count class
+    // only - not on the neighbours, the column's place, nor the int8 rounding of the activations; cause not found).  Every Q2_K call
+    // therefore runs the 4-column kernel, in slices of 4 columns beyond that, so a column's result is the same whatever the rows
+    // beside it (--parallel's multi step against a decode token).  No pack we ship or test has a Q2_K tensor.
+    if constexpr (T == kQ2_K) {
+        for (int c0 = 0; c0 < std::max(1, max_c); c0 += 4) {
+            Jobs K = J;
+            for (int j = 0; j < nj; ++j) {
+                MvJob& b = K.j[j];
+                const int nsb = b.k / 32;
+                b.ncol = std::max(0, std::min(4, J.j[j].ncol - c0));
+                b.xq += (size_t) c0 * b.k;
+                b.xd += (size_t) c0 * nsb;
+                b.y += (size_t) c0 * b.ycs;
+            }
+            strata_ds4_launch(mv_kernel<T, 4>, grid, kThreads, 0, s, K);
+        }
+        return;
+    }
+#endif
+    if (max_c <= 1) strata_ds4_launch(mv_kernel<T, 1>, grid, kThreads, 0, s, J);
+    else if (max_c <= 4) strata_ds4_launch(mv_kernel<T, 4>, grid, kThreads, 0, s, J);
+    else if (max_c <= 8) strata_ds4_launch(mv_kernel<T, 8>, grid, kThreads, 0, s, J);
+    else strata_ds4_launch(mv_kernel<T, 16>, grid, kThreads, 0, s, J);
+
+#else
+
     if constexpr (T == kQ5_K) {
         if (!dq_q5k_old()) {
             bool aligned16 = true;
@@ -3821,6 +3962,8 @@ void mv_nc(const Jobs& J, int nj, int max_n, int max_c, cudaStream_t s) {
     else if (max_c <= 6) strata_ds4_launch(mv_kernel<T, 6>, grid, kThreads, 0, s, J);
     else if (max_c <= 8) strata_ds4_launch(mv_kernel<T, 8>, grid, kThreads, 0, s, J);
     else strata_ds4_launch(mv_kernel<T, 16>, grid, kThreads, 0, s, J);
+
+#endif
 }
 
 // Coalesced Q5_K dense weight dequantizer (works for ANY k % 256 == 0, including wq_b k=1280 and s2 k=2304):

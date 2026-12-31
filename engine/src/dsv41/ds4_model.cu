@@ -2026,7 +2026,11 @@ struct Model::Impl {
     const int recent_need = std::max(1, (int) env_f("DS4_RECENT_NEED", 2.0f));
     const int recent_win = std::max(1, (int) env_f("DS4_RECENT_WIN", 8.0f));
     // heat-protected VRAM eviction for recent slots
+#if defined(STRATA_BUILD_HIP)
+    static constexpr int hp_evict = 0;   // W1486: gfx906 keeps v0.2.46 eviction (slot set decides CPU vs GPU lane rounding)
+#else
     static constexpr int hp_evict = 1;
+#endif
     static constexpr float hp_decay = 0.98f;
     static constexpr int hp_protect = 8;
     std::atomic<unsigned> hp_clock{1u};
@@ -5104,7 +5108,7 @@ struct Model::Impl {
     bool gemm_with_scratch(Dev& d, Chunk& c, const x3::Mat& m, const uint16_t* x16, int ldx, int rows, float* y, int ldy,
                            float beta, uint8_t* scratch, size_t scratch_bytes, std::string& err) {
         if (rows <= 0) return true;
-#if !defined(STRATA_METAL)
+#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_HIP)   // W1486: gfx906 keeps the chunked gemm() path (predecode changes rocBLAS N -> ~1 ulp)
         const size_t need = (size_t) m.n * (size_t) m.k * sizeof(uint16_t);
         if (scratch != nullptr && need > 0 && need <= scratch_bytes && ((uintptr_t) scratch & 15u) == 0) {
             uint16_t* w16 = reinterpret_cast<uint16_t*>(scratch);
@@ -13348,7 +13352,7 @@ struct Model::Impl {
             CK(cudaMemcpyAsync(c.eg_rows, host, (size_t) T * per, cudaMemcpyHostToDevice, s));
             CK(cudaEventRecord(c.eg_ev[slot], s));
             uint16_t* eg_w16 = nullptr;
-#if !defined(STRATA_METAL)
+#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_HIP)   // W1486: gfx906 keeps chunked gemm()
             {
                 const size_t eg_need = (size_t) l.eg_wkv.n * (size_t) l.eg_wkv.k * sizeof(uint16_t);
                 uint8_t* scr = c.moe_scratch_bytes >= c.attn_scratch_bytes ? c.moe_scratch : c.attn_scratch;
@@ -13484,7 +13488,7 @@ struct Model::Impl {
                                    1.0f / std::sqrt((float) g.ix_hd) / std::sqrt((float) g.ix_heads), c.iw, 64, err))
                         return false;
                     uint16_t* iqb_w16 = nullptr;
-#if !defined(STRATA_METAL)
+#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_HIP)   // W1486: gfx906 keeps chunked gemm()
                     {
                         const size_t iqb_need = (size_t) l.i_wq_b.n * (size_t) l.i_wq_b.k * sizeof(uint16_t);
                         uint8_t* scr = c.moe_scratch_bytes >= c.attn_scratch_bytes ? c.moe_scratch : c.attn_scratch;
@@ -13590,7 +13594,7 @@ struct Model::Impl {
         uint16_t* woa_w16[64] = {};
         bool defer_wob = false;
         uint16_t* oa16_all = nullptr;
-#if !defined(STRATA_METAL)
+#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_HIP)   // W1486: gfx906 keeps chunked gemm() + per-slab rows (no predecode / defer_wob)
         // Reuse dead MoE scratch (c.glog..c.y, 204.5 MiB at C=4096) + dead c.x (80 MiB) to dequant wq_b, wo_a[0..OG-1],
         // and wo_b ONCE per layer instead of once per attention slab (16x less dequant traffic, 0 extra VRAM).
         if (NHL > 0 && c.moe_scratch != nullptr) {
