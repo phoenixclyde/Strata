@@ -586,3 +586,23 @@ COVERAGE	src/split/tools/sfnx_input_test.cpp	OTHER_ENGINE_OPT_IN
 COVERAGE	src/tp/mpi_runtime.cpp	OTHER_ENGINE_OPT_IN
 COVERAGE	src/tp/nccl_session.cpp	OTHER_ENGINE_OPT_IN
 DEAD	src/core/pinned.cu::defined(_WIN32)||defined(__linux__)&&(defined(STRATA_BUILD_WAVE32)||defined(STRATA_BUILD_GFX906))#1	LEGACY_DEAD_ARM
+COVERAGE	src/core/mtp_chats.cpp	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/core/mtp_fuse.cpp	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/chats_kernels.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/draft_attn.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/draft_fuse.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/expert_wide.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/gdn_wide.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/hc_read.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/head_wide.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/q8x_exact.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/qsa_attn.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/qsa_attn_heads.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/qsa_index.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/router_fuse.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/kernels/cuda/tp2_comm.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/nemochonk/hip/ncx_hip_dpp_test.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/nemochonk/ncx/ncx_cpu_expert_iq_r4_avx2.cpp	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/prefill/tp2_prefill_q4.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+COVERAGE	src/program/chats_rule_test.cpp	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
+DEAD	src/kernels/cuda/iq_kernels.cu::defined(STRATA_Q4_LITE)&&defined(STRATA_BUILD_GFX906)&&!STRATA_IQ_W32#1	W1488/upstream v0.2.48 PR #11512 gfx906 IQ3_XXS staged sign-mask arm; upstream wraps it in defined(STRATA_Q4_LITE) so it is compiled only in a q4_lite gfx906 geometry, off in the dsv41 flash_next build

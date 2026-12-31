@@ -1,13 +1,44 @@
-# DeepSeek V4.1-Flash
+# DeepSeek-V4.1-Flash-1214 (`strata-dsv41`)
 
-DeepSeek-V4.1-Flash-1214 runs in Strata 0.2.39 and later through its own program, `strata-dsv41`
-(`engine/src/dsv41`, built by `tools/packaging/dsv41/build.py`). It reads the GSQ-RCO GGUF files directly, with the
-Engram memory, DSpark-3 drafter and vision tower as side files. [MODELS.md](MODELS.md) lists the model and its sizes.
+Strata runs [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214) directly from 5-shard [ISTA-DASLab GSQ-RCO GGUF](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF) files on its dedicated shape engine (`strata-dsv41`, package shape `dsv41`), with no pack conversion step.
 
-## Supported backends
+## Quick start
 
-- NVIDIA CUDA (sm_61 and later).
-- AMD HIP, wave32: RDNA2 (gfx103x), RDNA3 (gfx110x), RDNA3.5 (gfx115x) and RDNA4 (gfx12xx).
+```sh
+strata launch --family deepseek41 --model GSQ-RCO-IQ1_S --plan
+strata launch --family deepseek41 --model GSQ-RCO-IQ1_S --yes --no-tui
+```
+
+## Supported quantizations
+
+| Build | Bit width | 5-shard total | MoE experts | Recommended hardware |
+| --- | ---: | ---: | ---: | --- |
+| **GSQ-RCO-IQ1\_S** *(default)* | 1.50 bpw | 96.71 GiB | 91.87 GiB | 12–24 GiB GPU + 96–128 GiB RAM |
+| **GSQ-RCO-IQ1\_M** | 1.75 bpw | 112.73 GiB | 107.89 GiB | 16–32 GiB GPU + 128 GiB RAM |
+| **GSQ-RCO-IQ2\_XXS** | 2.00 bpw | 129.27 GiB | 124.21 GiB | 24–32 GiB GPU + 128–192 GiB RAM or UMA |
+
+The dense trunk is ~5.8 GiB and stays pinned on the GPU, while hot experts fill remaining VRAM and cold experts spill automatically to host RAM or SSD.
+
+## Built-in companions
+
+- **Engram table (3-format auto-selection):** Strata automatically selects the best local Engram table beside the model in priority order:
+  1. `DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf` (**103.00 GiB**, default download)
+  2. `DeepSeek-V4.1-Flash-1214-Engram-Q8_0.gguf` (**100.8 GiB**, local sidecar / custom mirror)
+  3. Official 1214 MXFP8 safetensors (`model-00047-of-00048.safetensors` + `model-00048-of-00048.safetensors`, **189.12 GiB**)
+- **DSpark-3 MoE drafter:** `dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf` (**7.92 GiB**), ON by default with adaptive backoff.
+- **Vision:** `mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf` (**0.48 GiB**) or `mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf` (**0.91 GiB**).
+
+## Hardware support
+
+- **NVIDIA (CUDA):** Windows x86-64, Linux x86-64, and NVIDIA DGX Spark (Linux ARM64)
+- **AMD (HIP):** Windows and Linux
+- **Intel Arc (SYCL):** Windows (Linux SYCL is planned for a later release)
+- **Apple Silicon (Metal):** macOS ARM64
+
+Context scales up to 1M tokens (`1,048,576`; default `131,072`). Sampling defaults follow the official model card (`temperature=1.0`, `top_p=1.0`), with reasoning effort levels `none`, `low`, `medium`, `high` *(default)*, and `max`.
+
+## gfx906 (MI50) notes
+
 - AMD gfx906 (MI50, 32 GiB, wave64): built with the `mi50` variant (`STRATA_HIP_GFX906`), which compiles the same
   sources through the platform gfx906 compatibility layer (32-lane logical warps on the 64-lane wavefront, `v_dot4`
   for `__dp4a`, no WMMA). Measured on one MI50: the build finishes with no errors, the host tests (`ds4_q10_test`,
@@ -15,13 +46,6 @@ Engram memory, DSpark-3 drafter and vision tower as side files. [MODELS.md](MODE
   full load on a 32 GiB MI50 with the IQ1_M build runs in production (256K context, 3128 routed experts in VRAM,
   the rest on the CPU lane); prompt reading reaches 145-195 tok/s on 6.6K-41.8K token prompts and short-request
   decode about 30 tok/s with the DSpark drafter.
-- Apple Silicon (Metal 4) and Intel Arc (SYCL).
-
-## Memory and disk needs
-
-`terminal/strata_control/dsv41_fit.py` asks for 64 GiB of RAM at minimum. For a 32 GiB card it plans the IQ1_M build
-at 22.2 GiB of VRAM and 92.0 GiB of RAM. The files take about 224 GiB of disk: 112.73 GiB for the IQ1_M model,
-103.00 GiB for IQ4_NL Engram, 7.92 GiB for DSpark-3 and 0.48 GiB for vision.
 
 ## Expert telemetry (Monitor and /metrics)
 
