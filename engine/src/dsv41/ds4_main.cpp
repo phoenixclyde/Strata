@@ -2461,6 +2461,7 @@ int score(strata::ds4::Model& m, const std::string& ids_path, const std::string&
     std::vector<float> lg;
     std::vector<int> order;
     const double t0 = now_ms();
+    const char* logits_prefix = std::getenv("STRATA_SCORE_LOGITS");   // W1487/W1488 harness: full-vocab float32 dump per segment
     for (size_t si = 0; si < segs.size(); ++si) {
         const std::vector<int>& ids = segs[si].ids;
         m.reset();
@@ -2475,11 +2476,23 @@ int score(strata::ds4::Model& m, const std::string& ids_path, const std::string&
                 return 1;
             }
         }
+        std::FILE* lf = nullptr;
         for (size_t a = a0; a + 1 < ids.size();) {
             const int T = (int) std::min<size_t>((size_t) window, ids.size() - 1 - a);   // (positions a .. a+T-1 are scored)
             if (!m.feed(ids.data() + a, T, T, err) || !m.logits(lg) || lg.size() < (size_t) T * (size_t) V) {
                 std::fprintf(stderr, "strata-dsv41: %s\n", err.empty() ? "no logits" : err.c_str());
                 return 1;
+            }
+            if (logits_prefix != nullptr) {
+                if (lf == nullptr) {
+                    const std::string lp = std::string(logits_prefix) + "." + std::to_string(si) + ".f32";
+                    lf = std::fopen(lp.c_str(), "wb");
+                    if (lf == nullptr) {
+                        std::fprintf(stderr, "strata-dsv41: cannot write %s\n", lp.c_str());
+                        return 1;
+                    }
+                }
+                std::fwrite(lg.data(), sizeof(float), (size_t) T * (size_t) V, lf);
             }
             for (int t = 0; t < T; ++t) {
                 const float* r = lg.data() + (size_t) t * (size_t) V;
@@ -2510,6 +2523,7 @@ int score(strata::ds4::Model& m, const std::string& ids_path, const std::string&
             }
             a += (size_t) T;
         }
+        if (lf != nullptr) { std::fclose(lf); lf = nullptr; }
         std::fprintf(sj, "%s{\"name\": \"%s\", \"first_line\": %lld, \"end_line\": %lld, \"n\": %lld, \"ppl\": %.6f, \"top1\": %.6f}", si ? ", " : "",
                      segs[si].name.c_str(), first, first + cnt, cnt, std::exp(sum_nll / (double) std::max(1LL, cnt)),
                      (double) top1 / (double) std::max(1LL, cnt));
