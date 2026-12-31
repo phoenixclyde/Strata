@@ -4,7 +4,7 @@
 # check 是 ci/docs_claims.py 里 CHECKS 的函数名。
 id	doc	need	check	expect
 settings_generated_header	docs/SETTINGS.md	Generated from terminal/data/settings-register.json by tools/settings_register.py --docs. Do not edit by hand; change the register.	settings_page_renders	docs/SETTINGS.md == render_page(terminal/data/settings-register.json)
-settings_section_counts	docs/SETTINGS.md	## Switches you can turn on (745)	settings_section_counts	each (N) header equals the table row count below it
+settings_section_counts	docs/SETTINGS.md	## Switches you can turn on (746)	settings_section_counts	each (N) header equals the table row count below it
 settings_names_strata	docs/SETTINGS.md	names start with `STRATA_`	settings_names_strata	all opt-in/rollback rows are STRATA_* and in the register (728+282=1010)
 settings_kva_example	docs/SETTINGS.md	for example `STRATA_KVA=1`	settings_kva_example	STRATA_KVA is opt-in in the register and a row in the page
 settings_launch_set	docs/SETTINGS.md	`strata launch --set NAME=value`	launch_set_flag	launch/cmd.py has --set and merges settings_from_pairs into s.extra; runner reads s.extra
