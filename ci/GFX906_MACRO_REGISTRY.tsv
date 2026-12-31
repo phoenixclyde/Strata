@@ -3,6 +3,8 @@
 # Raw vendor/project selector names are NOT allowed here (RAW check bans them):
 #   STRATA_USE_HIP, STRATA_HIP_GFX906, STRATA_HIP_BUILD, STRATA_ENABLE_HIP, STRATA_ENABLE_CUDA,
 #   __HIPCC__, __HIP_PLATFORM_AMD__, __CUDACC__, __CUDA_ARCH__, __HIP_DEVICE_COMPILE__, GGML_USE_HIP
+STRATA_DS4_SYCL	OTHER_PLATFORM	SYCL dsv41 lane switch (dsv41/sycl preinclude defines it; false on gfx906)
+STRATA_Q4_LITE	PROJECT_FEATURE	q4_lite geometry switch (cmake/strata_geometry.cmake defines it only for STRATA_GEOMETRY=q4_lite; false on gfx906)
 token	category	note
 FB_HIP	OTHER_ENGINE_FEATURE	other-engine / vendor feature switch; registered, must not be used as a gfx906 arch selector
 FNX_27B	OTHER_ENGINE_FEATURE	other-engine / vendor feature switch; registered, must not be used as a gfx906 arch selector
