@@ -1,0 +1,25 @@
+{
+  "schema": "strata-d4-gate-v2/1",
+  "description": "D4 numeric gate v2 (W1487): statistical equivalence against a same-caliber baseline; top-1 is a diagnostic, never a threshold. Replaces the retired fixed top-1 >= 99% hard line (deploy_gate mode=kl).",
+  "L1": {
+    "max_abs_logit_diff": 0.05,
+    "flip_margin_abs": 1.0,
+    "kl_floor": 0.01,
+    "kl_baseline_factor": 1.5,
+    "baseline_kl_source": "v0.2.46 same-caliber score run (self/floor = 0.0 when bit-identical; override with --baseline-kl)"
+  },
+  "L2": {
+    "alpha": 0.05,
+    "tests": ["mcnemar_onesided", "mannwhitney_onesided"]
+  },
+  "L3": {
+    "top1_agreement_warn": 0.97,
+    "top5_overlap_warn": 0.90,
+    "flip_margin_buckets": [0.0, 0.01, 0.05, 0.2, 1.0, "inf"]
+  },
+  "evidence": {
+    "min_positions": 4,
+    "require_full_logits_for_pass": true,
+    "missing_max_abs_verdict": "REVIEW"
+  }
+}

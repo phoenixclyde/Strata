@@ -36,3 +36,5 @@ ci/workflow_state.py	W1412: GitHub Actions workflow state register/checker -- re
 ci/WORKFLOW_STATE.tsv	W1412: the state register itself (16 active / 3 disabled_manually expected), same reason ci/GATE_FILES.tsv is hashed
 ci/rounds_audit.py	W1414: four-report heading geometry and the drift baseline check (--baseline fails on new/stale drift) -- P1580 closing sub-item
 ci/ROUNDS_DRIFT_BASELINE.tsv	W1414: the drift baseline itself (13 known in-conversation drift minutes before W1409, 0 new), same reason the gate's registers are hashed
+ci/D4_GATE_V2.json	W1487: D4 gate v2 thresholds (statistical equivalence; top-1 diagnostic only, no 99% hard line)
+terminal/tools/d4_gate_v2.py	W1487: D4 gate v2 implementation (L1/L2/L3, McNemar/Mann-Whitney/margin histogram)

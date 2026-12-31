@@ -12,7 +12,9 @@
   D3 性能      A/B 证据里每个点 n>=3，且 **|Δ| 与该次 run 自己的 2×CV 比较**（项目规则 B7）
                两种目标量：`target_kind=latency`（默认）Δ 必须 >= 2×CV；`target_kind=capacity`
                目标量是**整数计数**（槽数/槽位，零方差），只要严格变大；墙钟一律降级为护栏。
-  D4 数值      bit-identical，或 KL<=0.0139 且 top-1>=99%（R94 预登记标尺）
+  D4 数值      bit-identical，或 W1487 v2 统计判据（ci/D4_GATE_V2.json；mode=stat）：
+               L1 max|Δlogit|<=0.05 / 高 margin 翻转=0 / KL<=max(0.01,1.5*baseline_KL)；
+               L2 McNemar/Mann-Whitney 单边 p>=0.05；top-1 只作 L3 诊断，不再是门槛
   D5 配置面    改参唯一道：新 config 相对上一份的**增量**必须逐项由本轮 ADOPTED 的 register 行解释
   D6 证据链    本轮 report + 账本行 + W832 §6.5 回写块（复用 round_ledger 的 E 规则）
   D7 CI 证据    本 exe 的构建 sha 在 deploy/CI_RUNS.tsv 里有 Downstream gate run=success，
@@ -33,7 +35,12 @@ A/B 证据文件（JSON，最小形状）：
   "candidate": {"n": 3, "mean": 534.83, "cv_pct": 0.26},
   "guard": [{"name": "decode", "n": 3, "mean_base": 36.32, "mean_cand": 36.30, "cv_pct": 1.2}],
   "numeric": {"mode": "bitident", "points": 20, "max_dlogit": 0, "build_floor_bitident": true}
-                                              # 或 {"mode":"kl","kl":0.0021,"top1":99.8}
+                                              # 或 {"mode":"stat","positions":4995,
+                                              #     "max_abs_logit_diff":0.012,"high_margin_flips":0,
+                                              #     "kl":0.006,"baseline_kl":0.0,
+                                              #     "mcnemar_p":0.4,"mannwhitney_p":0.3,
+                                              #     "top1_agreement":0.9618,"top5_overlap":0.95}
+                                              # （W1487 v2；旧 mode=kl/top1>=99 已退役）
                                               # W1371: bitident 不再是"说一句就过"，三件都要有
 }
 容量型证据再加：
@@ -79,7 +86,6 @@ BIN = os.environ.get("STRATA_DATA_BIN") or (
     "/home/albus/strata166/data/bin" if ON166 else os.path.join(ROOT, "deploy", "tmp"))
 STATE = os.environ.get("STRATA_STATE") or (
     "/home/albus/strata166/ci/state" if ON166 else os.path.join(ROOT, "deploy"))
-KL_MAX, TOP1_MIN = 0.0139, 99.0
 
 
 def local_bin(name):
@@ -158,10 +164,15 @@ def numeric_verdict(num):
                 % (pts, mx, num.get("build_floor_bitident"),
                    "" if (ok_pts and ok_mx and ok_floor) else
                    "（要 >=4 点、max|Δlogit|=0、build_floor_bitident=true）"))
+    if num.get("mode") == "stat":
+        return stat_verdict(num)
     if num.get("mode") == "kl":
-        return (num.get("kl", 9) <= KL_MAX and num.get("top1", 0) >= TOP1_MIN,
-                "KL=%.4f (<=%.4f)  top-1=%.1f%% (>=%.1f%%)"
-                % (num.get("kl", -1), KL_MAX, num.get("top1", -1), TOP1_MIN))
+        # W1487: the fixed "KL<=0.0139 and top-1>=99%" line is retired.  It stays refused: an old
+        # record cannot be re-labelled as the v2 verdict by keeping the legacy shape (which has no
+        # max_abs / margin / baseline evidence), and top-1 is never a reject condition again.
+        return (False,
+                "mode=kl（固定 top-1>=99%% 硬线 / 绝对 KL 0.0139）已于 W1487 退役："
+                "改用 mode=stat（ci/D4_GATE_V2.json，top-1 仅作 L3 诊断）；缺 v2 证据不得放行")
     if num.get("mode") == "anchor":
         pts = num.get("anchor") or []
         bad = [p for p in pts
@@ -179,6 +190,83 @@ def numeric_verdict(num):
         return contract_verdict(num)
     return False, "没有数值门结论（bitident / kl / anchor）"
 
+
+
+def d4_v2_config():
+    """W1487: load ci/D4_GATE_V2.json (fail closed: None when unreadable/wrong schema)."""
+    path = os.environ.get("STRATA_D4_V2_CONFIG") or os.path.join(ROOT, "ci", "D4_GATE_V2.json")
+    try:
+        with io.open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(cfg, dict) or cfg.get("schema") != "strata-d4-gate-v2/1":
+        return None
+    for k in ("L1", "L2", "L3", "evidence"):
+        if not isinstance(cfg.get(k), dict):
+            return None
+    return cfg
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def stat_verdict(num):
+    """D4 mode=stat -- W1487 v2 (L1 hard rejects, L1/L2 review, L3 diagnostics only).
+
+    Reads the thresholds from ci/D4_GATE_V2.json and re-derives the verdict from the measured
+    numbers; a pre-filled verdict word in the record is not trusted.  Missing L1/L2 evidence
+    is REVIEW (refused), never a quiet pass.  top1_agreement / top5_overlap are diagnostics
+    only: they can neither reject nor pass on their own (the fixed top-1 >= 99% line is gone).
+    """
+    cfg = d4_v2_config()
+    if cfg is None:
+        return False, "D4 v2 配置读不到（ci/D4_GATE_V2.json 缺失或 schema 不符）-> REFUSE"
+    l1, l2, ev = cfg["L1"], cfg["L2"], cfg["evidence"]
+    need = ("positions", "max_abs_logit_diff", "high_margin_flips", "kl", "baseline_kl",
+            "mcnemar_p", "mannwhitney_p")
+    miss = [k for k in need if k not in num]
+    if miss:
+        return False, "D4 v2 REVIEW：缺字段 %s（证据不全，禁止自动放行）" % ",".join(miss)
+    if not all(_num(num[k]) for k in need if k != "positions") or not isinstance(num["positions"], int):
+        return False, "D4 v2 REVIEW：字段类型不对（证据不可用，禁止自动放行）"
+    if num["positions"] < int(ev.get("min_positions", 4)):
+        return False, "D4 v2 REJECT：positions=%s < %s" % (num["positions"], ev.get("min_positions", 4))
+    fails, reviews = [], []
+    mx, mx_lim = float(num["max_abs_logit_diff"]), float(l1["max_abs_logit_diff"])
+    if mx > mx_lim:
+        fails.append("max_abs_logit_diff %.6f > %.4f" % (mx, mx_lim))
+    hm = num["high_margin_flips"]
+    if not isinstance(hm, int) or hm < 0:
+        reviews.append("high_margin_flips 非整数")
+    elif hm > 0:
+        fails.append("high_margin_flips %d > 0 (flip & margin > %.2f)" % (hm, float(l1["flip_margin_abs"])))
+    kl_lim = max(float(l1["kl_floor"]), float(num["baseline_kl"]) * float(l1["kl_baseline_factor"]))
+    if not (float(num["kl"]) <= kl_lim):
+        reviews.append("KL %.6f > max(%.4f, %.2f*baseline_KL) %.6f"
+                       % (float(num["kl"]), float(l1["kl_floor"]), float(l1["kl_baseline_factor"]), kl_lim))
+    if not (float(num["mcnemar_p"]) >= float(l2["alpha"])):
+        reviews.append("McNemar one-sided p=%.4g < %.3g" % (float(num["mcnemar_p"]), float(l2["alpha"])))
+    if not (float(num["mannwhitney_p"]) >= float(l2["alpha"])):
+        reviews.append("Mann-Whitney one-sided p=%.4g < %.3g" % (float(num["mannwhitney_p"]), float(l2["alpha"])))
+    verdict = "REJECT" if fails else ("REVIEW" if reviews else "PASS")
+    diag = []
+    t1 = num.get("top1_agreement")
+    if _num(t1) and float(t1) < float(cfg["L3"]["top1_agreement_warn"]):
+        diag.append("top1_agreement %.4f 黄标(仅诊断)" % float(t1))
+    t5 = num.get("top5_overlap")
+    if _num(t5) and float(t5) < float(cfg["L3"]["top5_overlap_warn"]):
+        diag.append("top5_overlap %.4f 黄标(仅诊断)" % float(t5))
+    why = "; ".join(fails + reviews) if (fails or reviews) else "L1/L2 全过"
+    if diag:
+        why += "｜" + "，".join(diag)
+    return (verdict == "PASS",
+            "v2 %s：%s（max_abs=%.6f<=%.4f, high_margin_flips=%d, KL=%.6f<=%.6f, McNemar p=%.4g, "
+            "Mann-Whitney p=%.4g, top1=%.4f 诊断）"
+            % (verdict, why, mx, mx_lim, hm, float(num["kl"]), kl_lim,
+               float(num["mcnemar_p"]), float(num["mannwhitney_p"]),
+               float(t1) if _num(t1) else float("nan")))
 
 
 CONTRACT_DECL = "not-applicable:cross-tree"
@@ -730,8 +818,27 @@ def self_test():
             {"mode": "bitident", "points": 3, "max_dlogit": 0, "build_floor_bitident": True})[0], False),
         ("D4d bitident 无地板 -> FAIL", lambda: numeric_verdict(
             {"mode": "bitident", "points": 20, "max_dlogit": 0, "build_floor_bitident": False})[0], False),
-        ("D4c 原门 kl=0.0139 仍过", lambda: numeric_verdict({"mode": "kl", "kl": 0.0139, "top1": 99.0})[0], True),
-        ("D4c 原门 kl=0.0140 仍拒", lambda: numeric_verdict({"mode": "kl", "kl": 0.0140, "top1": 99.0})[0], False),
+        # W1487: D4 gate v2 (mode=stat) -- top-1 is a diagnostic, never a reject condition.
+        ("D4s v2 全过且 top-1=0.9618 只黄标 -> PASS", lambda: numeric_verdict(
+            {"mode": "stat", "positions": 4995, "max_abs_logit_diff": 0.012, "high_margin_flips": 0, "kl": 0.006, "baseline_kl": 0.0, "mcnemar_p": 0.4, "mannwhitney_p": 0.3, "top1_agreement": 0.9618, "top5_overlap": 0.95})[0], True),
+        ("D4s v2 max_abs 0.06 > 0.05 -> REJECT", lambda: numeric_verdict(
+            dict({"mode": "stat", "positions": 4995, "max_abs_logit_diff": 0.012, "high_margin_flips": 0, "kl": 0.006, "baseline_kl": 0.0, "mcnemar_p": 0.4, "mannwhitney_p": 0.3, "top1_agreement": 0.9618, "top5_overlap": 0.95}, max_abs_logit_diff=0.06))[0], False),
+        ("D4s v2 高 margin 翻转 1 -> REJECT", lambda: numeric_verdict(
+            dict({"mode": "stat", "positions": 4995, "max_abs_logit_diff": 0.012, "high_margin_flips": 0, "kl": 0.006, "baseline_kl": 0.0, "mcnemar_p": 0.4, "mannwhitney_p": 0.3, "top1_agreement": 0.9618, "top5_overlap": 0.95}, high_margin_flips=1))[0], False),
+        ("D4s v2 KL 0.02 > 0.01 -> REVIEW（拒放行）", lambda: numeric_verdict(
+            dict({"mode": "stat", "positions": 4995, "max_abs_logit_diff": 0.012, "high_margin_flips": 0, "kl": 0.006, "baseline_kl": 0.0, "mcnemar_p": 0.4, "mannwhitney_p": 0.3, "top1_agreement": 0.9618, "top5_overlap": 0.95}, kl=0.02))[0], False),
+        ("D4s v2 KL 0.02 <= 1.5*baseline_kl=0.03 -> PASS", lambda: numeric_verdict(
+            dict({"mode": "stat", "positions": 4995, "max_abs_logit_diff": 0.012, "high_margin_flips": 0, "kl": 0.006, "baseline_kl": 0.0, "mcnemar_p": 0.4, "mannwhitney_p": 0.3, "top1_agreement": 0.9618, "top5_overlap": 0.95}, kl=0.02, baseline_kl=0.02))[0], True),
+        ("D4s v2 McNemar p=0.001 -> REVIEW", lambda: numeric_verdict(
+            dict({"mode": "stat", "positions": 4995, "max_abs_logit_diff": 0.012, "high_margin_flips": 0, "kl": 0.006, "baseline_kl": 0.0, "mcnemar_p": 0.4, "mannwhitney_p": 0.3, "top1_agreement": 0.9618, "top5_overlap": 0.95}, mcnemar_p=0.001))[0], False),
+        ("D4s v2 Mann-Whitney p=0.001 -> REVIEW", lambda: numeric_verdict(
+            dict({"mode": "stat", "positions": 4995, "max_abs_logit_diff": 0.012, "high_margin_flips": 0, "kl": 0.006, "baseline_kl": 0.0, "mcnemar_p": 0.4, "mannwhitney_p": 0.3, "top1_agreement": 0.9618, "top5_overlap": 0.95}, mannwhitney_p=0.001))[0], False),
+        ("D4s v2 缺 max_abs（证据不全）-> 拒放行", lambda: numeric_verdict(
+            {k: v for k, v in ({"mode": "stat", "positions": 4995, "max_abs_logit_diff": 0.012, "high_margin_flips": 0, "kl": 0.006, "baseline_kl": 0.0, "mcnemar_p": 0.4, "mannwhitney_p": 0.3, "top1_agreement": 0.9618, "top5_overlap": 0.95}).items() if k != "max_abs_logit_diff"})[0], False),
+        ("D4s 旧 mode=kl top-1=99 不再放行", lambda: numeric_verdict(
+            {"mode": "kl", "kl": 0.0139, "top1": 99.0})[0], False),
+        ("D4s 旧 mode=kl top-1=100 也不放行", lambda: numeric_verdict(
+            {"mode": "kl", "kl": 0.0, "top1": 100.0})[0], False),
     ]
     # W1167 P873 D8: image identity (pure verdict; docker I/O lives in main).
     cases += [
