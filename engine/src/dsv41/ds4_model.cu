@@ -1792,6 +1792,21 @@ struct Model::Impl {
     // every 256 tokens; at most `inflight` swaps under way (DS4_CACHE_MARGIN / _BONUS / _DECAY / _INFLIGHT)
     static float env_f(const char* k, float d) { return std::getenv(k) ? (float) std::atof(std::getenv(k)) : d; }
 
+    // W1495: DS4_PREDECODE=1 (gfx906 build only) - dense predecode on the chunk prompt path: dequant
+    // wq_b / wo_a / wo_b (and the indexer / engram weights) once per layer instead of once per attention
+    // slab, as the CUDA path has done since v0.2.47.  Default off = the W1486 parity path.
+    static bool hip_predecode() {
+#if defined(STRATA_BUILD_GFX906)
+        static const bool v = [] {
+            const char* s = std::getenv("DS4_PREDECODE");
+            return s != nullptr && std::atoi(s) != 0;
+        }();
+        return v;
+#else
+        return false;
+#endif
+    }
+
     // W1493: DS4_PREFILL_COOL=1 - a long prompt's tick (T >= 64) and the post-prompt settle do not move
     // its routed experts into the VRAM slots (the prompt's CPU-lane hits and heat are dropped), so the
     // decode after a long prompt starts from the same cache state as a fresh decode.
@@ -5119,9 +5134,10 @@ struct Model::Impl {
     bool gemm_with_scratch(Dev& d, Chunk& c, const x3::Mat& m, const uint16_t* x16, int ldx, int rows, float* y, int ldy,
                            float beta, uint8_t* scratch, size_t scratch_bytes, std::string& err) {
         if (rows <= 0) return true;
-#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_HIP)   // W1486: gfx906 keeps the chunked gemm() path (predecode changes rocBLAS N -> ~1 ulp)
+#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_WAVE32)   // W1486: wave32 keeps chunked gemm(); W1495: gfx906 opts in via DS4_PREDECODE
         const size_t need = (size_t) m.n * (size_t) m.k * sizeof(uint16_t);
-        if (scratch != nullptr && need > 0 && need <= scratch_bytes && ((uintptr_t) scratch & 15u) == 0) {
+        if ((!strata::arch::build_is_hip() || hip_predecode()) && scratch != nullptr && need > 0 &&
+            need <= scratch_bytes && ((uintptr_t) scratch & 15u) == 0) {
             uint16_t* w16 = reinterpret_cast<uint16_t*>(scratch);
             dequant_mat_f16(m, w16, d.st);
             return gemm_f16_predecoded(d, c, w16, m.n, m.k, x16, ldx, rows, y, ldy, beta, err);
@@ -13372,12 +13388,13 @@ struct Model::Impl {
             CK(cudaMemcpyAsync(c.eg_rows, host, (size_t) T * per, cudaMemcpyHostToDevice, s));
             CK(cudaEventRecord(c.eg_ev[slot], s));
             uint16_t* eg_w16 = nullptr;
-#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_HIP)   // W1486: gfx906 keeps chunked gemm()
+#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_WAVE32)   // W1486: wave32 keeps chunked gemm(); W1495: gfx906 opts in via DS4_PREDECODE
             {
                 const size_t eg_need = (size_t) l.eg_wkv.n * (size_t) l.eg_wkv.k * sizeof(uint16_t);
                 uint8_t* scr = c.moe_scratch_bytes >= c.attn_scratch_bytes ? c.moe_scratch : c.attn_scratch;
                 const size_t scr_b = std::max(c.moe_scratch_bytes, c.attn_scratch_bytes);
-                if (scr != nullptr && eg_need > 0 && eg_need <= scr_b &&
+                if ((!strata::arch::build_is_hip() || hip_predecode()) && scr != nullptr && eg_need > 0 &&
+                    eg_need <= scr_b &&
                     (T > 256 || (size_t) l.eg_wkv.n * (size_t) l.eg_wkv.k > c.w16_elems)) {
                     eg_w16 = reinterpret_cast<uint16_t*>(scr);
                     dequant_mat_f16(l.eg_wkv, eg_w16, s);
@@ -13508,12 +13525,13 @@ struct Model::Impl {
                                    1.0f / std::sqrt((float) g.ix_hd) / std::sqrt((float) g.ix_heads), c.iw, 64, err))
                         return false;
                     uint16_t* iqb_w16 = nullptr;
-#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_HIP)   // W1486: gfx906 keeps chunked gemm()
+#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_WAVE32)   // W1486: wave32 keeps chunked gemm(); W1495: gfx906 opts in via DS4_PREDECODE
                     {
                         const size_t iqb_need = (size_t) l.i_wq_b.n * (size_t) l.i_wq_b.k * sizeof(uint16_t);
                         uint8_t* scr = c.moe_scratch_bytes >= c.attn_scratch_bytes ? c.moe_scratch : c.attn_scratch;
                         const size_t scr_b = std::max(c.moe_scratch_bytes, c.attn_scratch_bytes);
-                        if (scr != nullptr && iqb_need > 0 && iqb_need <= scr_b &&
+                        if ((!strata::arch::build_is_hip() || hip_predecode()) && scr != nullptr && iqb_need > 0 &&
+                            iqb_need <= scr_b &&
                             (T > c.AI || (size_t) l.i_wq_b.n * (size_t) l.i_wq_b.k > c.w16_elems)) {
                             iqb_w16 = reinterpret_cast<uint16_t*>(scr);
                             dequant_mat_f16(l.i_wq_b, iqb_w16, s);
@@ -13614,10 +13632,10 @@ struct Model::Impl {
         uint16_t* woa_w16[64] = {};
         bool defer_wob = false;
         uint16_t* oa16_all = nullptr;
-#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_HIP)   // W1486: gfx906 keeps chunked gemm() + per-slab rows (no predecode / defer_wob)
+#if !defined(STRATA_METAL) && !defined(STRATA_BUILD_WAVE32)   // W1486: wave32 keeps chunked gemm() + per-slab rows; W1495: gfx906 opts in via DS4_PREDECODE
         // Reuse dead MoE scratch (c.glog..c.y, 204.5 MiB at C=4096) + dead c.x (80 MiB) to dequant wq_b, wo_a[0..OG-1],
         // and wo_b ONCE per layer instead of once per attention slab (16x less dequant traffic, 0 extra VRAM).
-        if (NHL > 0 && c.moe_scratch != nullptr) {
+        if ((!strata::arch::build_is_hip() || hip_predecode()) && NHL > 0 && c.moe_scratch != nullptr) {
             const size_t wq_bytes = align256((size_t) l.wq_b.n * (size_t) l.wq_b.k * sizeof(uint16_t));
             if (wq_bytes > 0 && wq_bytes <= c.moe_scratch_bytes &&
                 (T > c.A || (size_t) l.wq_b.n * (size_t) l.wq_b.k > c.w16_elems)) {
