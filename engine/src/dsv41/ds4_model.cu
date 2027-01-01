@@ -1791,6 +1791,17 @@ struct Model::Impl {
     // the swap rule: a CPU-lane expert in when its heat passes the coldest VRAM one's x margin + bonus; heat x decay
     // every 256 tokens; at most `inflight` swaps under way (DS4_CACHE_MARGIN / _BONUS / _DECAY / _INFLIGHT)
     static float env_f(const char* k, float d) { return std::getenv(k) ? (float) std::atof(std::getenv(k)) : d; }
+
+    // W1493: DS4_PREFILL_COOL=1 - a long prompt's tick (T >= 64) and the post-prompt settle do not move
+    // its routed experts into the VRAM slots (the prompt's CPU-lane hits and heat are dropped), so the
+    // decode after a long prompt starts from the same cache state as a fresh decode.
+    static bool prefill_cool() {
+        static const bool v = [] {
+            const char* s = std::getenv("DS4_PREFILL_COOL");
+            return s != nullptr && std::atoi(s) != 0;
+        }();
+        return v;
+    }
     float c_margin = env_f("DS4_CACHE_MARGIN", 1.25f), c_bonus = env_f("DS4_CACHE_BONUS", 1.0f),
           c_decay = env_f("DS4_CACHE_DECAY", 0.9f);
     int c_inflight = std::max(1, (int) env_f("DS4_CACHE_INFLIGHT", (float) kMaxSwaps));
@@ -10528,6 +10539,7 @@ struct Model::Impl {
     // back about 5 s (the plan's own table: prompt + 256 tokens, 27.2 s at 6,000 ms, 23.9 s at 800, 23.4 s at 0).
     void cache_settle() {
         if (!o.expert_cache || cache_ths.empty()) return;
+        if (prefill_cool()) return;   // W1493: no post-prompt swap catch-up
         static const double budget = env_f("DS4_SETTLE_MS", 800.0f);
         if (budget <= 0.0) return;
         const double t0 = now_ms();
@@ -10603,6 +10615,7 @@ struct Model::Impl {
     }
     void cache_settle_idle(const std::atomic<bool>& cancel) {
         if (!o.expert_cache || cache_ths.empty()) return;
+        if (prefill_cool()) return;   // W1493: no idle swap catch-up
         static const double budget = env_f("DS4_SETTLE_IDLE_MS", 6000.0f);
         const double t0 = now_ms();
         const int64_t s0 = st.swaps;
@@ -10629,7 +10642,14 @@ struct Model::Impl {
         }
         tick_begin();
         rc_tick();
-        cache_tick_swaps(T);
+        if (T >= 64 && prefill_cool()) {   // W1493: no prompt heating
+            for (Layer& l : L) {
+                l.cpu_hits.clear();
+                std::fill(l.heat.begin(), l.heat.end(), 0.0f);
+            }
+        } else {
+            cache_tick_swaps(T);
+        }
         tick_flush();
         store_sync();
         store_watch();
