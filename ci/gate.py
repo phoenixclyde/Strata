@@ -196,7 +196,10 @@ def check_build(build_dir):
     else:
         add(SKIP, "hip_compat include path", "no -I...hip_compat line found")
 
+    # W1490: dsv41 builds produce strata-dsv41 (cleanroom target), the main engine produces strata.
     bin_path = os.path.join(build_dir, "strata")
+    if not os.path.exists(bin_path) and os.path.exists(os.path.join(build_dir, "strata-dsv41")):
+        bin_path = os.path.join(build_dir, "strata-dsv41")
     if os.path.exists(bin_path):
         add(OK, "engine binary built", "%d bytes" % os.path.getsize(bin_path))
     else:
@@ -218,6 +221,12 @@ VALUE_FLAGS = {
     "--vram-reserve-mib", "--ple-io", "--kv-resident", "--pool-workers", "--pool-tasks",
     "--host-core", "--resident-budget-gib", "--ram-keep-gib", "--adapt-swaps",
     "--peer-slots", "--peer-reserve-mib", "--peer-prefill-rows",
+    # W1490: dsv41 engine flags (strata-dsv41 --help is a synopsis, not a one-flag-per-line list,
+    # so flags_from_help stays empty and these hand entries are what the config schema reads)
+    "--model", "--eos", "--engram", "--engram-meta", "--dspark", "--dspark-gguf",
+    "--mmproj", "--vision-mode", "--reserve-mib", "--gpus", "--gpu-mode", "--vram-experts",
+    "--cpu-threads", "--ssd-cache", "--ssd-policy", "--tp", "--threads", "--prefill-chunk",
+    "--dspark-block", "--dspark-conf", "--experts", "--decode-graphs", "--parallel",
 }
 BOOL_FLAGS = {
     "--vision", "--mmap-experts", "--resident-cpu-experts", "--resident-experts",
@@ -709,10 +718,22 @@ def check_provenance(cfg_path, build_strata, ledger, repo, strict_tree=False):
     # 原判据拿"生产 exe"比 build/strata：生产一落后候选就必然红，那不是漂移而是设计。
     # 判据本身不变（装机前候选必须与构建产物逐字节一致），只把比对对象换成候选指针。
     root166 = os.path.dirname(os.path.dirname(os.path.abspath(build_strata)))
-    pointer = os.environ.get("DEPLOY_POINTER") or os.path.join(root166, "deploy", "CANDIDATE_POINTER.tsv")
+    # W1490: build_dir is a host scratch path (/home/albus/wNNNN/...), so dirname(dirname(build_strata))
+    # is not the deploy root; find the pointer the same way prov/3 does (walk up from the repo).
+    pointer = os.environ.get("DEPLOY_POINTER") or ""
+    if not pointer:
+        for _c in _pointer_paths(repo):
+            if os.path.isfile(_c):
+                pointer = _c
+                break
+    if not pointer:
+        pointer = os.path.join(root166, "deploy", "CANDIDATE_POINTER.tsv")
     ptr = read_tsv_kv(pointer)
     if ptr.get("md5") and ptr.get("build_dir"):
-        art = os.path.join(root166, ptr["build_dir"], "strata")
+        # W1490: a dsv41 build produces <build_dir>/strata-dsv41 (cleanroom engine target), not
+        # <build_dir>/strata; pick the artifact name from the exe the pointer names.
+        art_name = "strata-dsv41" if str(ptr.get("exe", "")).startswith("strata-dsv41") else "strata"
+        art = os.path.join(root166, ptr["build_dir"], art_name)
         try:
             a_md5 = md5_file(art)
         except Exception as e:
@@ -721,12 +742,12 @@ def check_provenance(cfg_path, build_strata, ledger, repo, strict_tree=False):
         if a_md5 is not None:
             if a_md5 == ptr["md5"]:
                 add(OK, "prov/2 候选==构建产物",
-                    "指针 %s md5 %s == %s/strata（%s B）"
-                    % (ptr.get("exe", "?"), a_md5[:12], ptr["build_dir"], ptr.get("size", "?")))
+                    "指针 %s md5 %s == %s/%s（%s B）"
+                    % (ptr.get("exe", "?"), a_md5[:12], ptr["build_dir"], art_name, ptr.get("size", "?")))
             else:
                 add(FAIL, "prov/2 候选==构建产物",
-                    "指针 md5 %s != %s/strata %s -- 候选被换过或构建目录不是它"
-                    % (ptr["md5"][:12], ptr["build_dir"], a_md5[:12]))
+                    "指针 md5 %s != %s/%s %s -- 候选被换过或构建目录不是它"
+                    % (ptr["md5"][:12], ptr["build_dir"], art_name, a_md5[:12]))
         if cfg_md5 is not None and cfg_md5 != ptr["md5"]:
             add(OK, "prov/2b 生产 vs 候选",
                 "生产在跑 %s（%s），候选 %s 未部署 -- 预期（未进 Stage 4）"

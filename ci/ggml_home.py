@@ -166,6 +166,12 @@ def engine_symbols(engine):
     return {"ggml_symbols": n_ggml, "mmq_symbols": n_mmq, "mm_id_tile_spec": n_spec}
 
 
+def engine_is_dsv41(engine):
+    """W1490: dsv41 is an independent cleanroom engine (engine/src/dsv41/CMakeLists.txt links no
+    ggml).  Same rule as release_check.py's is_dsv41 (W1458/P1734): exe basename strata-dsv41*."""
+    return bool(engine) and os.path.basename(engine).startswith("strata-dsv41")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=os.environ.get("STRATA_REPO", "/home/albus/strata166/pr/strata-fork"))
@@ -242,7 +248,13 @@ def main():
     # W1320: this is how the ambiguity "which of two candidate trees was mounted" was settled --
     # build_13032/strata md5 == the installed engine, while build1 (default GG=/home/albus/w1302/
     # llama77) produced 833c2ae4, same size, different bytes.
-    built = a.built or os.path.join(a.build, "strata")
+    # W1490: dsv41 builds produce <build>/strata-dsv41; the Qwen engine produces <build>/strata.
+    built_name = "strata-dsv41" if engine_is_dsv41(a.engine) else "strata"
+    built = a.built or os.path.join(a.build, built_name)
+    if not a.built and not os.path.isfile(built):
+        alt = os.path.join(a.build, "strata" if built_name != "strata" else "strata-dsv41")
+        if os.path.isfile(alt):
+            built = alt
     if os.path.isfile(built) and a.engine and os.path.isfile(a.engine):
         rc1, h1, _ = sh("md5sum %s" % built)
         rc2, h2, _ = sh("md5sum %s" % a.engine)
@@ -281,6 +293,16 @@ def main():
     # G3 the binary must really carry ggml
     if sym is None:
         add(True, "G3 引擎里的 ggml", "未给 --engine，跳过符号检查", fatal=False)
+    elif sym["ggml_symbols"] <= 0 and engine_is_dsv41(a.engine):
+        # W1490: dsv41 是 cleanroom 独立引擎（engine/src/dsv41/CMakeLists.txt 第 3 行：零 ggml），
+        # 0 个 ggml_* 符号是预期；但 G3 不能因此变成橡皮章 —— 要求它至少带 100 个 dsv41 自己的
+        # 符号（实测 dcada2d4 有 1137 个），这样换成空二进制/错引擎仍然会 FAIL。
+        rc4, out4, _ = sh("nm -C %s 2>/dev/null | grep -cE 'strata::dsv41|strata::ds4|dsv41|ds4_'"
+                          % a.engine, timeout=300)
+        n_dsv41 = int(out4) if rc4 == 0 and out4.isdigit() else 0
+        add(n_dsv41 >= 100, "G3 引擎里的 ggml",
+            "%s 是 dsv41 cleanroom 引擎（strata-dsv41）：0 个 ggml_* 符号 = 预期；dsv41 符号 %d 个"
+            % (a.engine, n_dsv41))
     elif sym["ggml_symbols"] <= 0:
         add(False, "G3 引擎里的 ggml", "%s 里 0 个 ggml_* 符号：引擎不是用这棵树编的" % a.engine)
     elif sym["mm_id_tile_spec"] <= 0:
