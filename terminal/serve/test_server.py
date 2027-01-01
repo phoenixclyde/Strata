@@ -2489,6 +2489,37 @@ class SharedPrefix(unittest.TestCase):
         ids, _, _ = self.svc.prepare(msgs, None, {}, 16, req=req)
         self.assertEqual(self.tok.decode(ids[:req["strata_prefix"]["tokens"]]).split("user\n", 1)[1], "DOC " * 40)
 
+    def test_chars_pin_is_stable_across_continuations(self):
+        """P1826: with a merge-capable tokenizer, the message+chars pin must not change when the text after the
+        marked characters changes.  The cut text can end in a token that the continuation merges; the bare lcp
+        drops one token for one ending and not another, so the engine's kept prefix never matched."""
+        tools = str(Path(__file__).resolve().parents[1] / "tools")
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
+        import strata_tokenizer as ST
+        base = [ST.BYTE_TO_UNICODE[b] for b in range(256)]
+        merges = ["t h", "th e", "i n", "a n", "an d", "e r", "o n"]
+        merges = [m.replace("Ġ", ST.BYTE_TO_UNICODE[32]) for m in merges]
+        tokens = list(base)
+        for m in merges:
+            a, b = m.split(" ")
+            tokens.append(a + b)
+        tok = ST.Tokenizer(tokens, merges)
+        svc = Service(MockEngine(tok, "ok", max_context=CTX), tok,
+                      ChatTemplate(ROOT / "serve/chat_template.jinja"))
+        doc = "the cat is on the mat. " * 20 + "th"        # ends inside a piece: 'e' merges, 'x' does not
+        pins = []
+        for tail in ("e is here", "x is here", "in the"):
+            req = {"strata_prefix": {"message": 0, "chars": len(doc)}}
+            ids, _, _ = svc.prepare([{"role": "user", "content": doc + tail}], None, {}, 16, req=req)
+            n = req["strata_prefix"]["tokens"]
+            self.assertTrue(0 < n < len(ids), (tail, n))
+            txt = tok.decode(ids[:n])
+            body = txt.split("user\n", 1)[1] if "user\n" in txt else txt
+            self.assertTrue(body and doc.startswith(body), (tail, body[-30:]))   # a real doc prefix, piece boundary
+            pins.append(n)
+        self.assertEqual(len(set(pins)), 1, pins)
+
     def test_without_the_field_nothing_changes(self):
         req = {"temperature": 0}
         ids, _, _ = self.svc.prepare(self.MSGS, None, {}, 16, req=req)

@@ -9329,8 +9329,8 @@ class Service:
                 n += 1
             return n
 
-        def head_ids(msgs):
-            """The ids the rendered `msgs` start with (a message's trailing marker cut at PREFIX_END when it is there)."""
+        def head_text(msgs):
+            """The rendered `msgs` cut at PREFIX_END when it is there, with the literal marks restored: (text, plain)."""
             marked, marked_tools, changed = mark_think_literals(msgs, tools, self.literals)
             effort = kwargs.get("reasoning_effort")
             off = not thinking_enabled(kwargs)                # render_prompt's rule for #458's effort_end
@@ -9353,6 +9353,13 @@ class Service:
                 text = text[:cut]
             if changed:
                 text, plain = unmark_think_literals(text, self.literals)
+                return text, plain
+            return text, ()
+
+        def head_ids(msgs):
+            """The ids the rendered `msgs` start with (a message's trailing marker cut at PREFIX_END when it is there)."""
+            text, plain = head_text(msgs)
+            if plain:
                 return self.tok.encode(text, parse_special=True, plain=plain)
             return self.tok.encode(text, parse_special=True)
 
@@ -9388,6 +9395,20 @@ class Service:
             if head is None:
                 return {}
             n = lcp(head, ids)
+            # P1826: the truncated head's last token can merge with the text a later request puts right after
+            # `chars` (BPE merges across the cut), so the bare lcp differs by a token between two requests and
+            # the engine's kept prefix never matches.  Take the complete pre-tokenizer pieces before the cut
+            # instead: their tokens do not depend on the continuation, so every request with the same document
+            # gets the same pin.  Tokenizers without the helper keep the old lcp.
+            stable = getattr(self.tok, "stable_prefix_len", None)
+            if stable is not None:
+                try:
+                    htext, hplain = head_text(cut)
+                    ns = stable(htext, parse_special=True, plain=hplain)
+                except Exception:
+                    ns = None
+                if ns is not None and 0 <= ns <= n:
+                    n = ns
         if n < 1 or n >= len(ids) - 1:
             print(f"[strata] strata_prefix {what} ignored: it leaves no usable prefix of the {len(ids)}-token prompt "
                   f"(common start {n})", flush=True)

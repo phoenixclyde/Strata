@@ -521,6 +521,62 @@ class Tokenizer:
             out.extend(self._encode_plain(text[pos:], marks, pos, len(out)))
         return out
 
+    def _piece_len(self, piece: str) -> int:
+        """The ids count of one pre-tokenizer piece (the piece cache path of _encode_plain, without the ids)."""
+        got = self._piece_ids.get(piece)
+        if got is None:
+            mapped = "".join(BYTE_TO_UNICODE[b] for b in piece.encode("utf-8"))
+            if self.ignore_merges and mapped in self.ids:
+                got = [self.ids[mapped]]
+            else:
+                got = []
+                for tok in self._bpe(mapped):
+                    i = self.ids.get(tok)
+                    if i is None:
+                        raise KeyError("BPE produced a token outside the vocabulary: %r" % tok)
+                    got.append(i)
+            if len(piece) <= self.PIECE_CACHE_MAX_LEN and len(self._piece_ids) < self.PIECE_CACHE_MAX:
+                self._piece_ids[piece] = got
+        return len(got)
+
+    def stable_prefix_len(self, text: str, parse_special: bool = False, plain=()) -> int:
+        """The token count of `text` that no continuation can change: every complete pre-tokenizer piece (and
+        special-token match) except the last one.
+
+        BPE runs on one piece at a time, and a piece's ids depend on the piece alone, so the ids of every piece
+        before the final one are the same for `text` and for `text + anything`.  A prefix marker at a character
+        position needs this count: encoding the cut text alone can end in a piece that the real continuation
+        merges across the cut (#P1826: the last token of the truncated document merged with the question's first
+        text, so the pin differed by one token between two requests and the engine's kept prefix never matched).
+        """
+        pat = self._special_re if parse_special else self._always_re
+        out = 0
+        before_last = 0
+
+        def add(stretch: str) -> None:
+            nonlocal out, before_last
+            if self.nfc:
+                import unicodedata
+                stretch = unicodedata.normalize("NFC", stretch)
+            for piece in self._split(stretch):
+                before_last = out
+                out += self._piece_len(piece)
+
+        pos = 0
+        if pat is not None:
+            for m in pat.finditer(text):
+                start, end = m.start(), m.end()
+                if plain and any(a <= start < b for a, b in plain):
+                    continue
+                if start > pos:
+                    add(text[pos:start])
+                before_last = out
+                out += 1
+                pos = end
+        if pos < len(text):
+            add(text[pos:])
+        return before_last
+
     def encode(self, text: str, parse_special: bool = False, plain=()) -> list[int]:
         """Tokenize `text`.
 

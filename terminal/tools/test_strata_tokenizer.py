@@ -321,6 +321,39 @@ def toy() -> ST.Tokenizer:
     return ST.Tokenizer(tokens, merges)
 
 
+class StablePrefix(unittest.TestCase):
+    """P1826: stable_prefix_len is a prefix count no continuation can change (the pin for a chars boundary)."""
+
+    def test_prefix_is_shared_by_every_continuation(self):
+        t = toy()
+        for base in ("the cat is on the mat", "and then there is another", "x" * 300, "in the end", "thereon"):
+            for cut in range(1, len(base)):
+                head = base[:cut]
+                n = t.stable_prefix_len(head)
+                self.assertLessEqual(n, len(t.encode(head)), (head, n))
+                for tail in ("", "a", " the", "\n", "x" * 30):
+                    full = base[:cut] + tail
+                    e_full = t.encode(full)
+                    self.assertEqual(e_full[:n], t.encode(head)[:n], (head, tail, n))
+                    self.assertEqual(e_full[:n], t.encode(full)[:n])
+
+    def test_bare_encode_can_drift_and_the_stable_count_does_not(self):
+        t = toy()
+        drifted = False
+        for head in ("th", "the", "the ca", "an", "there", "oth", "in the", "cat on"):
+            n = t.stable_prefix_len(head)
+            e1 = t.encode(head)
+            for tail in ("e", "at", "x", " the"):
+                e2 = t.encode(head + tail)
+                k = 0
+                while k < min(len(e1), len(e2)) and e1[k] == e2[k]:
+                    k += 1
+                if k < len(e1):
+                    drifted = True
+                self.assertLessEqual(n, k, (head, tail, n, k))
+        self.assertTrue(drifted)
+
+
 class PieceCache(unittest.TestCase):
     def test_same_ids_cold_warm_and_off(self):
         rng = random.Random(7)
