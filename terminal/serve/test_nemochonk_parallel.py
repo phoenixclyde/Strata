@@ -179,7 +179,7 @@ class ParallelStatus(unittest.TestCase):
 
         svc._note(1, [], newest, svc.live_reqs[id(newest)][1])
         self.assertEqual(svc.status, {**newest, "queued": 0})
-        self.assertEqual(svc._prefill_tok_s_mean(), 0.0)
+        self.assertEqual(svc._prefill_tok_s_mean(), 123.0)   # busy: the engine's read rate, held while writing
         self.assertEqual(svc.metrics()["live"]["state"], "generating")
 
 

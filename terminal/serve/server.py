@@ -8501,10 +8501,16 @@ class Service:
                    if s.get("busy") and s.get("first_token"))
 
     def _prefill_tok_s_mean(self):
-        """Engine-reported mean over newly read tokens, excluding the cached prefix."""
+        """Engine-reported mean over newly read tokens, excluding the cached prefix.
+
+        W1497 (P1834): None while no request is busy.  The telemetry history used to get a 0.0 for every
+        non-reading second, which the Monitor's Prefill sparkline drew as a flat zero line between requests
+        (and mixed with real values while generating).  While a request is busy (reading or generating) the
+        engine holds the value of the current read: that is also what live.prefill_tok_s_mean shows as
+        "Prefill this request"."""
         with self.status_lock:
-            reading = self.status.get("busy") and self.status.get("first_token") is None
-        return getattr(self.engine, "prefill_tok_s_mean", None) if reading else 0.0
+            busy = bool(self.status.get("busy"))
+        return getattr(self.engine, "prefill_tok_s_mean", None) if busy else None
 
     @staticmethod
     def _bounded_pretty_json(obj, limit: int = 262144) -> tuple[str, bool]:

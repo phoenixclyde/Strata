@@ -4288,7 +4288,7 @@ class LiveRate(unittest.TestCase):
         self.assertNotIn("prefill_tok_s", self.metrics()["live"])
         self.assertEqual(self.svc._prefill_tok_s_mean(), 1000.0)
         self.svc.status.update(first_token=time.time(), generated=1)
-        self.assertEqual(self.svc._prefill_tok_s_mean(), 0.0)
+        self.assertEqual(self.svc._prefill_tok_s_mean(), 1000.0)   # the read rate is held while writing (Prefill this request)
         self.assertEqual(list(gen), [])
         timings = request_timings(12000, 1, engine.last)
         self.assertEqual(timings["prompt_per_second"], 1000.0)
@@ -4300,6 +4300,7 @@ class LiveRate(unittest.TestCase):
         list(gen)
         self.svc.status["busy"] = False
         self.assertIsNone(self.metrics()["live"]["prefill_tok_s_mean"])
+        self.assertIsNone(self.svc._prefill_tok_s_mean())          # idle: no prefill rate, a gap (not a 0 line)
 
     def test_live_reused_is_the_resumed_prefix(self):
         """live.reused is what the Context ring shows as the cached share: the prefix the engine said it
