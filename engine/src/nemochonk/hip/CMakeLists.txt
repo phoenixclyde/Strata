@@ -68,10 +68,14 @@ endif()
 if(_nc_is_x86)
   target_compile_definitions(nemochonk_core PRIVATE NC_HAVE_AVX2_TU=1 STRATA_SK_X86_TIERS=1)
 endif()
+# W1499/P1728: build_arch.hpp must be force-included before the hip_compat shim: the shim's intrinsics
+# (__dp4a, __nanosleep, the __shfl_*_sync wrappers) are compiled only when STRATA_COMPILER_HIP is defined, which
+# build_arch.hpp derives from the compiler.  The main engine puts both on every command line in this order
+# (cmake/backends/hip.cmake).  One SHELL option: COMPILE_OPTIONS de-duplicates a repeated "-include".
 file(TO_CMAKE_PATH "${_hc}/cuda_runtime.h" _hc_force)
+file(TO_CMAKE_PATH "${_engine_root}/include/strata/core/build_arch.hpp" _arch_force)
 target_compile_options(nemochonk_core PUBLIC
-  "$<$<COMPILE_LANGUAGE:CXX>:-include>" "$<$<COMPILE_LANGUAGE:CXX>:${_hc_force}>"
-  "$<$<COMPILE_LANGUAGE:HIP>:-include>" "$<$<COMPILE_LANGUAGE:HIP>:${_hc_force}>"
+  "$<$<COMPILE_LANGUAGE:CXX,HIP>:SHELL:-include ${_arch_force} -include ${_hc_force}>"
   "$<$<COMPILE_LANGUAGE:HIP>:-w>"
   "$<$<COMPILE_LANGUAGE:HIP>:-O3>"
   # nvcc --use_fast_math minus its finite-math assumption (PR #10138 flags): the fused Q8_1 epilogues are bit-exact with the standalone

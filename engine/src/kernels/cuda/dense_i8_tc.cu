@@ -7407,7 +7407,8 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
 
 bool dense_i8_tc_mmvq_exact_r97(int ggml_type, const void* weights, const void* x_q8_1, float* y,
                                 int n_in, int n_out, int T, void* stream) {
-#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)#ifdef STRATA_Q4_LITE
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
+#ifdef STRATA_Q4_LITE
     if (ggml_type == kTypeQ8_0 && native_q8_0_is_inplace(weights)) return false;
 #endif
     if (strata::core::kqp_amd_wmma_dense()) {
@@ -7513,7 +7514,8 @@ bool dense_i8_tc_mmvq_multi_r97(const DenseI8SegR97* segs, int n_segs, const voi
 
 bool dense_i8_tc_mmvq_pair_exact_r97(int ggml_type, const void* w1, const void* w2, const void* x_q8_1,
                                      float* y1, float* y2, int n_in, int n_out, int T, void* stream) {
-#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)#ifdef STRATA_Q4_LITE
+#if defined(STRATA_COMPILER_HIP) && !defined(STRATA_BUILD_GFX906)
+#ifdef STRATA_Q4_LITE
     if (ggml_type == kTypeQ8_0 && (native_q8_0_is_inplace(w1) || native_q8_0_is_inplace(w2))) return false;
 #endif
     if (strata::core::kqp_amd_wmma_dense()) {
