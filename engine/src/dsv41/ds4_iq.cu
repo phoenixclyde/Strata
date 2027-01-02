@@ -967,9 +967,9 @@ __global__ void __launch_bounds__(kThreads) set_kernel(const SetArgs a) {
 // FMA sequence runs in the same order as set_kernel's, so the bits are the same.
 #if defined(STRATA_BUILD_HIP) && !defined(STRATA_BUILD_WAVE32)
 constexpr int kSetPFThreads = 512;
-template <int T, bool GATE_UP, int KSTEP>
+template <int T, bool GATE_UP, int KSTEP, int RMT = BM>
 __global__ void __launch_bounds__(kSetPFThreads) set_kernel_pf(const SetArgs a) {
-    constexpr int TN = 4, RM = BM, TYG = kSetPFThreads / (BN / TN), RT = RM / TYG;
+    constexpr int TN = 4, RM = RMT, TYG = kSetPFThreads / (BN / TN), RT = RM / TYG;
     constexpr int KV = 32 * KSTEP, XS = KV + 4, NX = (RM * KV) / kSetPFThreads;
     static_assert(RT >= 1 && RT * TYG == RM && NX * kSetPFThreads == RM * KV, "the 64-row tile's tiling");
     __shared__ uint32_t tab[Ty<T>::TAB > 0 ? Ty<T>::TAB : 1];
@@ -3614,9 +3614,13 @@ void launch_set(const SetArgs& a, dim3 grid, cudaStream_t s) {
     }
 #endif
 #if defined(STRATA_BUILD_HIP) && !defined(STRATA_BUILD_WAVE32)
-    if (a.max_rows > 16) {   // (the 512-thread pipelined 64-row tile; KSTEP 2 gate+up, 1 down)
+    if (a.max_rows > 16) {   // (the 512-thread pipelined tile; gate+up 64 rows KSTEP 2, down 128 rows KSTEP 1)
         if constexpr (GU) strata_ds4_launch(set_kernel_pf<T, true, 2>, grid, kSetPFThreads, 0, s, a);
-        else strata_ds4_launch(set_kernel_pf<T, false, 1>, grid, kSetPFThreads, 0, s, a);
+        else {   // (W1503/P1833: the down pass on the 128-row tile; grid.x counts 64-row tiles in set_down)
+            dim3 g = grid;
+            g.x = (unsigned) ((a.max_rows + 127) / 128);
+            strata_ds4_launch(set_kernel_pf<T, false, 1, 128>, g, kSetPFThreads, 0, s, a);
+        }
         return;
     }
 #endif
