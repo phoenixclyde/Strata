@@ -973,9 +973,9 @@ __global__ void __launch_bounds__(kSetPFThreads) set_kernel_pf(const SetArgs a) 
     constexpr int KV = 32 * KSTEP, XS = KV + 4, NX = (RM * KV) / kSetPFThreads;
     static_assert(RT >= 1 && RT * TYG == RM && NX * kSetPFThreads == RM * KV, "the 64-row tile's tiling");
     __shared__ uint32_t tab[Ty<T>::TAB > 0 ? Ty<T>::TAB : 1];
-    __shared__ __align__(16) float wg[KV][BN + 4];
-    __shared__ __align__(16) float wu[GATE_UP ? KV : 1][BN + 4];
-    __shared__ __align__(16) float xs[RM][XS];
+    __shared__ __align__(16) __half2 wg2[KV / 2][BN + 4];
+    __shared__ __align__(16) __half2 wu2[GATE_UP ? KV / 2 : 1][BN + 4];
+    __shared__ __align__(16) __half xs[RM][XS];
     __shared__ int src[RM];
     const int e = blockIdx.z;
     const int lo = a.bounds[e] - a.row0, hi = a.bounds[e + 1] - a.row0;
@@ -1022,7 +1022,7 @@ __global__ void __launch_bounds__(kSetPFThreads) set_kernel_pf(const SetArgs a) 
     };
     auto store_xs = [&]() {
 #pragma unroll
-        for (int t = 0; t < NX; ++t) xs[xr[t]][xc[t]] = vals[t];
+        for (int t = 0; t < NX; ++t) xs[xr[t]][xc[t]] = __float2half_rn(vals[t]);
     };
     auto decode_store = [&](int kb0) {
 #pragma unroll
@@ -1036,10 +1036,10 @@ __global__ void __launch_bounds__(kSetPFThreads) set_kernel_pf(const SetArgs a) 
             deq8<T>(blob + a.tr[GATE_UP ? mat : 2] + (size_t) (c0 + col) * rb, kb0 + ib, p, tab, w8);
             if (!GATE_UP || mat == 0) {
 #pragma unroll
-                for (int j = 0; j < 8; ++j) wg[ib * 32 + p * 8 + j][col] = w8[j];
+                for (int j = 0; j < 4; ++j) wg2[ib * 16 + p * 4 + j][col] = __floats2half2_rn(w8[j * 2], w8[j * 2 + 1]);
             } else if constexpr (GATE_UP) {
 #pragma unroll
-                for (int j = 0; j < 8; ++j) wu[ib * 32 + p * 8 + j][col] = w8[j];
+                for (int j = 0; j < 4; ++j) wu2[ib * 16 + p * 4 + j][col] = __floats2half2_rn(w8[j * 2], w8[j * 2 + 1]);
             }
         }
     };
@@ -1049,34 +1049,22 @@ __global__ void __launch_bounds__(kSetPFThreads) set_kernel_pf(const SetArgs a) 
         store_xs();
         __syncthreads();
         if (kb0 + KSTEP < nkb) prefetch(kb0 + KSTEP);
+        static_assert(TN == 4, "the fp16 dot2 tile reads four half2 columns a row");
 #pragma unroll
-        for (int kg = 0; kg < KV / 4; ++kg) {
-            float xv4[RT][4];
+        for (int pr = 0; pr < KV / 2; ++pr) {
+            __half2 xv2[RT];
 #pragma unroll
-            for (int i = 0; i < RT; ++i) {
-                const float4 v = *reinterpret_cast<const float4*>(&xs[ty * RT + i][kg * 4]);
-                xv4[i][0] = v.x; xv4[i][1] = v.y; xv4[i][2] = v.z; xv4[i][3] = v.w;
-            }
+            for (int i = 0; i < RT; ++i) xv2[i] = *reinterpret_cast<const __half2*>(&xs[ty * RT + i][pr * 2]);
+            union { uint4 u; __half2 h[4]; } gg, uu;
+            gg.u = *reinterpret_cast<const uint4*>(&wg2[pr][tx * TN]);
+            if constexpr (GATE_UP) uu.u = *reinterpret_cast<const uint4*>(&wu2[pr][tx * TN]);
 #pragma unroll
-            for (int q = 0; q < 4; ++q) {
-                const int kk = kg * 4 + q;
-                const float4 g4 = *reinterpret_cast<const float4*>(&wg[kk][tx * TN]);
-                const float gw[4] = {g4.x, g4.y, g4.z, g4.w};
-                float uw[4];
-                if constexpr (GATE_UP) {
-                    const float4 u4 = *reinterpret_cast<const float4*>(&wu[kk][tx * TN]);
-                    uw[0] = u4.x; uw[1] = u4.y; uw[2] = u4.z; uw[3] = u4.w;
-                } else {
-                    uw[0] = uw[1] = uw[2] = uw[3] = 0.0f;
+            for (int i = 0; i < RT; ++i)
+#pragma unroll
+                for (int j = 0; j < TN; ++j) {
+                    ag[i][j] = __builtin_amdgcn_fdot2(xv2[i], gg.h[j], ag[i][j], false);
+                    if constexpr (GATE_UP) au[i][j] = __builtin_amdgcn_fdot2(xv2[i], uu.h[j], au[i][j], false);
                 }
-#pragma unroll
-                for (int i = 0; i < RT; ++i)
-#pragma unroll
-                    for (int j = 0; j < TN; ++j) {
-                        ag[i][j] = fmaf(xv4[i][q], gw[j], ag[i][j]);
-                        if constexpr (GATE_UP) au[i][j] = fmaf(xv4[i][q], uw[j], au[i][j]);
-                    }
-            }
         }
         __syncthreads();
     }
