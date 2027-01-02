@@ -606,3 +606,8 @@ COVERAGE	src/nemochonk/ncx/ncx_cpu_expert_iq_r4_avx2.cpp	W1488 upstream v0.2.48 
 COVERAGE	src/prefill/tp2_prefill_q4.cu	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
 COVERAGE	src/program/chats_rule_test.cpp	W1488 upstream v0.2.48 q4_lite/TP2/sm120 source; not in the flash_next/dsv41 gfx906 build (STRATA_Q4_SM120_FILL_BUILD / STRATA_Q4_TP2 off)
 DEAD	src/kernels/cuda/iq_kernels.cu::defined(STRATA_Q4_LITE)&&defined(STRATA_BUILD_GFX906)&&!STRATA_IQ_W32#1	W1488/upstream v0.2.48 PR #11512 gfx906 IQ3_XXS staged sign-mask arm; upstream wraps it in defined(STRATA_Q4_LITE) so it is compiled only in a q4_lite gfx906 geometry, off in the dsv41 flash_next build
+COVERAGE	src/core/q4_tier_reset_test.cpp	W1498 upstream v0.2.49 test-only source; not in the gfx906 dsv41 build (STRATA_BUILD_TESTS off)
+COVERAGE	src/glimmer/tests/glimmer_planner_test.cpp	W1498 upstream v0.2.49 test-only source; not in the gfx906 dsv41 build (STRATA_BUILD_TESTS off)
+COVERAGE	src/inkling2/cuda/ink_layer_split_test.cpp	W1498 upstream v0.2.49 test-only source; not in the gfx906 dsv41 build (STRATA_BUILD_TESTS off)
+COVERAGE	src/inkling2/cuda/ink_router_topk8_test.cu	W1498 upstream v0.2.49 test-only source; not in the gfx906 dsv41 build (STRATA_BUILD_TESTS off)
+COVERAGE	src/inkling2/ink_serve_plan_test.cpp	W1498 upstream v0.2.49 test-only source; not in the gfx906 dsv41 build (STRATA_BUILD_TESTS off)

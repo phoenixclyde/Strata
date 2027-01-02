@@ -20,6 +20,9 @@
 #
 # W1488: upstream v0.2.48 merge re-froze the baseline with --write-baseline (451 rows; 106 new upstream SRC1/SRC2# guards frozen as debt, mostly nemochonk ncx/q4_lite/tp2 guards, 1 stale rows dropped); the W1397/P1597, W1450,# W1483, W1484 and W1485 notes above are restored verbatim; gfx906 build paths remain covered by ci/gfx906_guard_gate.py.
 #
+# W1498: upstream v0.2.49 merge re-froze the baseline with --write-baseline (469 rows; 21 new upstream SRC1/SRC2# guards frozen as debt (nemochonk ncx STRATA_USE_HIP guards), 3 stale rows dropped); the W1397/P1597, W1450,# W1483, W1484, W1485 and W1488 notes above are restored verbatim; gfx906 build paths remain covered by# ci/gfx906_guard_gate.py (0 FAIL).
+#
+#
 # Rewritten W1353/P1574, 2026-12-13, after the first run in which this tool could see the tree at
 # all (W1352 fixed --engine; it had pointed outside the repo and exited 2 for every caller).
 # Why a rewrite and not a fix of 253 individual rows: the frozen 12-08 set was COMPLETE for the tree
@@ -149,6 +152,7 @@ SRC1	src/nemochonk/nc_kernels.cu::#if!defined(STRATA_USE_HIP)#5
 SRC1	src/nemochonk/nc_kernels.cu::#if!defined(STRATA_USE_HIP)#6
 SRC1	src/nemochonk/nc_kernels.cu::#if!defined(STRATA_USE_HIP)#7
 SRC1	src/nemochonk/nc_kernels.cu::#if!defined(STRATA_USE_HIP)#8
+SRC1	src/nemochonk/nc_kernels.cu::#if!defined(STRATA_USE_HIP)#9
 SRC1	src/nemochonk/nc_kernels.cu::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH_FEAT_SM120_ALL)#1
 SRC1	src/nemochonk/nc_kernels.cu::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH_FEAT_SM120_ALL)#2
 SRC1	src/nemochonk/nc_kernels.cu::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH_FEAT_SM120_ALL)#3
@@ -170,6 +174,9 @@ SRC1	src/nemochonk/ncx/ncx_codec.cuh::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/nemochonk/ncx/ncx_dsa_prefill.cuh::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/nemochonk/ncx/ncx_dsa_prefill.cuh::#if!defined(STRATA_USE_HIP)#10
 SRC1	src/nemochonk/ncx/ncx_dsa_prefill.cuh::#if!defined(STRATA_USE_HIP)#11
+SRC1	src/nemochonk/ncx/ncx_dsa_prefill.cuh::#if!defined(STRATA_USE_HIP)#12
+SRC1	src/nemochonk/ncx/ncx_dsa_prefill.cuh::#if!defined(STRATA_USE_HIP)#13
+SRC1	src/nemochonk/ncx/ncx_dsa_prefill.cuh::#if!defined(STRATA_USE_HIP)#14
 SRC1	src/nemochonk/ncx/ncx_dsa_prefill.cuh::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/nemochonk/ncx/ncx_dsa_prefill.cuh::#if!defined(STRATA_USE_HIP)#3
 SRC1	src/nemochonk/ncx/ncx_dsa_prefill.cuh::#if!defined(STRATA_USE_HIP)#4
@@ -187,10 +194,16 @@ SRC1	src/nemochonk/ncx/ncx_gdp_prefill.cuh::#if!defined(STRATA_USE_HIP)#6
 SRC1	src/nemochonk/ncx/ncx_gdp_prefill.cuh::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)#1
 SRC1	src/nemochonk/ncx/ncx_gdp_prefill.cuh::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)#2
 SRC1	src/nemochonk/ncx/ncx_gdp_prefill.cuh::#if!defined(STRATA_USE_HIP)&&defined(__CUDA_ARCH__)#3
+SRC1	src/nemochonk/ncx/ncx_iq_experts.cuh::#if!defined(STRATA_USE_HIP)#1
+SRC1	src/nemochonk/ncx/ncx_iq_experts.cuh::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#10
 SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#11
 SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#12
+SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#13
+SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#14
+SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#15
+SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#16
 SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#3
 SRC1	src/nemochonk/ncx/ncx_kernels.cu::#if!defined(STRATA_USE_HIP)#4
@@ -239,6 +252,11 @@ SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#40
 SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#41
 SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#42
 SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#43
+SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#44
+SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#45
+SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#46
+SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#47
+SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#48
 SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#5
 SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#6
 SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#7
@@ -247,6 +265,7 @@ SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)#9
 SRC1	src/nemochonk/ncx/ncx_main.cu::#if!defined(STRATA_USE_HIP)&&defined(CUDART_VERSION)&&CUDART_VERSION>=13000#1
 SRC1	src/nemochonk/ncx/ncx_main.cu::#ifdefined(_WIN32)&&!defined(STRATA_USE_HIP)#1
 SRC1	src/nemochonk/ncx/ncx_main.cu::#ifdefined(_WIN32)&&!defined(STRATA_USE_HIP)#10
+SRC1	src/nemochonk/ncx/ncx_main.cu::#ifdefined(_WIN32)&&!defined(STRATA_USE_HIP)#11
 SRC1	src/nemochonk/ncx/ncx_main.cu::#ifdefined(_WIN32)&&!defined(STRATA_USE_HIP)#2
 SRC1	src/nemochonk/ncx/ncx_main.cu::#ifdefined(_WIN32)&&!defined(STRATA_USE_HIP)#3
 SRC1	src/nemochonk/ncx/ncx_main.cu::#ifdefined(_WIN32)&&!defined(STRATA_USE_HIP)#4
@@ -259,7 +278,7 @@ SRC1	src/nemochonk/ncx/ncx_main.cu::#ifdefined(__linux__)&&!defined(STRATA_USE_H
 SRC1	src/nemochonk/ncx/ncx_peer.cu::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/nemochonk/ncx/ncx_peer.cu::#if!defined(STRATA_USE_HIP)#2
 SRC1	src/nemochonk/ncx/ncx_peer.cu::#if!defined(STRATA_USE_HIP)#3
-SRC1	src/nemochonk/ncx/ncx_peer.hpp::#if!defined(STRATA_USE_HIP)#1
+SRC1	src/nemochonk/ncx/ncx_peer.cu::#if!defined(STRATA_USE_HIP)#4
 SRC1	src/nemochonk/ncx/ncx_pp_trunk.cuh::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/nemochonk/ncx/ncx_pp_trunk_dp4a.cuh::#if!defined(STRATA_USE_HIP)#1
 SRC1	src/nemochonk/ncx/ncx_qsub_trunk.cuh::#if!defined(STRATA_USE_HIP)#1
@@ -344,6 +363,7 @@ SRC2	src/nemochonk/ncx/ncx_hip_iq_repack.cuh::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_hip_mqa_r2.cuh::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_hip_trunk.cuh::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_hip_trunk.cuh::#ifdefined(STRATA_USE_HIP)#2
+SRC2	src/nemochonk/ncx/ncx_iq_trunk.cuh::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#10
 SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#11
@@ -359,6 +379,7 @@ SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#21
 SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#22
 SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#23
 SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#24
+SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#25
 SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#4
 SRC2	src/nemochonk/ncx/ncx_kernels.cu::#ifdefined(STRATA_USE_HIP)#5
@@ -451,9 +472,11 @@ SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#8
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#80
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#81
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#82
+SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#83
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)#9
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)&&defined(_WIN32)#1
 SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(STRATA_USE_HIP)&&defined(__linux__)#1
+SRC2	src/nemochonk/ncx/ncx_main.cu::#ifdefined(_WIN32)&&defined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_pack.cpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_pack.hpp::#ifdefined(STRATA_USE_HIP)#1
 SRC2	src/nemochonk/ncx/ncx_pack.hpp::#ifdefined(STRATA_USE_HIP)#2
@@ -464,8 +487,6 @@ SRC2	src/nemochonk/ncx/ncx_peer.cu::#ifdefined(STRATA_USE_HIP)#12
 SRC2	src/nemochonk/ncx/ncx_peer.cu::#ifdefined(STRATA_USE_HIP)#13
 SRC2	src/nemochonk/ncx/ncx_peer.cu::#ifdefined(STRATA_USE_HIP)#14
 SRC2	src/nemochonk/ncx/ncx_peer.cu::#ifdefined(STRATA_USE_HIP)#15
-SRC2	src/nemochonk/ncx/ncx_peer.cu::#ifdefined(STRATA_USE_HIP)#16
-SRC2	src/nemochonk/ncx/ncx_peer.cu::#ifdefined(STRATA_USE_HIP)#17
 SRC2	src/nemochonk/ncx/ncx_peer.cu::#ifdefined(STRATA_USE_HIP)#2
 SRC2	src/nemochonk/ncx/ncx_peer.cu::#ifdefined(STRATA_USE_HIP)#3
 SRC2	src/nemochonk/ncx/ncx_peer.cu::#ifdefined(STRATA_USE_HIP)#4

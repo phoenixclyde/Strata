@@ -348,12 +348,6 @@ WINDOW_S = 180.0            # the pace is judged over this long (and not before 
 MAX_MINUTES = 30.0          # given up when the rest would take longer than this at the pace of the last WINDOW_S seconds (STRATA_MTP_MAX_MIN, 0 = never)
 
 
-#: the watchdog a fetch() call started, so that call can stop it however it ends.  Without this the thread outlived
-#: the call and ended the process five minutes later - `tools/check`'s py-tools run left with exit 6 and no junit
-#: (W1339/P1538): test_mtp_fetch.py runs fetch() in the test process, so the leftover thread killed pytest 300 s
-#: after the last byte.  A Watchdog built by anyone else (test_mtp_fetch_slow.py drives check() directly) is untouched.
-_WATCHDOG = [None]
-
 def max_minutes() -> float:
     try:
         return float((os.environ.get("STRATA_MTP_MAX_MIN") or "").strip() or MAX_MINUTES)
@@ -697,20 +691,6 @@ def inventory(out):
 
 
 def fetch(out, only, table=None):
-    """Fetch the tensors, and leave no watchdog behind: whatever way _fetch ends - a return, or a sys.exit the
-    caller catches - the thread it started is told to stop.  That thread ends the process with SLOW five minutes
-    after the last byte, which is right for `python mtp_fetch.py fetch` and wrong for a caller that has to keep
-    running (terminal/tools/test_mtp_fetch.py runs this in the test process: W1339/P1538, `tools/check`'s py-tools
-    run left with exit 6 and no junit because of it)."""
-    try:
-        return _fetch(out, only, table=table)
-    finally:
-        watch, _WATCHDOG[0] = _WATCHDOG[0], None
-        if watch is not None:
-            watch.stop.set()
-
-
-def _fetch(out, only, table=None):
     inv_path = os.path.join(out, "mtp-inventory.json")
     tdir = os.path.join(out, "tensors")
     inv = None
@@ -739,63 +719,65 @@ def _fetch(out, only, table=None):
     source = urllib.parse.urlsplit(REPO).netloc or REPO
     print("  The draft layer's tensors: %d (%.2f GB), read from %s (%s)" % (len(todo), sum(r["bytes"] for r in todo) / 1e9, source, repo_label(REPO)),
           file=sys.stderr, flush=True)
-    watch = Watchdog(progress, source)
-    watch.start()
-    _WATCHDOG[0] = watch
-    if table is None:
-        table = pins()
-    if not table:
-        print("  [!]  %s: this revision has no pinned SHA-256 for its tensors, so they are used as downloaded and not checked" % source,
-              file=sys.stderr, flush=True)
-    for r in todo:
-        path = os.path.join(tdir, r["name"] + ".bin")
-        chunk = pick_chunk(r["bytes"], workers)
-        want = table.get(r["name"])
-        if table and want is None:
-            sys.exit("%s is not one of the tensors this revision's draft layer is pinned to: the checkpoint is not the one Strata expects" % r["name"])
-        if os.path.exists(path) and not same and (
-                want is None or os.path.getsize(path) != r["bytes"] or sha256_of(path) != want):
-            os.remove(path)
-        attempt, net_fails = 0, 0
-        while attempt < 2:
-            have = os.path.getsize(path) if os.path.exists(path) else 0
-            if have > r["bytes"]:
+    watchdog = Watchdog(progress, source)
+    watchdog.start()
+    try:
+        if table is None:
+            table = pins()
+        if not table:
+            print("  [!]  %s: this revision has no pinned SHA-256 for its tensors, so they are used as downloaded and not checked" % source,
+                  file=sys.stderr, flush=True)
+        for r in todo:
+            path = os.path.join(tdir, r["name"] + ".bin")
+            chunk = pick_chunk(r["bytes"], workers)
+            want = table.get(r["name"])
+            if table and want is None:
+                sys.exit("%s is not one of the tensors this revision's draft layer is pinned to: the checkpoint is not the one Strata expects" % r["name"])
+            if os.path.exists(path) and not same and (
+                    want is None or os.path.getsize(path) != r["bytes"] or sha256_of(path) != want):
                 os.remove(path)
-                have = 0
-            try:
-                with open(path, "ab") as f:
-                    pos = r["start"] + have
-                    for data in ranged(REPO + r["shard"], pos, r["end"], chunk, workers):
-                        f.write(data)
-                        pos += len(data)                # (the progress line was fed by get(), as the bytes arrived)
-            except (OSError, urllib.error.URLError) as e:
-                # #3214: a timeout or a dropped connection mid-tensor ends only this try: what was written stays, the next try
-                # continues after it with fewer connections (a link that drops 16 at once often holds 4)
-                net_fails += 1
-                if net_fails > 3:
-                    sys.exit("%s: the download keeps failing (%s). Check the connection and try again - what is downloaded is kept; "
-                             "if Hugging Face is slow to reach, `--source modelscope` reads the same files elsewhere" % (r["name"], e))
-                workers = max(4, workers // 2)
-                print("%s: %s - continuing with %d connections (try %d)" % (r["name"], e, workers, net_fails + 1), file=sys.stderr, flush=True)
-                time.sleep(min(5 * net_fails, 20))
-                continue
-            if os.path.getsize(path) != r["bytes"]:
-                sys.exit("%s: size %d != %d" % (path, os.path.getsize(path), r["bytes"]))
-            digest = sha256_of(path)
-            if want is None or digest == want:
-                break
-            progress.done -= os.path.getsize(path)
-            os.remove(path)                         # wrong bytes (#327): the whole tensor again, once
-            attempt += 1
-            if attempt > 1:
-                sys.exit("%s: sha256 %s is not the checkpoint's %s - the download source sends wrong data (a mirror "
-                         "that ignores Range requests?)" % (r["name"], digest, want))
-            print("%s: wrong bytes (sha256 %s...), fetching it again" % (r["name"], digest[:12]), file=sys.stderr)
-        manifest.append(dict(r, file=os.path.relpath(path, out), sha256=digest))
-        print("%s done" % r["name"], file=sys.stderr, flush=True)
-    progress.show(force=True)
-    with open(os.path.join(out, "mtp-manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=1)
+            attempt, net_fails = 0, 0
+            while attempt < 2:
+                have = os.path.getsize(path) if os.path.exists(path) else 0
+                if have > r["bytes"]:
+                    os.remove(path)
+                    have = 0
+                try:
+                    with open(path, "ab") as f:
+                        pos = r["start"] + have
+                        for data in ranged(REPO + r["shard"], pos, r["end"], chunk, workers):
+                            f.write(data)
+                            pos += len(data)                # (the progress line was fed by get(), as the bytes arrived)
+                except (OSError, urllib.error.URLError) as e:
+                    # #3214: a timeout or a dropped connection mid-tensor ends only this try: what was written stays, the next try
+                    # continues after it with fewer connections (a link that drops 16 at once often holds 4)
+                    net_fails += 1
+                    if net_fails > 3:
+                        sys.exit("%s: the download keeps failing (%s). Check the connection and try again - what is downloaded is kept; "
+                                 "if Hugging Face is slow to reach, `--source modelscope` reads the same files elsewhere" % (r["name"], e))
+                    workers = max(4, workers // 2)
+                    print("%s: %s - continuing with %d connections (try %d)" % (r["name"], e, workers, net_fails + 1), file=sys.stderr, flush=True)
+                    time.sleep(min(5 * net_fails, 20))
+                    continue
+                if os.path.getsize(path) != r["bytes"]:
+                    sys.exit("%s: size %d != %d" % (path, os.path.getsize(path), r["bytes"]))
+                digest = sha256_of(path)
+                if want is None or digest == want:
+                    break
+                progress.done -= os.path.getsize(path)
+                os.remove(path)                         # wrong bytes (#327): the whole tensor again, once
+                attempt += 1
+                if attempt > 1:
+                    sys.exit("%s: sha256 %s is not the checkpoint's %s - the download source sends wrong data (a mirror "
+                             "that ignores Range requests?)" % (r["name"], digest, want))
+                print("%s: wrong bytes (sha256 %s...), fetching it again" % (r["name"], digest[:12]), file=sys.stderr)
+            manifest.append(dict(r, file=os.path.relpath(path, out), sha256=digest))
+            print("%s done" % r["name"], file=sys.stderr, flush=True)
+        progress.show(force=True)
+        with open(os.path.join(out, "mtp-manifest.json"), "w", encoding="utf-8") as f:
+            json.dump(manifest, f, indent=1)
+    finally:
+        watchdog.stop.set()                         # a fetch that is over has nothing to stall: left running, it would end this process after 5 idle minutes
 
 
 def verify(out, table=None):
