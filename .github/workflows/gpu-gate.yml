@@ -141,3 +141,31 @@ jobs:
               cmake --build /out --target strata -j 8
             '
           echo "engine binary: $(stat -c %s "$out/strata") bytes"
+      - name: gfx906 HIP tests (build + ctest)
+        # W1502/P1289: the gate above compiles the engine with -DSTRATA_BUILD_TESTS=OFF
+        # (production flags), so no gfx906 HIP test target ever reached CI.  This step
+        # configures a fresh tree with the same flags plus -DSTRATA_BUILD_TESTS=ON, builds
+        # hip_flag_order_test (one object, links the HIP runtime only) and runs it on the
+        # card through ctest.  --group-add hands the runner uid the video/render groups the
+        # container user needs for /dev/kfd and /dev/dri; --no-tests=error turns "target not
+        # built" into a red step instead of a silent pass.
+        run: |
+          set -o pipefail
+          out="$RUNNER_TEMP/strata-hip-tests"
+          rm -rf "$out"; mkdir -p "$out"
+          sudo -n docker run --rm --name "strata-hip-tests-${GITHUB_RUN_ID}" \
+            --user "$(id -u):$(id -g)" \
+            --group-add "$(getent group video | cut -d: -f3)" \
+            --group-add "$(getent group render | cut -d: -f3)" \
+            --device=/dev/kfd --device=/dev/dri \
+            -e HSA_OVERRIDE_GFX_VERSION=9.0.6 -e HOME=/tmp \
+            -v "$PWD:/src:ro" -v "$out:/out" -v "$COMPILE_GGML:/ggml:ro" -w /out \
+            "$COMPILE_IMAGE" bash -lc '
+              set -o pipefail
+              cmake --fresh -S /src/engine -B /out -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release -DSTRATA_HIP_GFX906=ON -DSTRATA_ENABLE_CUDA=ON \
+                -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_AMD_COMMUNITY_TUNING=ON \
+                -DSTRATA_BUILD_TESTS=ON -DSTRATA_GGML_DIR=/ggml
+              cmake --build /out --target hip_flag_order_test -j 8
+              ctest --test-dir /out -R "^hip_flag_order_test$" --output-on-failure --no-tests=error
+            '
