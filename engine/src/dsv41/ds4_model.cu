@@ -11648,7 +11648,10 @@ struct Model::Impl {
             prop.name[0] = 0;
         }
         const std::string& src_id = !o.pack.empty() ? o.pack : o.model;
-        return std::string(STRATA_VERSION) + " " + __DATE__ + " " + __TIME__ + " | " + src_id + " | " + bus + " " +
+        // W1500/P1843: no __DATE__/__TIME__ here.  This is a calibration cache key, not a build id; a build
+        // stamp made two clean builds of the same source differ byte for byte.  STRATA_VERSION and the
+        // model/device fields below identify the lane.
+        return std::string(STRATA_VERSION) + " | " + src_id + " | " + bus + " " +
                prop.name + " | g" + std::to_string(devs.size());
     }
     void lane_put(const std::string& key, const std::string& vals) {
